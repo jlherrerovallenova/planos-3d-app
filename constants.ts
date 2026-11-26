@@ -1057,7 +1057,7 @@ export const DEFAULT_PRESETS: PresetConfig[] = [
       promotorLogo: DEFAULT_PROMUEVE_LOGO,
       commercialAgencyLogo: DEFAULT_AGENCY_LOGO,
       agencyPhone: '983 34 21 32',
-      unitIdentifier: 'EDIFICIO NIRA - 1º A',
+      unitIdentifier: 'SELECCIONAR PROMOCION',
       extraDetails: 'Muros macizos azul marino, suelo blanco puro, muebles en arena suave con contorno fino, armarios con perchas como simples líneas rectas CAD paralelas',
       strictBlueprintFidelity: true,
       renderEngine: 'auto',

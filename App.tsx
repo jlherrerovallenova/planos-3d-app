@@ -1697,9 +1697,9 @@ function App() {
             <button
               onClick={() => setIsGalleryOpen(true)}
               className="flex items-center gap-1 font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded px-1.5 py-0.5 transition cursor-pointer"
-              title="Cambiar vivienda o tipología"
+              title="Seleccionar promoción o cambiar vivienda"
             >
-              <span>{config.unitIdentifier || 'Portal 1 · 1º A'}</span>
+              <span>{config.unitIdentifier === 'EDIFICIO NIRA - 1º A' || !config.unitIdentifier ? 'SELECCIONAR PROMOCION' : config.unitIdentifier}</span>
               <span className="material-symbols-outlined text-[16px] text-slate-400">expand_more</span>
             </button>
           </div>
