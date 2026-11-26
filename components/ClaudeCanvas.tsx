@@ -52,6 +52,7 @@ interface ClaudeCanvasProps {
   onEraseAtPoint?: (x: number, y: number) => void;
   isEraserMode?: boolean;
   pendingPinCoords?: { x: number; y: number } | null;
+  onExportClick?: () => void;
 }
 
 export function ClaudeCanvas({
@@ -88,6 +89,7 @@ export function ClaudeCanvas({
   viewMode,
   onChangeViewMode,
   onDropFile,
+  onExportClick,
   onUploadFile,
   onEraseAtPoint,
   isEraserMode = false
@@ -268,6 +270,19 @@ export function ClaudeCanvas({
             );
           })}
         </div>
+
+        {(renderedResult || sourceImage) && onExportClick && (
+          <button
+            onClick={onExportClick}
+            className="px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-md bg-white/95 backdrop-blur-md border border-slate-200/90 text-slate-700 hover:text-blue-600 hover:border-blue-300"
+            title="Guardar imagen amueblada o exportar ficha comercial"
+          >
+            <span className="material-symbols-outlined text-[17px] text-blue-600">
+              download
+            </span>
+            <span>Guardar / Exportar</span>
+          </button>
+        )}
 
         {/* Botón Destacado: Señalar Error / Marcar Zona */}
         {(sourceImage || renderedResult) && (

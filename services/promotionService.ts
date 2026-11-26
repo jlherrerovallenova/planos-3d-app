@@ -285,3 +285,84 @@ export async function fetchPlanFileAsObject(plan: PromotionPlan): Promise<File> 
   const blob = await response.blob();
   return new File([blob], plan.original_filename, { type: plan.mime_type || blob.type || 'image/png' });
 }
+
+/**
+ * Guarda el render amueblado y la configuración asociada a un plano existente en Supabase.
+ */
+export async function saveRenderToPlan({
+  planId,
+  promotionId,
+  renderBase64,
+  mimeType = 'image/png',
+  roomMarkers,
+  config
+}: {
+  planId: string;
+  promotionId: string;
+  renderBase64: string;
+  mimeType?: string;
+  roomMarkers?: any[];
+  config?: any;
+}): Promise<{ renderUrl: string }> {
+  if (!supabase) throw new Error('Supabase no está configurado');
+
+  // Convertir base64 a Blob
+  const byteCharacters = atob(renderBase64.replace(/^data:[^;]+;base64,/, ''));
+  const byteNumbers = new Array(byteCharacters.length);
+  for (let i = 0; i < byteCharacters.length; i++) {
+    byteNumbers[i] = byteCharacters.charCodeAt(i);
+  }
+  const byteArray = new Uint8Array(byteNumbers);
+  const blob = new Blob([byteArray], { type: mimeType });
+
+  // Ruta en storage: promociones/<promo_id>/renders/<plan_id>_render.png
+  const renderFilePath = `promociones/${promotionId}/renders/${planId}_render_${Date.now()}.png`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(BUCKET_NAME)
+    .upload(renderFilePath, blob, {
+      contentType: mimeType,
+      upsert: true
+    });
+
+  if (uploadError) {
+    console.error('Error subiendo render a storage:', uploadError);
+    throw uploadError;
+  }
+
+  const { data: urlData } = supabase.storage
+    .from(BUCKET_NAME)
+    .getPublicUrl(renderFilePath);
+
+  const renderUrl = urlData.publicUrl;
+
+  // Actualizar metadatos del plano en la tabla 'plans'
+  const { data: currentPlan, error: fetchError } = await supabase
+    .from('plans')
+    .select('metadata')
+    .eq('id', planId)
+    .single();
+
+  const existingMeta = currentPlan?.metadata || {};
+  const newMeta = {
+    ...existingMeta,
+    hasRender: true,
+    renderUrl,
+    renderFilePath,
+    roomMarkers: roomMarkers || existingMeta.roomMarkers || [],
+    config: config || existingMeta.config || {},
+    renderedAt: new Date().toISOString()
+  };
+
+  const { error: updateError } = await supabase
+    .from('plans')
+    .update({ metadata: newMeta })
+    .eq('id', planId);
+
+  if (updateError) {
+    console.error('Error actualizando metadatos del plano:', updateError);
+    throw updateError;
+  }
+
+  return { renderUrl };
+}

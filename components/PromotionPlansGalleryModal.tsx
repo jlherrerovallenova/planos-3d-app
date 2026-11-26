@@ -292,7 +292,7 @@ export function PromotionPlansGalleryModal({
                         </div>
                       ) : (
                         <img
-                          src={plan.storage_url}
+                          src={plan.metadata?.renderUrl || plan.storage_url}
                           alt={plan.original_filename}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
@@ -300,6 +300,22 @@ export function PromotionPlansGalleryModal({
                       )}
 
                       {/* Badges superiores */}
+                      <div className="absolute top-2 left-2 flex flex-wrap gap-1">
+                        <span className="px-2 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-[#0F2C59] border border-stone-200 shadow-2xs backdrop-blur-xs">
+                          {plan.portal}
+                        </span>
+                        {plan.unit_identifier && (
+                          <span className="px-2 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-sky-800 border border-stone-200 shadow-2xs backdrop-blur-xs">
+                            {plan.unit_identifier}
+                          </span>
+                        )}
+                        {plan.metadata?.hasRender && (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-[10px] font-bold text-white shadow-2xs flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
+                            Amueblado
+                          </span>
+                        )}
+                      </div>
                       <div className="absolute top-2 left-2 flex flex-wrap gap-1">
                         <span className="px-2 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-[#0F2C59] border border-stone-200 shadow-2xs backdrop-blur-xs">
                           {plan.portal}

@@ -42,6 +42,7 @@ import { InteriorSceneModal } from './components/InteriorSceneModal';
 import { BatchUploadModal } from './components/BatchUploadModal';
 import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryModal';
 import { isSupabaseConfigured } from './services/supabaseClient';
+import { saveRenderToPlan } from './services/promotionService';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -239,6 +240,9 @@ function App() {
   const [isGalleryOpen, setIsGalleryOpen] = useState<boolean>(false);
   const [activePromotionId, setActivePromotionId] = useState<string>('');
   const [activePromotionName, setActivePromotionName] = useState<string>('');
+  const [activePlanId, setActivePlanId] = useState<string>('');
+  const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
+  const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
 
 
   // 4.7 Estados del Nuevo Diseño y Layout (Inspirado en Claude)
@@ -754,6 +758,7 @@ function App() {
   ) => {
     setActivePromotionId(planInfo.promotion_id);
     setActivePromotionName(promoName);
+    setActivePlanId(planInfo.id);
     if (promoName) {
       setProjectTitle(`${promoName} - ${planInfo.portal}`);
     }
@@ -761,7 +766,72 @@ function App() {
       ...prev,
       unitIdentifier: `${planInfo.portal}${planInfo.unit_identifier ? ` - ${planInfo.unit_identifier}` : ''} (${planInfo.typology})`
     }));
+
+    // Si el plano ya tenía un render guardado previamente en Supabase, lo recuperamos
+    if (planInfo.metadata?.renderUrl) {
+      try {
+        const resp = await fetch(planInfo.metadata.renderUrl);
+        if (resp.ok) {
+          const blob = await resp.blob();
+          const reader = new FileReader();
+          reader.onloadend = () => {
+            const base64data = (reader.result as string).split(',')[1];
+            setRenderedResult({
+              base64: base64data,
+              mimeType: blob.type || 'image/png'
+            });
+            setCanvasViewMode('amueblado');
+            if (planInfo.metadata?.roomMarkers) {
+              setConfig((prev) => ({
+                ...prev,
+                roomMarkers: planInfo.metadata!.roomMarkers
+              }));
+            }
+          };
+          reader.readAsDataURL(blob);
+        }
+      } catch (renderLoadErr) {
+        console.warn('No se pudo precargar el render existente:', renderLoadErr);
+      }
+    } else {
+      setRenderedResult(null);
+      setCanvasViewMode('plano');
+    }
+
     await processUploadedFile(file);
+  };
+
+  // Guardar render amueblado actual en Supabase
+  const handleSaveRenderToCloud = async () => {
+    if (!renderedResult) {
+      alert('Primero debes generar el plano amueblado.');
+      return;
+    }
+    if (!activePlanId || !activePromotionId) {
+      alert('Debes seleccionar un plano de una promoción desde la Galería para guardarlo en la nube.');
+      return;
+    }
+
+    setIsSavingToCloud(true);
+    setCloudSaveMessage('Guardando plano amueblado en Supabase...');
+    try {
+      await saveRenderToPlan({
+        planId: activePlanId,
+        promotionId: activePromotionId,
+        renderBase64: renderedResult.base64,
+        mimeType: renderedResult.mimeType,
+        roomMarkers: config.roomMarkers,
+        config
+      });
+      setCloudSaveMessage('¡Plano amueblado guardado con éxito en la promoción!');
+      setTimeout(() => setCloudSaveMessage(null), 3500);
+    } catch (saveErr: any) {
+      console.error('Error guardando render:', saveErr);
+      alert(`Error al guardar en Supabase: ${saveErr.message || 'Error desconocido'}`);
+      setCloudSaveMessage(null);
+    } finally {
+      setIsSavingToCloud(false);
+    }
   };
 
   // Selección desde Galería (Supabase o Flow)
@@ -1745,9 +1815,32 @@ function App() {
             >
               <span className="material-symbols-outlined text-[20px]">cloud_upload</span>
             </button>
+            <button
+              onClick={() => setIsExportOpen(true)}
+              disabled={!renderedResult && !sourceImage}
+              className="p-1.5 hover:text-slate-900 hover:bg-slate-100 rounded-lg transition disabled:opacity-30 cursor-pointer"
+              title="Guardar / Exportar imagen o ficha comercial"
+            >
+              <span className="material-symbols-outlined text-[20px]">download</span>
+            </button>
           </div>
 
-          {/* Botón Primario: Amueblar */}
+          {/* Botón Guardar en la nube (Promoción) */}
+          {renderedResult && activePlanId && (
+            <button
+              onClick={handleSaveRenderToCloud}
+              disabled={isSavingToCloud}
+              className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              title="Guardar plano amueblado en Supabase para recuperarlo cuando quieras"
+            >
+              <span className="material-symbols-outlined text-[17px]">
+                {isSavingToCloud ? 'sync' : 'cloud_done'}
+              </span>
+              <span>{isSavingToCloud ? 'Guardando...' : 'Guardar Amueblado'}</span>
+            </button>
+          )}
+
+                    {/* Botón Primario: Amueblar */}
           <button
             onClick={handleGenerate}
             disabled={isGenerating || !sourceImage}
@@ -1920,6 +2013,22 @@ function App() {
         {/* Canvas Central */}
         <main className="flex-1 h-full overflow-hidden relative flex flex-col">
           {/* Mensajes de feedback */}
+          {cloudSaveMessage && (
+            <div className="absolute top-16 left-6 right-6 z-40 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-xs text-emerald-800 flex items-center justify-between shadow-md">
+              <span className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-[18px] text-emerald-600">check_circle</span>
+                <span>{cloudSaveMessage}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setCloudSaveMessage(null)}
+                className="text-emerald-500 hover:text-emerald-800 font-bold px-2 py-0.5 rounded cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          )}
+
           {generationError && (
             <div className="absolute top-16 left-6 right-6 z-40 p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-800 flex items-center justify-between shadow-md">
               <span className="flex items-center gap-2">
@@ -1999,6 +2108,7 @@ function App() {
             onDropFile={processUploadedFile}
             isEraserMode={isEraserMode}
             onEraseAtPoint={handleEraseTextAtPoint}
+            onExportClick={() => setIsExportOpen(true)}
           />
         </main>
       </div>
