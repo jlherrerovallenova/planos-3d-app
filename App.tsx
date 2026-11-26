@@ -41,7 +41,8 @@ import { ProjectExportModal } from './components/ProjectExportModal';
 import { InteriorSceneModal } from './components/InteriorSceneModal';
 import { BatchUploadModal } from './components/BatchUploadModal';
 import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryModal';
-import { isSupabaseConfigured } from './services/supabaseClient';
+import { AuthModal } from './components/AuthModal';
+import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { saveRenderToPlan } from './services/promotionService';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig } from './services/downloadHelper';
@@ -243,6 +244,48 @@ function App() {
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
+
+  // 4.6.1 Autenticación (Supabase Auth)
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!isSupabaseConfigured);
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setIsAuthenticated(true);
+      return;
+    }
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) {
+        setIsAuthenticated(true);
+        setCurrentUserEmail(session.user?.email || null);
+      } else {
+        setIsAuthenticated(false);
+      }
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session) {
+        setIsAuthenticated(true);
+        setCurrentUserEmail(session.user?.email || null);
+      } else {
+        setIsAuthenticated(false);
+        setCurrentUserEmail(null);
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const handleLogout = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+      setIsAuthenticated(false);
+      setCurrentUserEmail(null);
+    }
+  };
 
 
   // 4.7 Estados del Nuevo Diseño y Layout (Inspirado en Claude)
@@ -1738,6 +1781,11 @@ function App() {
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-[#f4f5f7] text-slate-900 flex flex-col font-sans select-none">
+            {/* Modal de Autenticación si no está iniciada la sesión */}
+      {!isAuthenticated && isSupabaseConfigured && (
+        <AuthModal onSuccess={() => setIsAuthenticated(true)} />
+      )}
+
       {/* Input oculto para subida local */}
       <input
         ref={fileInputRef}
@@ -1840,7 +1888,23 @@ function App() {
             </button>
           )}
 
-                    {/* Botón Primario: Amueblar */}
+                              {/* Usuario / Cerrar Sesión */}
+          {isAuthenticated && currentUserEmail && (
+            <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-slate-200">
+              <span className="text-xs text-slate-500 font-medium max-w-[140px] truncate" title={currentUserEmail}>
+                {currentUserEmail}
+              </span>
+              <button
+                onClick={handleLogout}
+                className="p-1.5 hover:text-red-600 hover:bg-red-50 rounded-lg text-slate-400 transition cursor-pointer"
+                title="Cerrar sesión"
+              >
+                <span className="material-symbols-outlined text-[18px]">logout</span>
+              </button>
+            </div>
+          )}
+
+          {/* Botón Primario: Amueblar */}
           <button
             onClick={handleGenerate}
             disabled={isGenerating || !sourceImage}
