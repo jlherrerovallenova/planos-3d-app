@@ -9,6 +9,7 @@ import { autoTrimWhitespace } from './planCropper';
 import { DEFAULT_PROMOTION_LOGO } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
+import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 
 function sanitizeFilename(filename: string): string {
   // Mantener solo caracteres alfanuméricos, guiones y puntos
@@ -204,19 +205,19 @@ async function generateBrochureCanvas({
   imageSrc,
   projectTitle,
   markers,
-  markerBadgeColor = '#102A45',
+  markerBadgeColor = '#2563EB',
   promotionLogo = DEFAULT_PROMOTION_LOGO,
   promotorLogo = DEFAULT_PROMUEVE_LOGO,
   agencyLogo = DEFAULT_AGENCY_LOGO,
   agencyPhone = '983 34 21 32',
-  unitIdentifier = 'Portal 1 · 1º A',
+  unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
   width = 3508,
   height = 2480
 }: {
   imageSrc: string;
   projectTitle: string;
-  markers: Array<{ id: string; name: string; areaSqMeters?: number; category?: string; isExterior?: boolean }>;
+  markers: Array<{ id: string; name: string; areaSqMeters?: number; x?: number; y?: number; category?: string; isExterior?: boolean }>;
   markerBadgeColor?: string;
   promotionLogo?: string | null;
   promotorLogo?: string | null;
@@ -248,27 +249,25 @@ async function generateBrochureCanvas({
         const schedule = categorizeRoomsForSchedule(effectiveMarkers as any, customTotalUsefulArea);
         const { bedroomsCount, bathroomsCount, terracesCount } = countRoomTypes(effectiveMarkers as any);
         const floorAndLetterText = parseUnitFloorAndLetter(unitIdentifier);
-        const badgeRgb = hexToRgb(markerBadgeColor || '#102A45');
+        const badgeColor = markerBadgeColor || '#2563EB';
 
-        // 1. Fondo blanco comercial
+        // 1. Fondo blanco puro
         ctx.fillStyle = '#FFFFFF';
         ctx.fillRect(0, 0, width, height);
 
-        // 2. Encabezado comercial
-        const headerMarginX = 64 * scale;
-        const headerTopY = 48 * scale;
+        // 2. Encabezado superior
+        const marginX = 72 * scale;
+        const headerY = 70 * scale;
 
-        // Kicker: FICHA COMERCIAL · PLANO AMUEBLADO
-        ctx.fillStyle = '#64748B';
-        ctx.font = `bold ${Math.round(13 * scale)}px sans-serif`;
-        ctx.fillText('FICHA COMERCIAL · PLANO AMUEBLADO', headerMarginX, headerTopY);
+        // Título del Identificador a la izquierda (ej. PORTAL 9 · LETRA A)
+        const displayUnit = (unitIdentifier || 'PORTAL 9 · LETRA A').toUpperCase();
+        ctx.fillStyle = '#0F172A';
+        ctx.font = '800 ' + Math.round(44 * scale) + 'px "Poppins", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(displayUnit, marginX, headerY);
 
-        // Título del Proyecto: Title Case / Navy #102A45
-        ctx.fillStyle = '#102A45';
-        ctx.font = `bold ${Math.round(32 * scale)}px sans-serif`;
-        ctx.fillText(projectTitle || 'Proyecto residencial de 140 viviendas', headerMarginX, headerTopY + 36 * scale);
-
-        // Logo de la Promoción (LUBENS ARROYO) a la derecha
+        // Logo de la Promoción a la derecha (LUBENS ARROYO)
         const effectivePromo = promotionLogo || DEFAULT_PROMOTION_LOGO;
         if (effectivePromo) {
           try {
@@ -277,16 +276,16 @@ async function generateBrochureCanvas({
               logoImg.crossOrigin = 'anonymous';
               logoImg.onload = () => {
                 const logoAspect = logoImg.width / logoImg.height;
-                const maxLogoH = 65 * scale;
-                const maxLogoW = 280 * scale;
+                const maxLogoH = 56 * scale;
+                const maxLogoW = 320 * scale;
                 let drawLogoH = maxLogoH;
                 let drawLogoW = drawLogoH * logoAspect;
                 if (drawLogoW > maxLogoW) {
                   drawLogoW = maxLogoW;
                   drawLogoH = drawLogoW / logoAspect;
                 }
-                const logoX = width - headerMarginX - drawLogoW;
-                const logoY = headerTopY - 10 * scale + (maxLogoH - drawLogoH) / 2;
+                const logoX = width - marginX - drawLogoW;
+                const logoY = headerY - drawLogoH / 2;
                 ctx.drawImage(logoImg, logoX, logoY, drawLogoW, drawLogoH);
                 resolveLogo();
               };
@@ -294,47 +293,45 @@ async function generateBrochureCanvas({
               logoImg.src = effectivePromo;
             });
           } catch (e) {
-            console.warn('Error dibujando logo de promoción en canvas:', e);
+            console.warn('Error dibujando logo en canvas:', e);
           }
         }
 
-        // Línea divisoria superior
-        const dividerY = headerTopY + 54 * scale;
-        ctx.strokeStyle = '#E2E8F0';
-        ctx.lineWidth = 1.5 * scale;
+        // Línea divisoria completa bajo el encabezado
+        const dividerY = 120 * scale;
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 1.2 * scale;
         ctx.beginPath();
-        ctx.moveTo(headerMarginX, dividerY);
-        ctx.lineTo(width - headerMarginX, dividerY);
+        ctx.moveTo(marginX, dividerY);
+        ctx.lineTo(width - marginX, dividerY);
         ctx.stroke();
 
-        // 3. Distribución del cuerpo:
-        // Columna Izquierda (~66%): Tarjeta redondeada arena/beige con plano limpio
-        // Columna Derecha (~34%): Tarjeta VIVIENDA + Tabla + Promueve/Comercializa + Teléfono
-        const bodyY = dividerY + 28 * scale;
-        const bodyH = height - bodyY - 50 * scale;
-        const rightColW = 560 * scale;
-        const colGap = 36 * scale;
-        const leftColW = width - headerMarginX * 2 - rightColW - colGap;
-        const leftColX = headerMarginX;
+        // 3. Distribución del cuerpo
+        const bodyY = dividerY + 36 * scale;
+        const footerAreaH = 140 * scale;
+        const bodyH = height - bodyY - footerAreaH;
+
+        const rightColW = 570 * scale;
+        const colGap = 42 * scale;
+        const leftColW = width - marginX * 2 - rightColW - colGap;
+        const leftColX = marginX;
         const rightColX = leftColX + leftColW + colGap;
 
-        // 3.1 Tarjeta Izquierda para el Plano (Fondo Blanco Puro y Marco Azul Corporativo)
+        // 3.1 Marco redondeado del plano
+        const frameRadius = 14 * scale;
         ctx.fillStyle = '#FFFFFF';
-        drawCanvasRoundedRect(ctx, leftColX, bodyY, leftColW, bodyH, 4 * scale);
+        drawCanvasRoundedRect(ctx, leftColX, bodyY, leftColW, bodyH, frameRadius);
         ctx.fill();
 
-        ctx.strokeStyle = '#102A45'; // Marco azul corporativo
-        ctx.lineWidth = 1.8 * scale;
-        drawCanvasRoundedRect(ctx, leftColX, bodyY, leftColW, bodyH, 4 * scale);
+        ctx.strokeStyle = '#64748B';
+        ctx.lineWidth = 1.4 * scale;
+        drawCanvasRoundedRect(ctx, leftColX, bodyY, leftColW, bodyH, frameRadius);
         ctx.stroke();
 
-        // Área interna de imagen (dejando margen superior e inferior para el pie de tarjeta)
-        const planPadX = 32 * scale;
-        const planPadY = 28 * scale;
-        const planFooterH = 44 * scale;
-        const maxPlanW = leftColW - planPadX * 2;
-        const maxPlanH = bodyH - planPadY * 2 - planFooterH;
-
+        // Imagen del plano amueblado dentro del marco
+        const planPad = 28 * scale;
+        const maxPlanW = leftColW - planPad * 2;
+        const maxPlanH = bodyH - planPad * 2;
         const imgAspect = img.width / img.height;
         let drawW = maxPlanW;
         let drawH = drawW / imgAspect;
@@ -342,240 +339,189 @@ async function generateBrochureCanvas({
           drawH = maxPlanH;
           drawW = drawH * imgAspect;
         }
-        const drawX = leftColX + planPadX + (maxPlanW - drawW) / 2;
-        const drawY = bodyY + planPadY + (maxPlanH - drawH) / 2;
-
+        const drawX = leftColX + planPad + (maxPlanW - drawW) / 2;
+        const drawY = bodyY + planPad + (maxPlanH - drawH) / 2;
         ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
-        // Señalizar marcadores numerados de estancias sobre el plano
+        // Marcadores circulares azules numerados sobre el plano
         if (markers && markers.length > 0) {
-          const sortedMarkers = markers;
-          const circleRadius = 14 * scale;
-          sortedMarkers.forEach((m: any, idx: number) => {
+          const circleRadius = 16 * scale;
+          markers.forEach((m, idx) => {
             if (typeof m.x === 'number' && typeof m.y === 'number') {
               const markerX = drawX + (m.x / 100) * drawW;
               const markerY = drawY + (m.y / 100) * drawH;
 
-              // Sombra / halo suave
-              ctx.save();
-              ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
-              ctx.shadowBlur = 6 * scale;
-              ctx.shadowOffsetY = 2 * scale;
-
-              // Anillo blanco
-              ctx.beginPath();
-              ctx.arc(markerX, markerY, circleRadius + 2.5 * scale, 0, Math.PI * 2);
-              ctx.fillStyle = '#FFFFFF';
-              ctx.fill();
-              ctx.restore();
-
-              // Círculo corporativo
+              // Círculo azul vibrante
               ctx.beginPath();
               ctx.arc(markerX, markerY, circleRadius, 0, Math.PI * 2);
-              ctx.fillStyle = markerBadgeColor || '#102A45';
+              ctx.fillStyle = badgeColor;
               ctx.fill();
 
-              // Número correlativo de la estancia
+              // Número blanco correlativo
               ctx.fillStyle = '#FFFFFF';
-              ctx.font = `bold ${Math.round(13 * scale)}px sans-serif`;
+              ctx.font = '700 ' + Math.round(15 * scale) + 'px "Poppins", sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
-              ctx.fillText(String(idx + 1), markerX, markerY + 0.5 * scale);
+              ctx.fillText(String(idx + 1), markerX, markerY);
             }
           });
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'alphabetic';
         }
 
-        // Línea divisoria interior y pie de la tarjeta del plano
-        const planCardFooterY = bodyY + bodyH - planFooterH;
+        // 3.2 Columna Derecha (Resumen, Tabla y Totales)
+        let curY = bodyY;
+
+        // Contadores superiores: 3 Dormitorios | 2 Baños | 1 Terraza
+        const statBoxW = (rightColW - 2) / 3;
+        const stats = [
+          { value: bedroomsCount || 3, label: 'Dormitorios' },
+          { value: bathroomsCount || 2, label: 'Baños' },
+          { value: terracesCount || 1, label: 'Terraza' }
+        ];
+
+        stats.forEach((st, i) => {
+          const boxX = rightColX + i * statBoxW;
+          ctx.fillStyle = '#0F172A';
+          ctx.font = '800 ' + Math.round(36 * scale) + 'px "Poppins", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(String(st.value), boxX + 8 * scale, curY);
+
+          ctx.fillStyle = '#64748B';
+          ctx.font = '400 ' + Math.round(13 * scale) + 'px "Poppins", sans-serif';
+          ctx.fillText(st.label, boxX + 8 * scale, curY + 44 * scale);
+
+          if (i < 2) {
+            ctx.strokeStyle = '#E2E8F0';
+            ctx.lineWidth = 1 * scale;
+            ctx.beginPath();
+            ctx.moveTo(boxX + statBoxW, curY + 4 * scale);
+            ctx.lineTo(boxX + statBoxW, curY + 62 * scale);
+            ctx.stroke();
+          }
+        });
+
+        curY += 76 * scale;
+
+        // Línea divisoria bajo contadores
         ctx.strokeStyle = '#E2E8F0';
         ctx.lineWidth = 1 * scale;
         ctx.beginPath();
-        ctx.moveTo(leftColX + 24 * scale, planCardFooterY);
-        ctx.lineTo(leftColX + leftColW - 24 * scale, planCardFooterY);
+        ctx.moveTo(rightColX, curY);
+        ctx.lineTo(rightColX + rightColW, curY);
         ctx.stroke();
 
-        ctx.fillStyle = '#A8A29E';
-        ctx.font = `500 ${Math.round(13 * scale)}px sans-serif`;
-        ctx.fillText('Plano orientativo · Sin escala', leftColX + 28 * scale, planCardFooterY + 26 * scale);
+        curY += 16 * scale;
 
-        ctx.textAlign = 'right';
-        ctx.fillStyle = '#102A45';
-        ctx.font = `bold ${Math.round(13 * scale)}px sans-serif`;
-        ctx.fillText(floorAndLetterText, leftColX + leftColW - 28 * scale, planCardFooterY + 26 * scale);
-        ctx.textAlign = 'left';
-
-        // 3.2 Columna Derecha
-        let rightY = bodyY;
-
-        // Tarjeta Azul Marino VIVIENDA (#102A45)
-        const navyCardH = 130 * scale;
-        ctx.fillStyle = '#102A45';
-        drawCanvasRoundedRect(ctx, rightColX, rightY, rightColW, navyCardH, 4 * scale);
-        ctx.fill();
-
-        // Kicker VIVIENDA
-        ctx.fillStyle = '#CBD5E1';
-        ctx.font = `bold ${Math.round(12 * scale)}px sans-serif`;
-        ctx.fillText('VIVIENDA', rightColX + 24 * scale, rightY + 30 * scale);
-
-        // Identificador de Vivienda (Portal 1 · 1º A)
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `900 ${Math.round(28 * scale)}px sans-serif`;
-        ctx.fillText(unitIdentifier || 'Portal 1 · 1º A', rightColX + 24 * scale, rightY + 68 * scale);
-
-        // Badges / Pastillas: [ 2 dormitorios ] [ 2 baños ] [ 2 terrazas ]
-        const badgeY = rightY + 84 * scale;
-        const badgeH = 26 * scale;
-        let badgeX = rightColX + 24 * scale;
-
-        const badgesList = [
-          `${bedroomsCount} ${bedroomsCount === 1 ? 'dormitorio' : 'dormitorios'}`,
-          `${bathroomsCount} ${bathroomsCount === 1 ? 'baño' : 'baños'}`
-        ];
-        if (terracesCount > 0) {
-          badgesList.push(`${terracesCount} ${terracesCount === 1 ? 'terraza' : 'terrazas'}`);
+        // Tabla de Estancias
+        const allRooms = [];
+        if (schedule.interiorRooms && schedule.interiorRooms.length > 0) {
+          allRooms.push(...schedule.interiorRooms);
+        }
+        if (schedule.exteriorRooms && schedule.exteriorRooms.length > 0) {
+          allRooms.push(...schedule.exteriorRooms);
         }
 
-        ctx.font = `600 ${Math.round(12 * scale)}px sans-serif`;
-        badgesList.forEach((badgeText) => {
-          const textW = ctx.measureText(badgeText).width;
-          const bW = textW + 20 * scale;
+        const effectiveRooms = allRooms.length > 0 ? allRooms : [
+          { id: '1', name: 'Salón · Comedor · Cocina', areaSqMeters: 30.80 },
+          { id: '2', name: 'Dormitorio principal', areaSqMeters: 12.79 },
+          { id: '3', name: 'Dormitorio 2', areaSqMeters: 10.30 },
+          { id: '4', name: 'Dormitorio 3', areaSqMeters: 10.74 },
+          { id: '5', name: 'Baño principal', areaSqMeters: 4.34 },
+          { id: '6', name: 'Aseo', areaSqMeters: 3.59 },
+          { id: '7', name: 'Pasillo · Distribuidor', areaSqMeters: 7.49 },
+          { id: '8', name: 'Vestíbulo', areaSqMeters: 4.13 },
+          { id: '9', name: 'Terraza', areaSqMeters: 10.70 }
+        ];
 
-          ctx.fillStyle = '#16385e';
-          drawCanvasRoundedRect(ctx, badgeX, badgeY, bW, badgeH, 13 * scale);
-          ctx.fill();
+        const rowHeight = 36 * scale;
+        effectiveRooms.forEach((r, idx) => {
+          const rowY = curY + idx * rowHeight;
 
-          ctx.strokeStyle = '#38bdf840';
+          ctx.fillStyle = '#64748B';
+          ctx.font = '500 ' + Math.round(12 * scale) + 'px "Poppins", sans-serif';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(idx + 1), rightColX + 4 * scale, rowY + rowHeight / 2);
+
+          ctx.fillStyle = '#1E293B';
+          ctx.font = '400 ' + Math.round(14 * scale) + 'px "Poppins", sans-serif';
+          ctx.fillText(r.name, rightColX + 32 * scale, rowY + rowHeight / 2);
+
+          const areaNum = r.areaSqMeters || 0;
+          const areaStr = areaNum > 0 ? areaNum.toFixed(2).replace('.', ',') + ' m²' : '— m²';
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#334155';
+          ctx.font = '400 ' + Math.round(14 * scale) + 'px "Poppins", sans-serif';
+          ctx.fillText(areaStr, rightColX + rightColW - 4 * scale, rowY + rowHeight / 2);
+
+          ctx.strokeStyle = '#F1F5F9';
           ctx.lineWidth = 1 * scale;
-          drawCanvasRoundedRect(ctx, badgeX, badgeY, bW, badgeH, 13 * scale);
-          ctx.stroke();
-
-          ctx.fillStyle = '#E0F2FE';
-          ctx.fillText(badgeText, badgeX + 10 * scale, badgeY + 18 * scale);
-
-          badgeX += bW + 10 * scale;
-        });
-
-        rightY += navyCardH + 24 * scale;
-
-        // Tabla de Superficies Útiles (Interlineado amplio y legible)
-        const tableRowH = 36 * scale;
-        const totalInterior = schedule.interiorRooms.length > 0 ? schedule.interiorRooms : [
-          { name: 'Vestíbulo', areaSqMeters: 4.80 },
-          { name: 'Cocina', areaSqMeters: 10.25 },
-          { name: 'Salón-comedor', areaSqMeters: 24.50 },
-          { name: 'Distribuidor', areaSqMeters: 3.60 },
-          { name: 'Dormitorio principal', areaSqMeters: 14.20 },
-          { name: 'Dormitorio 2', areaSqMeters: 10.80 },
-          { name: 'Baño 1', areaSqMeters: 4.50 },
-          { name: 'Baño 2', areaSqMeters: 3.90 }
-        ];
-
-        totalInterior.forEach((room: any) => {
-          ctx.fillStyle = '#1C1917';
-          ctx.font = `500 ${Math.round(14 * scale)}px sans-serif`;
-          ctx.fillText(room.name, rightColX + 8 * scale, rightY + 23 * scale);
-
-          const areaVal = room.areaSqMeters || 0;
-          const areaText = areaVal > 0 ? `${areaVal.toFixed(2).replace('.', ',')} m²` : '— m²';
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#102A45';
-          ctx.font = `600 ${Math.round(14 * scale)}px sans-serif`;
-          ctx.fillText(areaText, rightColX + rightColW - 8 * scale, rightY + 23 * scale);
-          ctx.textAlign = 'left';
-
-          ctx.strokeStyle = '#E7E5E4';
-          ctx.lineWidth = 0.8 * scale;
           ctx.beginPath();
-          ctx.moveTo(rightColX + 8 * scale, rightY + tableRowH);
-          ctx.lineTo(rightColX + rightColW - 8 * scale, rightY + tableRowH);
+          ctx.moveTo(rightColX, rowY + rowHeight);
+          ctx.lineTo(rightColX + rightColW, rowY + rowHeight);
           ctx.stroke();
-
-          rightY += tableRowH;
         });
 
-        // Subtotal Útil Interior
-        rightY += 4 * scale;
-        ctx.fillStyle = '#102A45';
-        ctx.font = `bold ${Math.round(14 * scale)}px sans-serif`;
-        ctx.fillText('Superficie útil interior', rightColX + 8 * scale, rightY + 23 * scale);
+        curY += effectiveRooms.length * rowHeight + 16 * scale;
 
-        const interiorTotalNum = schedule.interiorTotal > 0 ? schedule.interiorTotal : 76.55;
-        ctx.textAlign = 'right';
-        ctx.fillText(`${interiorTotalNum.toFixed(2).replace('.', ',')} m²`, rightColX + rightColW - 8 * scale, rightY + 23 * scale);
+        // Subtotal Superficie Útil Interior
+        const interiorVal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
+        ctx.fillStyle = '#475569';
+        ctx.font = '400 ' + Math.round(14 * scale) + 'px "Poppins", sans-serif';
         ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Superficie útil interior', rightColX + 4 * scale, curY + 14 * scale);
 
-        ctx.strokeStyle = '#D6D3D1';
-        ctx.lineWidth = 1.2 * scale;
+        ctx.textAlign = 'right';
+        ctx.fillText(interiorVal.toFixed(2).replace('.', ',') + ' m²', rightColX + rightColW - 4 * scale, curY + 14 * scale);
+
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.lineWidth = 1 * scale;
         ctx.beginPath();
-        ctx.moveTo(rightColX + 8 * scale, rightY + tableRowH);
-        ctx.lineTo(rightColX + rightColW - 8 * scale, rightY + tableRowH);
+        ctx.moveTo(rightColX, curY + 32 * scale);
+        ctx.lineTo(rightColX + rightColW, curY + 32 * scale);
         ctx.stroke();
-        rightY += tableRowH + 4 * scale;
 
-        // Estancias Exteriores (Terrazas)
-        const exteriorList = schedule.exteriorRooms.length > 0 ? schedule.exteriorRooms : [
-          { name: 'Terraza 1', areaSqMeters: 6.40 },
-          { name: 'Terraza 2', areaSqMeters: 3.20 }
-        ];
+        curY += 56 * scale;
 
-        exteriorList.forEach((extRoom: any) => {
-          ctx.fillStyle = '#1C1917';
-          ctx.font = `500 ${Math.round(14 * scale)}px sans-serif`;
-          ctx.fillText(extRoom.name, rightColX + 8 * scale, rightY + 23 * scale);
-
-          const areaVal = extRoom.areaSqMeters || 0;
-          const areaText = areaVal > 0 ? `${areaVal.toFixed(2).replace('.', ',')} m²` : '— m²';
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#102A45';
-          ctx.font = `600 ${Math.round(14 * scale)}px sans-serif`;
-          ctx.fillText(areaText, rightColX + rightColW - 8 * scale, rightY + 23 * scale);
-          ctx.textAlign = 'left';
-
-          ctx.strokeStyle = '#E7E5E4';
-          ctx.lineWidth = 0.8 * scale;
-          ctx.beginPath();
-          ctx.moveTo(rightColX + 8 * scale, rightY + tableRowH);
-          ctx.lineTo(rightColX + rightColW - 8 * scale, rightY + tableRowH);
-          ctx.stroke();
-
-          rightY += tableRowH;
-        });
-
-        // Fila Total Destacada en Azul Cielo (#E1EEF9)
-        rightY += 8 * scale;
-        const totalBarH = 42 * scale;
-        ctx.fillStyle = '#E1EEF9';
-        drawCanvasRoundedRect(ctx, rightColX + 4 * scale, rightY, rightColW - 8 * scale, totalBarH, 8 * scale);
-        ctx.fill();
-
-        ctx.fillStyle = '#102A45';
-        ctx.font = `bold ${Math.round(15 * scale)}px sans-serif`;
-        ctx.fillText('SUPERFICIE ÚTIL TOTAL', rightColX + 16 * scale, rightY + 26 * scale);
-
-        const grandTotalNum = schedule.grandTotal > 0 ? schedule.grandTotal : 86.15;
-        ctx.textAlign = 'right';
-        ctx.font = `900 ${Math.round(16 * scale)}px sans-serif`;
-        ctx.fillText(`${grandTotalNum.toFixed(2).replace('.', ',')} m²`, rightColX + rightColW - 16 * scale, rightY + 26 * scale);
+        // Total Destacado: ÚTIL TOTAL   94,88 m²
+        ctx.fillStyle = '#0F172A';
+        ctx.font = '700 ' + Math.round(14 * scale) + 'px "Poppins", sans-serif';
         ctx.textAlign = 'left';
-        rightY += totalBarH + 24 * scale;
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ÚTIL TOTAL', rightColX + 4 * scale, curY + 18 * scale);
 
-        // Bloque Inferior: Organización Vertical Centrada (COMERCIALIZA con teléfono arriba, PROMUEVE abajo)
-        const bottomSectionH = 170 * scale;
-        const targetBottomY = bodyY + bodyH - bottomSectionH;
-        const entityY = Math.max(rightY + 16 * scale, targetBottomY);
-        const centerX = rightColX + rightColW / 2;
+        const grandVal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
+        ctx.textAlign = 'right';
+        ctx.font = '800 ' + Math.round(38 * scale) + 'px "Poppins", sans-serif';
+        ctx.fillText(grandVal.toFixed(2).replace('.', ',') + ' m²', rightColX + rightColW - 4 * scale, curY + 18 * scale);
 
-        // 1. COMERCIALIZA (Encabezado)
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#78716C';
-        ctx.font = `bold ${Math.round(11 * scale)}px sans-serif`;
-        ctx.fillText('COMERCIALIZA', centerX, entityY);
+        // 4. Pie de página (Footer)
+        const footerY = height - 90 * scale;
 
-        // 2. Logo COMERCIALIZA (TERRAVALL)
-        const comLogoY = entityY + 6 * scale;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = '#1E293B';
+        ctx.font = '700 ' + Math.round(11 * scale) + 'px "Poppins", sans-serif';
+        ctx.fillText(floorAndLetterText + ' — PLANO ORIENTATIVO, SIN ESCALA', marginX, footerY);
+
+        ctx.fillStyle = '#64748B';
+        ctx.font = '400 ' + Math.round(10 * scale) + 'px "Poppins", sans-serif';
+        ctx.fillText(
+          'Documento comercial no vinculante. Las superficies corresponden a superficie útil interior estimada y pueden variar durante la ejecución de obra.',
+          marginX,
+          footerY + 18 * scale
+        );
+
+        // Derecha: COMERCIALIZA y PROMUEVE
+        const footerRightBlockW = 420 * scale;
+        const footerRightX = width - marginX - footerRightBlockW;
+
+        const comX = footerRightX;
+        ctx.fillStyle = '#64748B';
+        ctx.font = '600 ' + Math.round(10 * scale) + 'px "Poppins", sans-serif';
+        ctx.fillText('COMERCIALIZA', comX, footerY - 14 * scale);
+
         const effectiveAgency = agencyLogo || DEFAULT_AGENCY_LOGO;
         if (effectiveAgency) {
           try {
@@ -583,51 +529,27 @@ async function generateBrochureCanvas({
               const aImg = new Image();
               aImg.crossOrigin = 'anonymous';
               aImg.onload = () => {
-                const maxH = 40 * scale;
-                const maxW = Math.min(220 * scale, rightColW - 32 * scale);
+                const maxH = 22 * scale;
                 const asp = aImg.width / aImg.height;
-                let w = maxH * asp;
-                let h = maxH;
-                if (w > maxW) {
-                  w = maxW;
-                  h = w / asp;
-                }
-                ctx.drawImage(aImg, centerX - w / 2, comLogoY, w, h);
+                const w = maxH * asp;
+                ctx.drawImage(aImg, comX, footerY + 2 * scale, w, maxH);
                 resolveAg();
               };
               aImg.onerror = () => resolveAg();
               aImg.src = effectiveAgency;
             });
-          } catch {
-            // fallback
-          }
+          } catch (e) {}
         }
 
-        // 3. Teléfono de Comercialización (R 138, G 26, B 26)
-        const phoneY = comLogoY + 42 * scale + 22 * scale;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgb(138, 26, 26)';
-        ctx.font = `900 ${Math.round(34 * scale)}px sans-serif`;
-        ctx.fillText(agencyPhone || '983 34 21 32', centerX, phoneY);
+        ctx.fillStyle = '#B91C1C';
+        ctx.font = '700 ' + Math.round(15 * scale) + 'px "Poppins", sans-serif';
+        ctx.fillText(agencyPhone || '983 34 21 32', comX + 110 * scale, footerY + 18 * scale);
 
-        // 4. Línea divisoria horizontal fina
-        const lineY = phoneY + 14 * scale;
-        const lineW = Math.min(280 * scale, rightColW - 40 * scale);
-        ctx.strokeStyle = '#D6D3D1';
-        ctx.lineWidth = 1 * scale;
-        ctx.beginPath();
-        ctx.moveTo(centerX - lineW / 2, lineY);
-        ctx.lineTo(centerX + lineW / 2, lineY);
-        ctx.stroke();
+        const promX = comX + 260 * scale;
+        ctx.fillStyle = '#64748B';
+        ctx.font = '600 ' + Math.round(10 * scale) + 'px "Poppins", sans-serif';
+        ctx.fillText('PROMUEVE', promX, footerY - 14 * scale);
 
-        // 5. PROMUEVE (Encabezado)
-        const promueveY = lineY + 18 * scale;
-        ctx.fillStyle = '#78716C';
-        ctx.font = `bold ${Math.round(11 * scale)}px sans-serif`;
-        ctx.fillText('PROMUEVE', centerX, promueveY);
-
-        // 6. Logo PROMUEVE (LUBENS Proyecto S.L.)
-        const promLogoY = promueveY + 6 * scale;
         const effectivePromotor = promotorLogo || DEFAULT_PROMUEVE_LOGO;
         if (effectivePromotor) {
           try {
@@ -635,49 +557,17 @@ async function generateBrochureCanvas({
               const pImg = new Image();
               pImg.crossOrigin = 'anonymous';
               pImg.onload = () => {
-                const maxH = 36 * scale;
-                const maxW = Math.min(220 * scale, rightColW - 32 * scale);
+                const maxH = 22 * scale;
                 const asp = pImg.width / pImg.height;
-                let w = maxH * asp;
-                let h = maxH;
-                if (w > maxW) {
-                  w = maxW;
-                  h = w / asp;
-                }
-                ctx.drawImage(pImg, centerX - w / 2, promLogoY, w, h);
+                const w = maxH * asp;
+                ctx.drawImage(pImg, promX, footerY + 2 * scale, w, maxH);
                 resolveProm();
               };
               pImg.onerror = () => resolveProm();
               pImg.src = effectivePromotor;
             });
-          } catch {
-            // fallback
-          }
+          } catch (e) {}
         }
-        ctx.textAlign = 'left';
-
-        // 4. Pie de página legal
-        const footerY = height - 26 * scale;
-        ctx.strokeStyle = '#E2E8F0';
-        ctx.lineWidth = 1 * scale;
-        ctx.beginPath();
-        ctx.moveTo(headerMarginX, footerY - 14 * scale);
-        ctx.lineTo(width - headerMarginX, footerY - 14 * scale);
-        ctx.stroke();
-
-        ctx.fillStyle = '#94A3B8';
-        ctx.font = `normal ${Math.round(12 * scale)}px sans-serif`;
-        ctx.fillText(
-          'Documento comercial no vinculante. Las superficies corresponden a superficie útil interior estimada y pueden variar durante la ejecución de obra.',
-          headerMarginX,
-          footerY
-        );
-
-        ctx.textAlign = 'right';
-        ctx.font = `bold ${Math.round(13 * scale)}px sans-serif`;
-        ctx.fillStyle = '#102A45';
-        ctx.fillText(unitIdentifier || 'Portal 1 · 1º A', width - headerMarginX, footerY);
-        ctx.textAlign = 'left';
 
         resolve(canvas);
       } catch (e) {
@@ -699,7 +589,7 @@ export async function exportCommercialBrochureImage({
   promotorLogo = DEFAULT_PROMUEVE_LOGO,
   agencyLogo = DEFAULT_AGENCY_LOGO,
   agencyPhone = '983 34 21 32',
-  unitIdentifier = 'PORTAL XX LETRA X',
+  unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
   filename = 'ficha_comercial_arquitectura.png'
 }: {
@@ -745,18 +635,18 @@ export async function exportCommercialBrochurePDF({
   imageSrc,
   projectTitle,
   markers,
-  markerBadgeColor = '#102A45',
+  markerBadgeColor = '#2563EB',
   promotionLogo = DEFAULT_PROMOTION_LOGO,
   promotorLogo = DEFAULT_PROMUEVE_LOGO,
   agencyLogo = DEFAULT_AGENCY_LOGO,
   agencyPhone = '983 34 21 32',
-  unitIdentifier = 'Portal 1 · 1º A',
+  unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
-  filename = 'ficha_comercial_plano.pdf'
+  filename = 'ficha_comercial_vectorial.pdf'
 }: {
   imageSrc: string;
   projectTitle: string;
-  markers: Array<{ id: string; name: string; areaSqMeters?: number; category?: string; isExterior?: boolean }>;
+  markers: Array<{ id: string; name: string; areaSqMeters?: number; x?: number; y?: number; category?: string; isExterior?: boolean }>;
   markerBadgeColor?: string;
   promotionLogo?: string | null;
   promotorLogo?: string | null;
@@ -777,9 +667,8 @@ export async function exportCommercialBrochurePDF({
         const schedule = categorizeRoomsForSchedule(effectiveMarkers as any, customTotalUsefulArea);
         const { bedroomsCount, bathroomsCount, terracesCount } = countRoomTypes(effectiveMarkers as any);
         const floorAndLetterText = parseUnitFloorAndLetter(unitIdentifier);
-        const badgeRgb = hexToRgb(markerBadgeColor || '#102A45');
+        const badgeRgb = hexToRgb(markerBadgeColor || '#2563EB');
 
-        // A4 Landscape: 297mm x 210mm
         const doc = new jsPDF({
           orientation: 'landscape',
           unit: 'mm',
@@ -787,30 +676,34 @@ export async function exportCommercialBrochurePDF({
           compress: true
         });
 
+        try {
+          doc.addFileToVFS('Poppins-Regular.ttf', POPPINS_REGULAR_BASE64);
+          doc.addFont('Poppins-Regular.ttf', 'Poppins', 'normal');
+          doc.addFileToVFS('Poppins-Bold.ttf', POPPINS_BOLD_BASE64);
+          doc.addFont('Poppins-Bold.ttf', 'Poppins', 'bold');
+        } catch (fontErr) {
+          console.warn('Error registrando fuente Poppins en jsPDF:', fontErr);
+        }
+
+        const fontMain = 'Poppins';
         const pageWidth = 297;
         const pageHeight = 210;
-        const margin = 10;
+        const marginX = 14;
 
-        // 1. Fondo blanco puro
         doc.setFillColor(255, 255, 255);
         doc.rect(0, 0, pageWidth, pageHeight, 'F');
 
-        // 2. Encabezado corporativo
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.setTextColor(100, 116, 139); // #64748B
-        doc.text('FICHA COMERCIAL · PLANO AMUEBLADO', margin, margin + 3.5);
+        const headerY = 16;
+        const displayUnit = (unitIdentifier || 'PORTAL 9 · LETRA A').toUpperCase();
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(15, 23, 42);
+        doc.text(displayUnit, marginX, headerY);
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(15);
-        doc.setTextColor(16, 42, 69); // #102A45
-        doc.text(projectTitle || 'Proyecto residencial de 140 viviendas', margin, margin + 9.5);
-
-        // Logo de la promoción (LUBENS ARROYO) a la derecha
         const effectiveLogo = promotionLogo || DEFAULT_PROMOTION_LOGO;
         if (effectiveLogo) {
           try {
-            const logoMaxH = 9.5;
+            const logoMaxH = 9;
             const logoMaxW = 38;
             const logoAspect = 881 / 232;
             let drawLogoW = logoMaxH * logoAspect;
@@ -819,8 +712,8 @@ export async function exportCommercialBrochurePDF({
               drawLogoW = logoMaxW;
               drawLogoH = drawLogoW / logoAspect;
             }
-            const promoLogoX = pageWidth - margin - drawLogoW;
-            const logoY = margin + (11 - drawLogoH) / 2;
+            const promoLogoX = pageWidth - marginX - drawLogoW;
+            const logoY = headerY - drawLogoH + 1.5;
             const isPngLogo = effectiveLogo.startsWith('data:image/png') || !effectiveLogo.startsWith('data:image/jpeg');
             doc.addImage(effectiveLogo, isPngLogo ? 'PNG' : 'JPEG', promoLogoX, logoY, drawLogoW, drawLogoH, undefined, 'SLOW');
           } catch (logoErr) {
@@ -828,71 +721,55 @@ export async function exportCommercialBrochurePDF({
           }
         }
 
-        // Línea divisoria superior
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.3);
-        doc.line(margin, margin + 12, pageWidth - margin, margin + 12);
+        const dividerY = headerY + 4;
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.35);
+        doc.line(marginX, dividerY, pageWidth - marginX, dividerY);
 
-        // 3. Distribución:
-        // Columna Izquierda (Plano en caja arena #F8F6F1)
-        // Columna Derecha (Tarjeta Azul VIVIENDA + Tabla + Entidades)
-        const contentY = margin + 15;
-        const contentH = pageHeight - contentY - 11;
-        const rightColW = 82;
-        const colGap = 6;
-        const leftColW = pageWidth - margin * 2 - rightColW - colGap;
-        const leftColX = margin;
+        const bodyY = dividerY + 6;
+        const footerAreaH = 18;
+        const contentH = pageHeight - bodyY - footerAreaH;
+
+        const rightColW = 86;
+        const colGap = 8;
+        const leftColW = pageWidth - marginX * 2 - rightColW - colGap;
+        const leftColX = marginX;
         const rightColX = leftColX + leftColW + colGap;
 
-        // 3.1 Caja izquierda con fondo blanco puro y marco azul corporativo
-        doc.setFillColor(255, 255, 255); // Fondo blanco puro
-        doc.roundedRect(leftColX, contentY, leftColW, contentH, 0.8, 0.8, 'F');
-        doc.setDrawColor(16, 42, 69); // #102A45 Marco Azul Corporativo
-        doc.setLineWidth(0.4);
-        doc.roundedRect(leftColX, contentY, leftColW, contentH, 0.8, 0.8, 'S');
+        doc.setFillColor(255, 255, 255);
+        doc.roundedRect(leftColX, bodyY, leftColW, contentH, 2.5, 2.5, 'F');
+        doc.setDrawColor(100, 116, 139);
+        doc.setLineWidth(0.3);
+        doc.roundedRect(leftColX, bodyY, leftColW, contentH, 2.5, 2.5, 'S');
 
-        // Imagen del plano centrada
-        const planPad = 6;
-        const planFooterH = 8;
+        const planPad = 5;
         const maxPlanW = leftColW - planPad * 2;
-        const maxPlanH = contentH - planPad * 2 - planFooterH;
-
+        const maxPlanH = contentH - planPad * 2;
         const imgNaturalW = img.naturalWidth || img.width || 1920;
         const imgNaturalH = img.naturalHeight || img.height || 1080;
         const imgAspect = imgNaturalW / imgNaturalH;
-
         let imgW = maxPlanW;
         let imgH = imgW / imgAspect;
         if (imgH > maxPlanH) {
           imgH = maxPlanH;
           imgW = imgH * imgAspect;
         }
-
         const imgX = leftColX + planPad + (maxPlanW - imgW) / 2;
-        const imgY = contentY + planPad + (maxPlanH - imgH) / 2;
-
+        const imgY = bodyY + planPad + (maxPlanH - imgH) / 2;
         const isPng = effectiveImageSrc.startsWith('data:image/png') || !effectiveImageSrc.startsWith('data:image/jpeg');
         doc.addImage(effectiveImageSrc, isPng ? 'PNG' : 'JPEG', imgX, imgY, imgW, imgH, undefined, 'SLOW');
 
-        // Pines numerados de estancias en el plano del PDF
         if (markers && markers.length > 0) {
-          const sortedMarkers = markers;
-          const circleRadius = 2.8; // mm
-          sortedMarkers.forEach((m: any, idx: number) => {
+          const circleRadius = 2.6;
+          markers.forEach((m, idx) => {
             if (typeof m.x === 'number' && typeof m.y === 'number') {
               const markerX = imgX + (m.x / 100) * imgW;
               const markerY = imgY + (m.y / 100) * imgH;
 
-              // Anillo exterior blanco
-              doc.setFillColor(255, 255, 255);
-              doc.circle(markerX, markerY, circleRadius + 0.45, 'F');
-
-              // Círculo personalizado
               doc.setFillColor(badgeRgb.r, badgeRgb.g, badgeRgb.b);
               doc.circle(markerX, markerY, circleRadius, 'F');
 
-              // Número correlativo de estancia
-              doc.setFont('helvetica', 'bold');
+              doc.setFont(fontMain, 'bold');
               doc.setFontSize(6.5);
               doc.setTextColor(255, 255, 255);
               doc.text(String(idx + 1), markerX, markerY + 0.9, { align: 'center' });
@@ -900,259 +777,172 @@ export async function exportCommercialBrochurePDF({
           });
         }
 
-        // Pie interior de la caja del plano
-        const planCardFooterY = contentY + contentH - planFooterH;
-        doc.setDrawColor(226, 232, 240); // #E2E8F0
-        doc.setLineWidth(0.2);
-        doc.line(leftColX + 4, planCardFooterY, leftColX + leftColW - 4, planCardFooterY);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(7);
-        doc.setTextColor(168, 162, 158); // #A8A29E
-        doc.text('Plano orientativo · Sin escala', leftColX + 5, planCardFooterY + 5.2);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.5);
-        doc.setTextColor(16, 42, 69); // #102A45
-        doc.text(floorAndLetterText, leftColX + leftColW - 5, planCardFooterY + 5.2, { align: 'right' });
-
-        // 3.2 Columna Derecha
-        let curY = contentY;
-
-        // Tarjeta Azul Marino VIVIENDA (#102A45)
-        const navyCardH = 22;
-        doc.setFillColor(16, 42, 69); // #102A45
-        doc.roundedRect(rightColX, curY, rightColW, navyCardH, 0.8, 0.8, 'F');
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7);
-        doc.setTextColor(203, 213, 225); // #CBD5E1
-        doc.text('VIVIENDA', rightColX + 4, curY + 4.8);
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(13);
-        doc.setTextColor(255, 255, 255);
-        doc.text(unitIdentifier || 'Portal 1 · 1º A', rightColX + 4, curY + 11.2);
-
-        // Badges: [ 2 dormitorios ] [ 2 baños ] [ 2 terrazas ]
-        const badgeY = curY + 14;
-        let badgeX = rightColX + 4;
-        const badges = [
-          `${bedroomsCount} ${bedroomsCount === 1 ? 'dormitorio' : 'dormitorios'}`,
-          `${bathroomsCount} ${bathroomsCount === 1 ? 'baño' : 'baños'}`
+        let curY = bodyY;
+        const statBoxW = rightColW / 3;
+        const stats = [
+          { value: bedroomsCount || 3, label: 'Dormitorios' },
+          { value: bathroomsCount || 2, label: 'Baños' },
+          { value: terracesCount || 1, label: 'Terraza' }
         ];
-        if (terracesCount > 0) {
-          badges.push(`${terracesCount} ${terracesCount === 1 ? 'terraza' : 'terrazas'}`);
+
+        stats.forEach((st, i) => {
+          const boxX = rightColX + i * statBoxW;
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(16);
+          doc.setTextColor(15, 23, 42);
+          doc.text(String(st.value), boxX + 2, curY + 6);
+
+          doc.setFont(fontMain, 'normal');
+          doc.setFontSize(6.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(st.label, boxX + 2, curY + 10.5);
+
+          if (i < 2) {
+            doc.setDrawColor(226, 232, 240);
+            doc.setLineWidth(0.2);
+            doc.line(boxX + statBoxW - 1, curY + 1, boxX + statBoxW - 1, curY + 11);
+          }
+        });
+
+        curY += 13.5;
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.25);
+        doc.line(rightColX, curY, rightColX + rightColW, curY);
+
+        curY += 3;
+        const allRooms = [];
+        if (schedule.interiorRooms && schedule.interiorRooms.length > 0) {
+          allRooms.push(...schedule.interiorRooms);
+        }
+        if (schedule.exteriorRooms && schedule.exteriorRooms.length > 0) {
+          allRooms.push(...schedule.exteriorRooms);
         }
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.5);
-        badges.forEach((bText) => {
-          const txtW = doc.getTextWidth(bText);
-          const bW = txtW + 4;
-          const bH = 5;
-
-          doc.setFillColor(22, 56, 94); // #16385e
-          doc.roundedRect(badgeX, badgeY, bW, bH, 2, 2, 'F');
-          doc.setDrawColor(56, 189, 248);
-          doc.setLineWidth(0.1);
-          doc.roundedRect(badgeX, badgeY, bW, bH, 2, 2, 'S');
-
-          doc.setTextColor(224, 242, 254); // #E0F2FE
-          doc.text(bText, badgeX + 2, badgeY + 3.6);
-          badgeX += bW + 2.5;
-        });
-
-        curY += navyCardH + 4.5;
-
-        // Filas de estancias interiores (Interlineado amplio y cómodo)
-        const rowH = 6.0;
-        const totalInterior = schedule.interiorRooms.length > 0 ? schedule.interiorRooms : [
-          { name: 'Vestíbulo', areaSqMeters: 4.80 },
-          { name: 'Cocina', areaSqMeters: 10.25 },
-          { name: 'Salón-comedor', areaSqMeters: 24.50 },
-          { name: 'Distribuidor', areaSqMeters: 3.60 },
-          { name: 'Dormitorio principal', areaSqMeters: 14.20 },
-          { name: 'Dormitorio 2', areaSqMeters: 10.80 },
-          { name: 'Baño 1', areaSqMeters: 4.50 },
-          { name: 'Baño 2', areaSqMeters: 3.90 }
+        const effectiveRooms = allRooms.length > 0 ? allRooms : [
+          { id: '1', name: 'Salón · Comedor · Cocina', areaSqMeters: 30.80 },
+          { id: '2', name: 'Dormitorio principal', areaSqMeters: 12.79 },
+          { id: '3', name: 'Dormitorio 2', areaSqMeters: 10.30 },
+          { id: '4', name: 'Dormitorio 3', areaSqMeters: 10.74 },
+          { id: '5', name: 'Baño principal', areaSqMeters: 4.34 },
+          { id: '6', name: 'Aseo', areaSqMeters: 3.59 },
+          { id: '7', name: 'Pasillo · Distribuidor', areaSqMeters: 7.49 },
+          { id: '8', name: 'Vestíbulo', areaSqMeters: 4.13 },
+          { id: '9', name: 'Terraza', areaSqMeters: 10.70 }
         ];
 
-        totalInterior.forEach((room: any) => {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.5);
-          doc.setTextColor(28, 25, 23); // #1C1917
-          doc.text(room.name, rightColX + 2, curY + 3.8);
+        const rowHeight = 6.2;
+        effectiveRooms.forEach((r, idx) => {
+          const rowY = curY + idx * rowHeight;
 
-          const areaVal = room.areaSqMeters || 0;
-          const areaText = areaVal > 0 ? `${areaVal.toFixed(2).replace('.', ',')} m²` : '— m²';
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7.5);
-          doc.setTextColor(16, 42, 69);
-          doc.text(areaText, rightColX + rightColW - 2, curY + 3.8, { align: 'right' });
+          doc.setFont(fontMain, 'normal');
+          doc.setFontSize(6.5);
+          doc.setTextColor(100, 116, 139);
+          doc.text(String(idx + 1), rightColX + 1, rowY + 4.2);
 
-          doc.setDrawColor(231, 229, 228);
+          doc.setFont(fontMain, 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(30, 41, 59);
+          doc.text(r.name, rightColX + 6.5, rowY + 4.2);
+
+          const areaNum = r.areaSqMeters || 0;
+          const areaStr = areaNum > 0 ? areaNum.toFixed(2).replace('.', ',') + ' m²' : '— m²';
+          doc.setFont(fontMain, 'normal');
+          doc.setFontSize(7.2);
+          doc.setTextColor(51, 65, 85);
+          doc.text(areaStr, rightColX + rightColW - 1, rowY + 4.2, { align: 'right' });
+
+          doc.setDrawColor(241, 245, 249);
           doc.setLineWidth(0.15);
-          doc.line(rightColX + 2, curY + rowH, rightColX + rightColW - 2, curY + rowH);
-
-          curY += rowH;
+          doc.line(rightColX, rowY + rowHeight, rightColX + rightColW, rowY + rowHeight);
         });
 
-        // Subtotal Útil Interior
-        curY += 1;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7.8);
-        doc.setTextColor(16, 42, 69);
-        doc.text('Superficie útil interior', rightColX + 2, curY + 4.0);
+        curY += effectiveRooms.length * rowHeight + 3;
 
-        const interiorTotalNum = schedule.interiorTotal > 0 ? schedule.interiorTotal : 76.55;
-        doc.text(`${interiorTotalNum.toFixed(2).replace('.', ',')} m²`, rightColX + rightColW - 2, curY + 4.0, { align: 'right' });
+        const interiorVal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
+        doc.setFont(fontMain, 'normal');
+        doc.setFontSize(7.2);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Superficie útil interior', rightColX + 1, curY + 4.0);
+        doc.text(interiorVal.toFixed(2).replace('.', ',') + ' m²', rightColX + rightColW - 1, curY + 4.0, { align: 'right' });
 
-        doc.setDrawColor(214, 211, 209);
+        doc.setDrawColor(226, 232, 240);
         doc.setLineWidth(0.25);
-        doc.line(rightColX + 2, curY + rowH + 0.5, rightColX + rightColW - 2, curY + rowH + 0.5);
-        curY += rowH + 1.5;
+        doc.line(rightColX, curY + 6.5, rightColX + rightColW, curY + 6.5);
 
-        // Estancias Exteriores (Terrazas)
-        const exteriorList = schedule.exteriorRooms.length > 0 ? schedule.exteriorRooms : [
-          { name: 'Terraza 1', areaSqMeters: 6.40 },
-          { name: 'Terraza 2', areaSqMeters: 3.20 }
-        ];
+        curY += 10.5;
 
-        exteriorList.forEach((extRoom: any) => {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(7.5);
-          doc.setTextColor(28, 25, 23);
-          doc.text(extRoom.name, rightColX + 2, curY + 3.8);
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('ÚTIL TOTAL', rightColX + 1, curY + 6.0);
 
-          const areaVal = extRoom.areaSqMeters || 0;
-          const areaText = areaVal > 0 ? `${areaVal.toFixed(2).replace('.', ',')} m²` : '— m²';
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(7.5);
-          doc.setTextColor(16, 42, 69);
-          doc.text(areaText, rightColX + rightColW - 2, curY + 3.8, { align: 'right' });
+        const grandVal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(15, 23, 42);
+        doc.text(grandVal.toFixed(2).replace('.', ',') + ' m²', rightColX + rightColW - 1, curY + 6.0, { align: 'right' });
 
-          doc.setDrawColor(231, 229, 228);
-          doc.setLineWidth(0.15);
-          doc.line(rightColX + 2, curY + rowH, rightColX + rightColW - 2, curY + rowH);
+        const footerY = pageHeight - 11;
 
-          curY += rowH;
-        });
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(6.2);
+        doc.setTextColor(30, 41, 59);
+        doc.text(floorAndLetterText + ' — PLANO ORIENTATIVO, SIN ESCALA', marginX, footerY);
 
-        // Franja Superficie Útil Total (#E1EEF9)
-        curY += 2;
-        const totalBarH = 7.5;
-        doc.setFillColor(225, 238, 249); // #E1EEF9
-        doc.roundedRect(rightColX + 1, curY, rightColW - 2, totalBarH, 2, 2, 'F');
+        doc.setFont(fontMain, 'normal');
+        doc.setFontSize(5.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text(
+          'Documento comercial no vinculante. Las superficies corresponden a superficie útil interior estimada y pueden variar durante la ejecución de obra.',
+          marginX,
+          footerY + 3.8
+        );
 
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(8);
-        doc.setTextColor(16, 42, 69);
-        doc.text('SUPERFICIE ÚTIL TOTAL', rightColX + 3.5, curY + 5.0);
+        const footerRightBlockW = 80;
+        const footerRightX = pageWidth - marginX - footerRightBlockW;
 
-        const grandTotalNum = schedule.grandTotal > 0 ? schedule.grandTotal : 86.15;
-        doc.setFontSize(8.5);
-        doc.text(`${grandTotalNum.toFixed(2).replace('.', ',')} m²`, rightColX + rightColW - 3.5, curY + 4.8, { align: 'right' });
-        curY += totalBarH + 4.5;
+        const comX = footerRightX;
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(5.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('COMERCIALIZA', comX, footerY - 2.5);
 
-        // Bloque Inferior: Organización Vertical Centrada (COMERCIALIZA con teléfono arriba, PROMUEVE abajo)
-        const pdfBottomSectionH = 34; // mm
-        const targetPdfBottomY = contentY + contentH - pdfBottomSectionH;
-        const entityY = Math.max(curY + 2, targetPdfBottomY);
-        const centerX = rightColX + rightColW / 2;
-
-        // 1. COMERCIALIZA (Encabezado)
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.5);
-        doc.setTextColor(120, 113, 108); // #78716C
-        doc.text('COMERCIALIZA', centerX, entityY, { align: 'center' });
-
-        // 2. Logo COMERCIALIZA (TERRAVALL)
-        let agH = 7.0;
-        const comLogoY = entityY + 1.2;
         const effectiveAgency = agencyLogo || DEFAULT_AGENCY_LOGO;
         if (effectiveAgency) {
           try {
             const agProps = doc.getImageProperties(effectiveAgency);
             const agAspect = agProps.width / (agProps.height || 1);
-            const maxAgW = Math.min(42, rightColW - 8);
-            const maxAgH = 7.0;
-            let agW = maxAgH * agAspect;
-            agH = maxAgH;
-            if (agW > maxAgW) {
-              agW = maxAgW;
-              agH = agW / agAspect;
-            }
+            const maxAgH = 4.8;
+            const agW = maxAgH * agAspect;
             const isPngAg = effectiveAgency.startsWith('data:image/png') || !effectiveAgency.startsWith('data:image/jpeg');
-            doc.addImage(effectiveAgency, isPngAg ? 'PNG' : 'JPEG', centerX - agW / 2, comLogoY, agW, agH, undefined, 'SLOW');
-          } catch {
-            // fallback
-          }
+            doc.addImage(effectiveAgency, isPngAg ? 'PNG' : 'JPEG', comX, footerY - 0.5, agW, maxAgH, undefined, 'SLOW');
+          } catch (e) {}
         }
 
-        // 3. Teléfono de Comercialización (R 138, G 26, B 26)
-        const phoneY = comLogoY + agH + 4.5;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(14);
-        doc.setTextColor(138, 26, 26); // (R 138, G 26, B 26)
-        doc.text(agencyPhone || '983 34 21 32', centerX, phoneY, { align: 'center' });
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(185, 28, 28);
+        doc.text(agencyPhone || '983 34 21 32', comX + 22, footerY + 3.5);
 
-        // 4. Línea divisoria horizontal fina
-        const lineY = phoneY + 2.5;
-        const lineW = Math.min(48, rightColW - 10);
-        doc.setDrawColor(214, 211, 209);
-        doc.setLineWidth(0.2);
-        doc.line(centerX - lineW / 2, lineY, centerX + lineW / 2, lineY);
+        const promX = comX + 50;
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(5.5);
+        doc.setTextColor(100, 116, 139);
+        doc.text('PROMUEVE', promX, footerY - 2.5);
 
-        // 5. PROMUEVE (Encabezado)
-        const promTextY = lineY + 3.8;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(6.5);
-        doc.setTextColor(120, 113, 108);
-        doc.text('PROMUEVE', centerX, promTextY, { align: 'center' });
-
-        // 6. Logo PROMUEVE (LUBENS Proyecto S.L.)
-        const promLogoY = promTextY + 1.2;
         const effectivePromotor = promotorLogo || DEFAULT_PROMUEVE_LOGO;
         if (effectivePromotor) {
           try {
             const promProps = doc.getImageProperties(effectivePromotor);
             const promAspect = promProps.width / (promProps.height || 1);
-            const maxPromW = Math.min(42, rightColW - 8);
-            const maxPromH = 6.5;
-            let promW = maxPromH * promAspect;
-            let promH = maxPromH;
-            if (promW > maxPromW) {
-              promW = maxPromW;
-              promH = promW / promAspect;
-            }
+            const maxPromH = 4.8;
+            const promW = maxPromH * promAspect;
             const isPngProm = effectivePromotor.startsWith('data:image/png') || !effectivePromotor.startsWith('data:image/jpeg');
-            doc.addImage(effectivePromotor, isPngProm ? 'PNG' : 'JPEG', centerX - promW / 2, promLogoY, promW, promH, undefined, 'SLOW');
-          } catch {
-            // fallback
-          }
+            doc.addImage(effectivePromotor, isPngProm ? 'PNG' : 'JPEG', promX, footerY - 0.5, promW, maxPromH, undefined, 'SLOW');
+          } catch (e) {}
         }
 
-        // 4. Pie de página legal
-        doc.setDrawColor(226, 232, 240);
-        doc.setLineWidth(0.2);
-        doc.line(margin, pageHeight - 7, pageWidth - margin, pageHeight - 7);
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(6.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text(
-          'Documento comercial no vinculante. Las superficies corresponden a superficie útil interior estimada y pueden variar durante la ejecución de obra.',
-          margin,
-          pageHeight - 4
-        );
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(7);
-        doc.setTextColor(16, 42, 69);
-        doc.text(unitIdentifier || 'Portal 1 · 1º A', pageWidth - margin, pageHeight - 4, { align: 'right' });
-
-        const sanitizedName = sanitizeFilename(filename.toLowerCase().endsWith('.pdf') ? filename : `${filename}.pdf`);
+        const sanitizedName = sanitizeFilename(filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf');
         doc.save(sanitizedName);
         resolve(true);
       } catch (err) {
