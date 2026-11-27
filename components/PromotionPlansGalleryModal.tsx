@@ -13,6 +13,7 @@ interface PromotionPlansGalleryModalProps {
   onClose: () => void;
   onSelectPlan: (file: File, planInfo: PromotionPlan, promotionName: string) => void;
   onOpenBatchUpload: () => void;
+  onOpenBatchFurnish?: (plans: PromotionPlan[]) => void;
   activePromotionId?: string;
 }
 
@@ -21,6 +22,7 @@ export function PromotionPlansGalleryModal({
   onClose,
   onSelectPlan,
   onOpenBatchUpload,
+  onOpenBatchFurnish,
   activePromotionId
 }: PromotionPlansGalleryModalProps) {
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -31,12 +33,16 @@ export function PromotionPlansGalleryModal({
   const [selectedPortalFilter, setSelectedPortalFilter] = useState<string>('all');
   const [selectedTypologyFilter, setSelectedTypologyFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false);
+  const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (isOpen && isSupabaseConfigured) {
       setSelectedPortalFilter('all');
       setSelectedTypologyFilter('all');
       setSearchQuery('');
+      setIsSelectionMode(false);
+      setSelectedPlanIds(new Set());
       loadPromotions();
     }
   }, [isOpen]);
@@ -74,6 +80,10 @@ export function PromotionPlansGalleryModal({
   };
 
   const handleSelectPlan = async (plan: PromotionPlan) => {
+    if (isSelectionMode) {
+      toggleSelectPlan(plan.id);
+      return;
+    }
     try {
       setLoadingPlanId(plan.id);
       const file = await fetchPlanFileAsObject(plan);
@@ -84,6 +94,44 @@ export function PromotionPlansGalleryModal({
       alert(`Error al cargar el plano: ${err.message || 'Error desconocido'}`);
     } finally {
       setLoadingPlanId(null);
+    }
+  };
+
+  const toggleSelectPlan = (planId: string) => {
+    setSelectedPlanIds(prev => {
+      const next = new Set(prev);
+      if (next.has(planId)) {
+        next.delete(planId);
+      } else {
+        next.add(planId);
+      }
+      return next;
+    });
+  };
+
+  const handleSelectAllFiltered = () => {
+    const allFilteredIds = filteredPlans.map(p => p.id);
+    const areAllSelected = allFilteredIds.every(id => selectedPlanIds.has(id));
+    if (areAllSelected) {
+      setSelectedPlanIds(prev => {
+        const next = new Set(prev);
+        allFilteredIds.forEach(id => next.delete(id));
+        return next;
+      });
+    } else {
+      setSelectedPlanIds(prev => {
+        const next = new Set(prev);
+        allFilteredIds.forEach(id => next.add(id));
+        return next;
+      });
+    }
+  };
+
+  const handleLaunchBatchFurnish = () => {
+    const selectedPlansList = plans.filter(p => selectedPlanIds.has(p.id));
+    if (selectedPlansList.length === 0) return;
+    if (onOpenBatchFurnish) {
+      onOpenBatchFurnish(selectedPlansList);
     }
   };
 
@@ -146,6 +194,25 @@ export function PromotionPlansGalleryModal({
           </div>
 
           <div className="flex items-center gap-2">
+            {plans.length > 0 && (
+              <button
+                onClick={() => {
+                  setIsSelectionMode(!isSelectionMode);
+                  if (isSelectionMode) setSelectedPlanIds(new Set());
+                }}
+                className={`px-3 py-2 rounded-xl text-xs font-semibold shadow-xs flex items-center gap-1.5 transition-colors cursor-pointer border ${
+                  isSelectionMode
+                    ? 'bg-amber-500 hover:bg-amber-600 text-white border-amber-600'
+                    : 'bg-stone-100 hover:bg-stone-200 text-slate-700 border-stone-300'
+                }`}
+                title="Seleccionar varios planos para aplicarles el mismo amueblado"
+              >
+                <span className="material-symbols-outlined text-[16px]">
+                  {isSelectionMode ? 'check_box' : 'checklist'}
+                </span>
+                <span>{isSelectionMode ? 'Salir de Selección' : 'Selección Múltiple'}</span>
+              </button>
+            )}
             <button
               onClick={() => {
                 onClose();
@@ -233,6 +300,42 @@ export function PromotionPlansGalleryModal({
           </div>
         </div>
 
+        {/* Barra contextual cuando la selección múltiple está activa */}
+        {isSelectionMode && (
+          <div className="px-6 py-2.5 bg-amber-50 border-b border-amber-200/80 flex items-center justify-between text-xs animate-fadeIn">
+            <div className="flex items-center gap-3">
+              <span className="font-bold text-amber-900 flex items-center gap-1.5">
+                <span className="material-symbols-outlined text-[18px] text-amber-600">checklist</span>
+                Modo selección activa:
+              </span>
+              <span className="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-900 font-bold">
+                {selectedPlanIds.size} de {filteredPlans.length} seleccionados
+              </span>
+              <button
+                onClick={handleSelectAllFiltered}
+                className="text-amber-800 hover:text-amber-950 font-semibold underline cursor-pointer ml-1"
+              >
+                {filteredPlans.length > 0 && filteredPlans.every(p => selectedPlanIds.has(p.id))
+                  ? 'Deseleccionar todos'
+                  : 'Seleccionar todos los visibles'}
+              </button>
+            </div>
+
+            <button
+              onClick={handleLaunchBatchFurnish}
+              disabled={selectedPlanIds.size === 0}
+              className={`px-4 py-1.5 rounded-xl font-bold flex items-center gap-2 shadow-xs transition-all cursor-pointer ${
+                selectedPlanIds.size > 0
+                  ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20 hover:scale-[1.02]'
+                  : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+              <span>Amueblar {selectedPlanIds.size} seleccionados con IA</span>
+            </button>
+          </div>
+        )}
+
         {/* Galería de Planos Clara */}
         <div className="flex-1 overflow-y-auto p-6 bg-[#FAF8F5]">
           {isLoading ? (
@@ -277,12 +380,17 @@ export function PromotionPlansGalleryModal({
               {filteredPlans.map(plan => {
                 const isPdf = plan.original_filename.toLowerCase().endsWith('.pdf');
                 const isCurrentLoading = loadingPlanId === plan.id;
+                const isSelected = selectedPlanIds.has(plan.id);
 
                 return (
                   <div
                     key={plan.id}
                     onClick={() => !isCurrentLoading && handleSelectPlan(plan)}
-                    className="group relative bg-white border border-stone-200 hover:border-[#0F2C59] rounded-xl overflow-hidden shadow-xs hover:shadow-md cursor-pointer transition-all flex flex-col"
+                    className={`group relative bg-white rounded-xl overflow-hidden shadow-xs hover:shadow-md cursor-pointer transition-all flex flex-col ${
+                      isSelected
+                        ? 'border-2 border-amber-500 ring-2 ring-amber-500/20'
+                        : 'border border-stone-200 hover:border-[#0F2C59]'
+                    }`}
                   >
                     {/* Contenedor de previsualización */}
                     <div className="relative aspect-video bg-stone-100 overflow-hidden flex items-center justify-center border-b border-stone-200">
@@ -309,6 +417,25 @@ export function PromotionPlansGalleryModal({
                         />
                       )}
 
+                      {/* Checkbox de selección múltiple */}
+                      {isSelectionMode && (
+                        <div className="absolute top-2 right-2 z-10">
+                          <div
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleSelectPlan(plan.id);
+                            }}
+                            className={`w-6 h-6 rounded-md flex items-center justify-center transition-all cursor-pointer shadow-sm ${
+                              isSelected
+                                ? 'bg-amber-500 text-white border-2 border-white'
+                                : 'bg-white/90 text-transparent border-2 border-slate-400 hover:border-amber-500'
+                            }`}
+                          >
+                            <span className="material-symbols-outlined text-[18px] font-bold">check</span>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Badges superiores */}
                       <div className="absolute top-2 left-2 flex flex-wrap gap-1">
                         <span className="px-2 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-[#0F2C59] border border-stone-200 shadow-2xs backdrop-blur-xs">
@@ -329,17 +456,19 @@ export function PromotionPlansGalleryModal({
                         )}
                       </div>
 
-                      {/* Botón borrar */}
-                      <button
-                        type="button"
-                        onClick={e => handleDeletePlan(e, plan)}
-                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/90 hover:bg-rose-600 text-slate-500 hover:text-white border border-stone-200 shadow-xs transition-colors opacity-0 group-hover:opacity-100"
-                        title="Eliminar plano"
-                      >
-                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                        </svg>
-                      </button>
+                      {/* Botón borrar (solo si no está en modo selección) */}
+                      {!isSelectionMode && (
+                        <button
+                          type="button"
+                          onClick={e => handleDeletePlan(e, plan)}
+                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/90 hover:bg-rose-600 text-slate-500 hover:text-white border border-stone-200 shadow-xs transition-colors opacity-0 group-hover:opacity-100"
+                          title="Eliminar plano"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                          </svg>
+                        </button>
+                      )}
 
                       {/* Indicador de carga al hacer clic */}
                       {isCurrentLoading && (
@@ -368,8 +497,12 @@ export function PromotionPlansGalleryModal({
                         <span>
                           {plan.file_size ? `${(plan.file_size / 1024).toFixed(0)} KB` : ''}
                         </span>
-                        <span className="text-[#0F2C59] font-bold group-hover:translate-x-0.5 transition-transform flex items-center gap-1">
-                          Cargar plano ➔
+                        <span className={`font-bold transition-transform flex items-center gap-1 ${
+                          isSelectionMode
+                            ? isSelected ? 'text-amber-600' : 'text-slate-400'
+                            : 'text-[#0F2C59] group-hover:translate-x-0.5'
+                        }`}>
+                          {isSelectionMode ? (isSelected ? '✓ Seleccionado' : 'Hacer clic para marcar') : 'Cargar plano ➔'}
                         </span>
                       </div>
                     </div>

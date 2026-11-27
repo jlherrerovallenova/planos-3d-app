@@ -1,0 +1,177 @@
+import React, { useState } from 'react';
+import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
+import { DEFAULT_PRESETS } from '../constants';
+
+interface BatchFurnishModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  selectedPlans: PromotionPlan[];
+  presets: PresetConfig[];
+  currentConfig: RenderConfig;
+  onStartBatch: (plans: PromotionPlan[], targetConfig: RenderConfig) => void;
+  isProcessing: boolean;
+  progress: { current: number; total: number; currentPlanName: string; status: string } | null;
+}
+
+export function BatchFurnishModal({
+  isOpen,
+  onClose,
+  selectedPlans,
+  presets,
+  currentConfig,
+  onStartBatch,
+  isProcessing,
+  progress
+}: BatchFurnishModalProps) {
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(presets[0]?.id || 'current');
+
+  if (!isOpen) return null;
+
+  const handleStart = () => {
+    let chosenConfig = currentConfig;
+    if (selectedPresetId !== 'current') {
+      const found = presets.find(p => p.id === selectedPresetId);
+      if (found) {
+        chosenConfig = { ...found.config };
+      }
+    }
+    onStartBatch(selectedPlans, chosenConfig);
+  };
+
+  const percentage = progress && progress.total > 0
+    ? Math.round((progress.current / progress.total) * 100)
+    : 0;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn font-sans">
+      <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800">
+        {/* Cabecera */}
+        <div className="bg-[#0F2338] text-white p-6 relative">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[24px]">auto_awesome_motion</span>
+            </div>
+            <div>
+              <h3 className="text-lg font-bold tracking-tight">Amueblamiento Masivo con IA</h3>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Genera el render amueblado para {selectedPlans.length} plano(s) en lote.
+              </p>
+            </div>
+          </div>
+          {!isProcessing && (
+            <button
+              onClick={onClose}
+              className="absolute top-5 right-5 text-slate-400 hover:text-white p-1 rounded-lg transition cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[20px]">close</span>
+            </button>
+          )}
+        </div>
+
+        {/* Contenido */}
+        <div className="p-6 space-y-5">
+          {/* Si está procesando */}
+          {isProcessing && progress ? (
+            <div className="space-y-4 py-4">
+              <div className="flex justify-between items-center text-xs font-semibold">
+                <span className="text-slate-700 flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-blue-600 animate-spin text-[16px]">progress_activity</span>
+                  Procesando: <strong className="text-slate-900 truncate max-w-[200px]">{progress.currentPlanName}</strong>
+                </span>
+                <span className="text-blue-600 font-bold">{progress.current} de {progress.total} ({percentage}%)</span>
+              </div>
+
+              {/* Barra de progreso */}
+              <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
+                <div
+                  className="h-full bg-gradient-to-r from-blue-600 to-indigo-600 transition-all duration-300 ease-out"
+                  style={{ width: `${percentage}%` }}
+                />
+              </div>
+
+              <p className="text-[11px] text-slate-500 text-center italic">
+                {progress.status} Los renders generados se guardan automáticamente en Supabase.
+              </p>
+            </div>
+          ) : (
+            <>
+              {/* Resumen de selección */}
+              <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-bold text-slate-800 block">Planos seleccionados</span>
+                  <span className="text-[11px] text-slate-500">
+                    Se procesarán en lote aplicando el mismo diseño
+                  </span>
+                </div>
+                <span className="px-3 py-1 bg-[#0F2338] text-white text-xs font-bold rounded-lg shadow-2xs">
+                  {selectedPlans.length} planos
+                </span>
+              </div>
+
+              {/* Selector de Estilo / Preset */}
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-800 block">
+                  Estilo de amueblado para todo el lote
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedPresetId('current')}
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                      selectedPresetId === 'current'
+                        ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
+                        : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <span className="text-xs font-bold text-slate-900">Configuración Actual</span>
+                    <span className="text-[10px] text-slate-500 mt-1 truncate">
+                      {currentConfig.interiorStyle || 'Estilo personalizado'}
+                    </span>
+                  </button>
+
+                  {presets.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => setSelectedPresetId(preset.id)}
+                      className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
+                        selectedPresetId === preset.id
+                          ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
+                          : 'bg-white border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <span className="text-xs font-bold text-slate-900">{preset.name}</span>
+                      <span className="text-[10px] text-slate-500 mt-1 capitalize truncate">
+                        {preset.config.interiorStyle?.replace(/_/g, ' ')}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Botones de acción */}
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStart}
+                  disabled={selectedPlans.length === 0}
+                  className="px-5 py-2.5 bg-[#0F2338] hover:bg-slate-900 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[17px] text-amber-400">auto_awesome</span>
+                  <span>Iniciar Amueblamiento ({selectedPlans.length})</span>
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -41,9 +41,10 @@ import { ProjectExportModal } from './components/ProjectExportModal';
 import { InteriorSceneModal } from './components/InteriorSceneModal';
 import { BatchUploadModal } from './components/BatchUploadModal';
 import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryModal';
+import { BatchFurnishModal } from './components/BatchFurnishModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
-import { saveRenderToPlan, savePlanRoomsAndConfig } from './services/promotionService';
+import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject } from './services/promotionService';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -245,6 +246,16 @@ function App() {
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
   const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; createdAt: string; style?: string }>>([]);
+  // 4.6.2 Amueblamiento Masivo de Planos
+  const [isBatchFurnishOpen, setIsBatchFurnishOpen] = useState<boolean>(false);
+  const [batchFurnishPlans, setBatchFurnishPlans] = useState<PromotionPlan[]>([]);
+  const [isBatchProcessing, setIsBatchProcessing] = useState<boolean>(false);
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+    currentPlanName: string;
+    status: string;
+  } | null>(null);
 
   // 4.6.1 Autenticación (Supabase Auth)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!isSupabaseConfigured);
@@ -881,6 +892,139 @@ function App() {
       }
     } catch (err) {
       console.warn('Error cargando render seleccionado:', err);
+    }
+  };
+
+  // Amueblamiento masivo de planos seleccionados
+  const handleOpenBatchFurnish = (plansToFurnish: PromotionPlan[]) => {
+    setBatchFurnishPlans(plansToFurnish);
+    setIsBatchFurnishOpen(true);
+  };
+
+  const handleStartBatchFurnish = async (plansToProcess: PromotionPlan[], targetConfig: RenderConfig) => {
+    if (plansToProcess.length === 0) return;
+    setIsBatchProcessing(true);
+    setBatchProgress({
+      current: 0,
+      total: plansToProcess.length,
+      currentPlanName: plansToProcess[0].original_filename,
+      status: "Iniciando amueblamiento por lotes..."
+    });
+
+    try {
+      const apiKey = getValidGeminiApiKey();
+      const targetPrompt = buildArchitecturalPrompt(targetConfig);
+
+      for (let i = 0; i < plansToProcess.length; i++) {
+        const plan = plansToProcess[i];
+        setBatchProgress({
+          current: i + 1,
+          total: plansToProcess.length,
+          currentPlanName: plan.original_filename,
+          status: `Procesando plano ${i + 1} de ${plansToProcess.length}...`
+        });
+
+        try {
+          // 1. Obtener archivo del plano desde Supabase Storage
+          const file = await fetchPlanFileAsObject(plan);
+          let base64 = "";
+          let mimeType = "image/png";
+
+          if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+            const pdfImg = await convertPdfToImage(file, 1);
+            const cleaned = cleanBase64Data(pdfImg.base64);
+            base64 = cleaned.cleanBase64;
+            mimeType = pdfImg.mimeType || cleaned.mimeType || "image/png";
+          } else {
+            base64 = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onloadend = () => {
+                const res = (reader.result as string).split(",")[1];
+                resolve(res);
+              };
+              reader.onerror = reject;
+              reader.readAsDataURL(file);
+            });
+            mimeType = file.type || "image/png";
+          }
+
+          // 2. Llamada a Gemini con el modelo disponible
+          let generatedRender: { base64: string; mimeType: string } | null = null;
+          const modelsToTry = ["gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"];
+
+          for (const model of modelsToTry) {
+            try {
+              const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+              const parts: any[] = [
+                {
+                  inlineData: {
+                    mimeType,
+                    data: base64
+                  }
+                },
+                { text: targetPrompt }
+              ];
+
+              const response = await fetchGeminiWithBackoff(endpoint, {
+                systemInstruction: {
+                  parts: [{
+                    text: "You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING MANDATE: The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous white margins around all edges. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF)."
+                  }]
+                },
+                contents: [{ parts }],
+                generationConfig: {
+                  temperature: 0.02,
+                  responseModalities: ["TEXT", "IMAGE"],
+                  imageConfig: { aspectRatio: targetConfig.aspectRatio || "16:9", imageSize: "2K" }
+                }
+              });
+
+              if (response.ok) {
+                const data = await response.json();
+                const imgPart = data.candidates?.[0]?.content?.parts?.find(
+                  (p: any) => p.inlineData && p.inlineData.data
+                );
+                if (imgPart?.inlineData?.data) {
+                  const cln = cleanBase64Data(imgPart.inlineData.data);
+                  generatedRender = {
+                    base64: cln.cleanBase64,
+                    mimeType: imgPart.inlineData.mimeType || cln.mimeType || "image/jpeg"
+                  };
+                  break;
+                }
+              }
+            } catch (geminiErr) {
+              console.warn(`Error procesando lote en modelo ${model}:`, geminiErr);
+            }
+          }
+
+          // 3. Guardar en Supabase si se generó render
+          if (generatedRender) {
+            await saveRenderToPlan({
+              planId: plan.id,
+              promotionId: plan.promotion_id,
+              renderBase64: generatedRender.base64,
+              mimeType: generatedRender.mimeType,
+              roomMarkers: plan.metadata?.roomMarkers || [],
+              config: targetConfig
+            });
+          }
+
+          // Pausa preventiva de 1.5s entre planos para respetar cuota de API
+          await new Promise(r => setTimeout(r, 1500));
+        } catch (planErr: any) {
+          console.error(`Error procesando plano en lote ${plan.original_filename}:`, planErr);
+        }
+      }
+
+      setGenerationSuccessMessage("¡Lote completado! Se han amueblado los planos seleccionados y guardado en Supabase.");
+      setIsBatchFurnishOpen(false);
+    } catch (err: any) {
+      console.error("Error en proceso masivo:", err);
+      alert(`Error en amueblamiento por lotes: ${err.message || "Error"}`);
+    } finally {
+      setIsBatchProcessing(false)
+      setBatchProgress(null);
     }
   };
 
@@ -2379,6 +2523,19 @@ function App() {
           setIsGalleryOpen(false);
           setIsBatchUploadOpen(true);
         }}
+        onOpenBatchFurnish={handleOpenBatchFurnish}
+      />
+      <BatchFurnishModal
+        isOpen={isBatchFurnishOpen}
+        onClose={() => {
+          if (!isBatchProcessing) setIsBatchFurnishOpen(false);
+        }}
+        selectedPlans={batchFurnishPlans}
+        presets={presets}
+        currentConfig={config}
+        onStartBatch={handleStartBatchFurnish}
+        isProcessing={isBatchProcessing}
+        progress={batchProgress}
       />
     </div>
   );
