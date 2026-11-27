@@ -34,6 +34,9 @@ export function PromotionPlansGalleryModal({
 
   useEffect(() => {
     if (isOpen && isSupabaseConfigured) {
+      setSelectedPortalFilter('all');
+      setSelectedTypologyFilter('all');
+      setSearchQuery('');
       loadPromotions();
     }
   }, [isOpen]);
@@ -255,19 +258,19 @@ export function PromotionPlansGalleryModal({
                     : 'Ningún plano coincide con los filtros seleccionados.'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenBatchUpload();
-                }}
-                className="px-5 py-2.5 bg-[#0F2C59] hover:bg-[#16385e] text-white rounded-xl text-xs font-semibold shadow-md transition-all flex items-center gap-2 cursor-pointer"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                Subir planos en lote ahora
-              </button>
+              {plans.length > 0 && (selectedPortalFilter !== 'all' || selectedTypologyFilter !== 'all' || searchQuery.trim()) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedPortalFilter('all');
+                    setSelectedTypologyFilter('all');
+                    setSearchQuery('');
+                  }}
+                  className="px-4 py-2 bg-stone-200 hover:bg-stone-300 text-slate-800 rounded-xl text-xs font-semibold transition cursor-pointer"
+                >
+                  Restablecer filtros y ver todos ({plans.length} planos)
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">

@@ -136,10 +136,22 @@ export function BatchUploadModal({
     });
 
     const newItems: BatchUploadPlanItem[] = validFiles.map((file, idx) => {
-      // Intentar deducir portal o letra del nombre del archivo
+      // Intentar deducir portal del nombre del archivo (ej: "PORTAL 12 ...")
+      let autoPortal = batchDefaultPortal;
+      const portalMatch = file.name.match(/PORTAL\s*([0-9]+|[a-zA-Z])/i);
+      if (portalMatch) {
+        autoPortal = `Portal ${portalMatch[1].toUpperCase()}`;
+      }
+
+      // Intentar deducir vivienda / letra del nombre del archivo (ej: "LETRA B OPCIONAL" o "12 A")
       let autoUnit = '';
-      const match = file.name.match(/([0-9]+[ºª\s]*[a-zA-Z]|[0-9]+-[a-zA-Z]|[0-9]+[a-zA-Z])/i);
-      if (match) autoUnit = match[1].toUpperCase();
+      const letraMatch = file.name.match(/LETRA\s+([A-Z](?:\s+OPCIONAL)?)/i);
+      if (letraMatch) {
+        autoUnit = `Letra ${letraMatch[1].toUpperCase()}`;
+      } else {
+        const match = file.name.match(/([0-9]+[ºª\s]*[a-zA-Z]|[0-9]+-[a-zA-Z]|[0-9]+[a-zA-Z])/i);
+        if (match) autoUnit = match[1].toUpperCase();
+      }
 
       let previewUrl = '';
       if (file.type.startsWith('image/')) {
@@ -149,7 +161,7 @@ export function BatchUploadModal({
       return {
         id: `batch_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 5)}`,
         file,
-        portal: batchDefaultPortal,
+        portal: autoPortal,
         typology: batchDefaultTypology,
         unit_identifier: autoUnit,
         status: 'pending',
