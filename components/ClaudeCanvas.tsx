@@ -476,9 +476,9 @@ export function ClaudeCanvas({
                   const pLine2 = parts[1]?.trim() || 'Letra A';
 
                   return (
-                    <div className="w-[960px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden font-poppins flex select-none my-4">
+                    <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden font-poppins flex select-none my-4">
                       {/* Sidebar Azul Marino */}
-                      <div className="w-[300px] bg-[#0F2338] text-white p-7 flex flex-col justify-between shrink-0">
+                      <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-y-auto">
                         <div>
                           {/* Marca Lubens */}
                           <div className="mb-8">
@@ -557,8 +557,8 @@ export function ClaudeCanvas({
                       </div>
 
                       {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
-                      <div className="flex-1 p-8 bg-white flex flex-col justify-between">
-                        <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-6 flex items-center justify-center relative min-h-[480px] overflow-hidden">
+                      <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden">
+                        <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div className="relative flex items-center justify-center w-full h-full">
                               <img

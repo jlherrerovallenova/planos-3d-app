@@ -672,6 +672,7 @@ export async function exportCommercialBrochurePDF({
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
+  planScale = 1.25,
   brochureTemplate = 'lubens_navy_sidebar',
   filename = 'ficha_comercial_vectorial.pdf'
 }: {
@@ -686,8 +687,21 @@ export async function exportCommercialBrochurePDF({
   agencyPhone?: string | null;
   unitIdentifier?: string;
   customTotalUsefulArea?: number;
+  planScale?: number;
   filename?: string;
 }): Promise<boolean> {
+  if (brochureTemplate === 'lubens_navy_sidebar') {
+    return exportNavySidebarBrochurePDF({
+      imageSrc,
+      unitIdentifier,
+      markers,
+      customTotalUsefulArea,
+      planScale,
+      agencyPhone,
+      filename
+    });
+  }
+
   const effectiveImageSrc = imageSrc;
   const effectiveMarkers = markers || [];
 
