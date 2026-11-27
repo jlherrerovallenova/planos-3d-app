@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem } from '../types';
+import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate } from '../types';
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
 import { categorizeRoomsForSchedule } from '../services/roomSorter';
 import { DEFAULT_PROMOTION_LOGO } from '../services/defaultPromotionLogo';
@@ -37,6 +37,7 @@ interface ClaudeCanvasProps {
   // Datos del proyecto y cartela
   projectTitle: string;
   unitIdentifier: string;
+  brochureTemplate?: BrochureTemplate;
   // Mobiliario interactivo (Mover, Rotar, Eliminar)
   furnitureItems: FurnitureItem[];
   selectedFurnitureId: string | null;
@@ -81,6 +82,7 @@ export function ClaudeCanvas({
   onSelectVersion,
   projectTitle,
   unitIdentifier,
+  brochureTemplate = 'lubens_navy_sidebar',
   furnitureItems,
   selectedFurnitureId,
   onSelectFurniture,
@@ -428,7 +430,7 @@ export function ClaudeCanvas({
                 </div>
               </div>
             ) : viewMode === 'ficha' ? (
-              /* Vista Ficha Comercial Interactiva con Diseño Poppins */
+              /* Vista Ficha Comercial Interactiva según plantilla seleccionada */
               (() => {
                 const schedule = categorizeRoomsForSchedule(roomMarkers || []);
                 const allRooms = [];
@@ -440,13 +442,13 @@ export function ClaudeCanvas({
                 }
 
                 const effectiveRooms = allRooms.length > 0 ? allRooms : [
-                  { id: '1', name: 'Salón · Comedor · Cocina', areaSqMeters: 30.80 },
-                  { id: '2', name: 'Dormitorio principal', areaSqMeters: 12.79 },
+                  { id: '1', name: 'Salón - Comedor - Cocina', areaSqMeters: 30.80 },
+                  { id: '2', name: 'Dormitorio Principal', areaSqMeters: 12.79 },
                   { id: '3', name: 'Dormitorio 2', areaSqMeters: 10.30 },
                   { id: '4', name: 'Dormitorio 3', areaSqMeters: 10.74 },
-                  { id: '5', name: 'Baño principal', areaSqMeters: 4.34 },
+                  { id: '5', name: 'Baño Principal', areaSqMeters: 4.34 },
                   { id: '6', name: 'Aseo', areaSqMeters: 3.59 },
-                  { id: '7', name: 'Pasillo · Distribuidor', areaSqMeters: 7.49 },
+                  { id: '7', name: 'Pasillo / Distribuidor', areaSqMeters: 7.49 },
                   { id: '8', name: 'Vestíbulo', areaSqMeters: 4.13 },
                   { id: '9', name: 'Terraza', areaSqMeters: 10.70 }
                 ];
@@ -464,6 +466,139 @@ export function ClaudeCanvas({
                   else if (n.includes('baño') || n.includes('bano') || n.includes('aseo')) bathCount++;
                   else if (n.includes('terraza') || n.includes('balcon') || n.includes('porche')) terrCount++;
                 });
+
+                // Si la plantilla es Azul Marino (Dark Sidebar)
+                if (brochureTemplate === 'lubens_navy_sidebar') {
+                  const parts = (unitIdentifier || 'Portal 9 · Letra A').replace('·', '\n').split('\n');
+                  const pLine1 = parts[0]?.trim() || 'Portal 9';
+                  const pLine2 = parts[1]?.trim() || 'Letra A';
+
+                  return (
+                    <div className="w-[960px] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden font-poppins flex select-none my-4">
+                      {/* Sidebar Azul Marino */}
+                      <div className="w-[300px] bg-[#0F2338] text-white p-7 flex flex-col justify-between shrink-0">
+                        <div>
+                          {/* Marca Lubens */}
+                          <div className="mb-8">
+                            <div className="text-xl font-extrabold tracking-[0.25em] text-white">L U B E N S</div>
+                            <div className="text-[10px] tracking-[0.3em] text-slate-400 mt-1 uppercase">— ARROYO —</div>
+                          </div>
+
+                          {/* Título Vivienda */}
+                          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
+                            VIVIENDA · PLANTA 9ª
+                          </div>
+                          <div className="text-4xl font-extrabold text-white leading-tight">
+                            {pLine1}
+                          </div>
+                          <div className="text-4xl font-extrabold text-blue-400 leading-tight mb-5">
+                            {pLine2}
+                          </div>
+
+                          {/* Píldoras Badges */}
+                          <div className="flex flex-wrap gap-2 mb-6">
+                            <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
+                              {bedCount || 3} dorm.
+                            </span>
+                            <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
+                              {bathCount || 2} baños
+                            </span>
+                            <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
+                              {terrCount || 1} terraza
+                            </span>
+                          </div>
+
+                          {/* Tabla de estancias */}
+                          <div className="space-y-1.5 text-xs border-t border-white/10 pt-4">
+                            {effectiveRooms.map((room, idx) => (
+                              <div key={room.id || idx} className="flex justify-between items-center text-[11px] py-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-slate-500 font-semibold w-3 text-right">{idx + 1}</span>
+                                  <span className="text-slate-200 font-medium">{room.name}</span>
+                                </div>
+                                <span className="text-slate-300 font-bold">
+                                  {room.areaSqMeters ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²'}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+
+                          {/* Superficie Útil Total */}
+                          <div className="mt-6 pt-4 border-t border-white/10">
+                            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                              SUPERFICIE ÚTIL TOTAL
+                            </div>
+                            <div className="flex items-baseline gap-1 mt-0.5">
+                              <span className="text-4xl font-black text-white">
+                                {grandTotal.toFixed(2).replace('.', ',')}
+                              </span>
+                              <span className="text-lg font-bold text-slate-300">m²</span>
+                            </div>
+                            <div className="text-xs text-slate-400 font-medium mt-1">
+                              Útil interior {interiorTotal.toFixed(2).replace('.', ',')} m²
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Pie del Sidebar: Terravall + Teléfono en blanco */}
+                        <div className="pt-8">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                            COMERCIALIZA
+                          </div>
+                          <div className="text-sm font-black tracking-widest text-white uppercase">
+                            TERRAVALL
+                          </div>
+                          <div className="text-2xl font-black text-white mt-1">
+                            983 34 21 32
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
+                      <div className="flex-1 p-8 bg-white flex flex-col justify-between">
+                        <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-6 flex items-center justify-center relative min-h-[460px]">
+                          {activeImage ? (
+                            <div className="relative flex items-center justify-center w-full h-full">
+                              <img
+                                src={`data:${activeImage.mimeType};base64,${activeImage.base64}`}
+                                alt="Plano"
+                                className="max-h-[420px] max-w-full object-contain pointer-events-none"
+                              />
+                              {/* Pines numerados azules */}
+                              {roomMarkers.map((m, idx) => {
+                                if (typeof m.x !== 'number' || typeof m.y !== 'number') return null;
+                                return (
+                                  <div
+                                    key={m.id || idx}
+                                    className="absolute w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2 border border-white"
+                                    style={{ left: `${m.x}%`, top: `${m.y}%` }}
+                                  >
+                                    {idx + 1}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>
+                          )}
+                        </div>
+
+                        {/* Pie Legal Derecho */}
+                        <div className="pt-4 flex justify-between items-end text-[10px] text-slate-400">
+                          <p className="max-w-[420px] leading-tight">
+                            Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.
+                          </p>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-slate-500 text-[10px] uppercase">PROMUEVE</span>
+                            <span className="font-extrabold text-slate-900 text-xs">● LUBENS Proyecto S.L.</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                // Plantilla Blanca (lubens_arroyo_white)
 
                 return (
                   <div className="w-[860px] bg-white p-8 border border-slate-300 rounded-xl shadow-lg font-poppins text-slate-800 space-y-6 select-none my-4">

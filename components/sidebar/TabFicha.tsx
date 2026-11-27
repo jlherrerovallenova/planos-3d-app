@@ -1,11 +1,13 @@
 import React from 'react';
-import { RoomMarker } from '../../types';
+import { RoomMarker, BrochureTemplate } from '../../types';
 
 interface TabFichaProps {
   projectTitle: string;
   onChangeProjectTitle: (val: string) => void;
   unitIdentifier: string;
   onChangeUnitIdentifier: (val: string) => void;
+  brochureTemplate?: BrochureTemplate;
+  onChangeBrochureTemplate?: (val: BrochureTemplate) => void;
   promotionLogo?: string | null;
   onChangePromotionLogo?: (val: string | null) => void;
   promotorLogo?: string | null;
@@ -25,6 +27,8 @@ export function TabFicha({
   onChangeProjectTitle,
   unitIdentifier,
   onChangeUnitIdentifier,
+  brochureTemplate = 'lubens_navy_sidebar',
+  onChangeBrochureTemplate,
   promotionLogo,
   onChangePromotionLogo,
   promotorLogo,
@@ -48,8 +52,55 @@ export function TabFicha({
         </p>
       </div>
 
+      {/* Selector de Plantilla de Diseño */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold text-slate-800 flex items-center justify-between">
+          <span>Modelo de Ficha Comercial</span>
+          <span className="text-[10px] text-blue-600 font-semibold uppercase">Poppins</span>
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeBrochureTemplate && onChangeBrochureTemplate('lubens_navy_sidebar')}
+            className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
+              brochureTemplate === 'lubens_navy_sidebar'
+                ? 'bg-blue-50/60 border-blue-600 ring-2 ring-blue-600/20'
+                : 'bg-white border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full mb-1">
+              <span className="w-3 h-3 rounded-full bg-[#0F2338]"></span>
+              {brochureTemplate === 'lubens_navy_sidebar' && (
+                <span className="material-symbols-outlined text-blue-600 text-[16px]">check_circle</span>
+              )}
+            </div>
+            <div className="text-xs font-bold text-slate-900 leading-tight">Azul Marino</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Columna lateral oscura (Lubens)</div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeBrochureTemplate && onChangeBrochureTemplate('lubens_arroyo_white')}
+            className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
+              brochureTemplate === 'lubens_arroyo_white'
+                ? 'bg-blue-50/60 border-blue-600 ring-2 ring-blue-600/20'
+                : 'bg-white border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between w-full mb-1">
+              <span className="w-3 h-3 rounded-full bg-slate-200 border border-slate-400"></span>
+              {brochureTemplate === 'lubens_arroyo_white' && (
+                <span className="material-symbols-outlined text-blue-600 text-[16px]">check_circle</span>
+              )}
+            </div>
+            <div className="text-xs font-bold text-slate-900 leading-tight">Clásica Blanca</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Fondo blanco total y línea divisoria</div>
+          </button>
+        </div>
+      </div>
+
       {/* Datos del Proyecto & Tipología */}
-      <div className="space-y-3">
+      <div className="space-y-3 pt-2 border-t border-slate-100">
         <label className="text-xs font-bold text-slate-800 block">
           Datos de la vivienda
         </label>
@@ -76,7 +127,7 @@ export function TabFicha({
             value={unitIdentifier}
             onChange={(e) => onChangeUnitIdentifier(e.target.value)}
             className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
-            placeholder="Ej. Portal 1 · 1º A"
+            placeholder="Ej. Portal 9 · Letra A"
           />
         </div>
       </div>
@@ -120,7 +171,7 @@ export function TabFicha({
           className="w-full py-2.5 px-4 bg-white border border-slate-200 hover:bg-slate-50 text-slate-800 rounded-xl text-xs font-bold shadow-2xs transition flex items-center justify-center gap-2 cursor-pointer"
         >
           <span className="material-symbols-outlined text-[17px]">image</span>
-          <span>Descargar Render PNG</span>
+          <span>Descargar Ficha en Imagen PNG</span>
         </button>
 
         <button

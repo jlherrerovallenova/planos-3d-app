@@ -193,6 +193,8 @@ export interface FurnitureItem {
   rotation: number; // Grados (0, 45, 90, 180, 270)
 }
 
+export type BrochureTemplate = 'lubens_arroyo_white' | 'lubens_navy_sidebar';
+
 export interface RenderConfig {
   // 1. General
   cameraAngle: CameraAngle;
@@ -226,6 +228,7 @@ export interface RenderConfig {
   agencyPhone?: string;                  // Teléfono de contacto de la comercializadora (por defecto "983 34 21 32")
   unitIdentifier?: string;               // Identificador de la vivienda (PORTAL - PISO - LETRA)
   customTotalUsefulArea?: number;        // Superficie útil total personalizada / manual (si no se define, se calcula sumando las estancias)
+  brochureTemplate?: BrochureTemplate;   // Plantilla de diseño de la ficha comercial ('lubens_arroyo_white' o 'lubens_navy_sidebar')
   // Ajustes auxiliares
   extraDetails: string;
   strictBlueprintFidelity: boolean;

@@ -10,6 +10,9 @@ import { DEFAULT_PROMOTION_LOGO } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
+import { drawNavySidebarBrochureCanvas } from './navySidebarBrochure';
+import { exportNavySidebarBrochurePDF } from './navySidebarPdf';
+import { BrochureTemplate } from '../types';
 
 function sanitizeFilename(filename: string): string {
   // Mantener solo caracteres alfanuméricos, guiones y puntos
@@ -156,7 +159,7 @@ function parseUnitFloorAndLetter(unitId?: string): string {
   return clean.toUpperCase();
 }
 
-function countRoomTypes(markers: Array<{ id: string; name: string; category?: string; isExterior?: boolean }>) {
+export function countRoomTypes(markers: Array<{ id: string; name: string; category?: string; isExterior?: boolean }>) {
   let bed = 0;
   let bath = 0;
   let terr = 0;
@@ -212,6 +215,7 @@ async function generateBrochureCanvas({
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
+  brochureTemplate = 'lubens_navy_sidebar',
   width = 3508,
   height = 2480
 }: {
@@ -225,11 +229,14 @@ async function generateBrochureCanvas({
   agencyPhone?: string | null;
   unitIdentifier?: string;
   customTotalUsefulArea?: number;
+  brochureTemplate?: BrochureTemplate;
   width?: number;
   height?: number;
 }): Promise<HTMLCanvasElement | null> {
   const effectiveImageSrc = imageSrc;
   const effectiveMarkers = markers || [];
+
+  
 
   return new Promise((resolve) => {
     const img = new Image();
@@ -242,6 +249,21 @@ async function generateBrochureCanvas({
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           resolve(null);
+          return;
+        }
+
+        if (brochureTemplate === 'lubens_navy_sidebar') {
+          drawNavySidebarBrochureCanvas(ctx, width, height, img, {
+            unitIdentifier,
+            markers: effectiveMarkers,
+            customTotalUsefulArea,
+            promotionLogo,
+            promotorLogo,
+            agencyLogo,
+            agencyPhone,
+            markerBadgeColor
+          });
+          resolve(canvas);
           return;
         }
 
@@ -591,8 +613,10 @@ export async function exportCommercialBrochureImage({
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
+  brochureTemplate = 'lubens_navy_sidebar',
   filename = 'ficha_comercial_arquitectura.png'
 }: {
+  brochureTemplate?: BrochureTemplate;
   imageSrc: string;
   projectTitle: string;
   markers: Array<{ id: string; name: string; areaSqMeters?: number }>;
@@ -616,6 +640,7 @@ export async function exportCommercialBrochureImage({
     agencyPhone,
     unitIdentifier,
     customTotalUsefulArea,
+    brochureTemplate,
     width: 3508,
     height: 2480
   });
@@ -642,8 +667,10 @@ export async function exportCommercialBrochurePDF({
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
+  brochureTemplate = 'lubens_navy_sidebar',
   filename = 'ficha_comercial_vectorial.pdf'
 }: {
+  brochureTemplate?: BrochureTemplate;
   imageSrc: string;
   projectTitle: string;
   markers: Array<{ id: string; name: string; areaSqMeters?: number; x?: number; y?: number; category?: string; isExterior?: boolean }>;

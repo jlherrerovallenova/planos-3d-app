@@ -45,7 +45,7 @@ import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { saveRenderToPlan, savePlanRoomsAndConfig } from './services/promotionService';
 
-import { safeDownloadFile, cleanBase64Data, downloadJsonConfig } from './services/downloadHelper';
+import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
 import { sortRoomMarkers } from './services/roomSorter';
 import { eraseTextAtCoordinate } from './services/planTextEraser';
@@ -2164,16 +2164,37 @@ function App() {
             <TabFicha
               projectTitle={projectTitle}
               onChangeProjectTitle={setProjectTitle}
-              unitIdentifier={config.unitIdentifier || 'Portal 1 · 1º A'}
+              unitIdentifier={config.unitIdentifier || 'Portal 9 · Letra A'}
               onChangeUnitIdentifier={(val) =>
                 setConfig((prev) => ({ ...prev, unitIdentifier: val }))
+              }
+              brochureTemplate={config.brochureTemplate || 'lubens_navy_sidebar'}
+              onChangeBrochureTemplate={(val) =>
+                setConfig((prev) => ({ ...prev, brochureTemplate: val }))
               }
               agencyPhone={config.agencyPhone}
               onChangeAgencyPhone={(val) =>
                 setConfig((prev) => ({ ...prev, agencyPhone: val || undefined }))
               }
               onExportPDF={() => setIsExportOpen(true)}
-              onExportPNG={handleDownloadRender}
+              onExportPNG={() => {
+                const activeImg = renderedResult || sourceImage;
+                if (!activeImg) return;
+                exportCommercialBrochureImage({
+                  imageSrc: `data:${activeImg.mimeType};base64,${activeImg.base64}`,
+                  projectTitle,
+                  unitIdentifier: config.unitIdentifier,
+                  markers: config.roomMarkers || [],
+                  customTotalUsefulArea: config.customTotalUsefulArea,
+                  brochureTemplate: config.brochureTemplate,
+                  markerBadgeColor: config.markerBadgeColor,
+                  promotionLogo: config.promotionLogo,
+                  promotorLogo: config.promotorLogo,
+                  agencyLogo: config.commercialAgencyLogo,
+                  agencyPhone: config.agencyPhone,
+                  filename: `ficha_comercial_${(config.unitIdentifier || 'vivienda').toLowerCase().replace(/[^\w]/g, '_')}.png`
+                });
+              }}
               onExportProjectZip={() => setIsExportOpen(true)}
               roomMarkers={config.roomMarkers || []}
             />
@@ -2266,7 +2287,8 @@ function App() {
             currentVersion={currentVersionNumber}
             onSelectVersion={handleRestoreVersion}
             projectTitle={projectTitle}
-            unitIdentifier={config.unitIdentifier || 'Portal 1 · 1º A'}
+            unitIdentifier={config.unitIdentifier || 'Portal 9 · Letra A'}
+            brochureTemplate={config.brochureTemplate || 'lubens_navy_sidebar'}
             furnitureItems={furnitureItems}
             selectedFurnitureId={selectedFurnitureId}
             onSelectFurniture={setSelectedFurnitureId}
