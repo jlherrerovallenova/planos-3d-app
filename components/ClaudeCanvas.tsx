@@ -1,3 +1,4 @@
+import { parseNavyBrochureTitles } from '../services/navyTitleHelper';
 import React, { useState, useRef, useEffect } from 'react';
 import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate } from '../types';
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
@@ -558,7 +559,7 @@ export function ClaudeCanvas({
 
                       {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden">
-                        <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-4 flex items-center justify-center relative flex-1 overflow-hidden">
+                        <div className="bg-white border border-slate-200 rounded-2xl shadow-inner p-4 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div className="relative flex items-center justify-center w-full h-full">
                               <img

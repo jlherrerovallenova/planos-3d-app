@@ -1,3 +1,4 @@
+import { parseNavyBrochureTitles } from './navyTitleHelper';
 /**
  * Utilidad auxiliar para renderizar la plantilla de ficha comercial azul marino (lubens_navy_sidebar)
  */
@@ -92,21 +93,23 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillText('VIVIENDA · PLANTA 9ª', padLeft, curY);
   curY += 26 * scale;
 
-  // 2.3 Título Grande Portal / Letra
-  // Si viene en formato "PORTAL 9 · LETRA A" o con salto
-  const parts = unitIdentifier.replace('·', '\n').split('\n');
-  const mainLine1 = parts[0]?.trim() || 'Portal 9';
-  const mainLine2 = parts[1]?.trim() || 'Letra A';
+  // 2.3 Título Grande Portal / Letra (Limpio y dimensionado correctamente)
+  const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);
 
-  ctx.font = '800 ' + Math.round(48 * scale) + 'px "Poppins", sans-serif';
+  ctx.font = '800 ' + Math.round(38 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(mainLine1, padLeft, curY);
-  curY += 56 * scale;
+  curY += 46 * scale;
 
-  ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra A
-  ctx.fillText(mainLine2, padLeft, curY);
-  curY += 70 * scale;
+  if (mainLine2) {
+    ctx.font = '800 ' + Math.round(38 * scale) + 'px "Poppins", sans-serif';
+    ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra A
+    ctx.fillText(mainLine2, padLeft, curY);
+    curY += 54 * scale;
+  } else {
+    curY += 12 * scale;
+  }
 
   // 2.4 Píldoras / Badges (3 dorm.  2 baños  1 terraza)
   const pillY = curY;
@@ -155,7 +158,7 @@ export function drawNavySidebarBrochureCanvas(
     ctx.textAlign = 'left';
     ctx.fillText(String(idx + 1), padLeft, rowY);
 
-    ctx.fillStyle = '#F8FAFC';
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillText(r.name, padLeft + 22 * scale, rowY);
 
     const areaVal = r.areaSqMeters ? `${r.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²';

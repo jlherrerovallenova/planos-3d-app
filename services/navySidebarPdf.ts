@@ -1,3 +1,4 @@
+import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
 import { countRoomTypes } from './downloadHelper';
@@ -82,21 +83,22 @@ export async function exportNavySidebarBrochurePDF({
 
         curY += 6;
 
-        // Portal y Letra
-        const parts = unitIdentifier.replace('·', '\n').split('\n');
-        const line1 = parts[0]?.trim() || 'Portal 9';
-        const line2 = parts[1]?.trim() || 'Letra A';
+        // Portal y Letra (Limpio y dimensionado correctamente)
+        const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);
 
         doc.setFont(fontMain, 'bold');
-        doc.setFontSize(22);
+        doc.setFontSize(18);
         doc.setTextColor(255, 255, 255);
         doc.text(line1, padX, curY);
 
-        curY += 9;
-        doc.setTextColor(96, 165, 250); // Azul claro
-        doc.text(line2, padX, curY);
-
-        curY += 8;
+        if (line2) {
+          curY += 8;
+          doc.setTextColor(96, 165, 250); // Azul claro
+          doc.text(line2, padX, curY);
+          curY += 7;
+        } else {
+          curY += 7;
+        }
 
         // Badges píldoras (3 dorm.  2 baños  1 terraza)
         const pillY = curY;
@@ -205,7 +207,7 @@ export async function exportNavySidebarBrochurePDF({
         const boxW = planAreaW - planPad * 2;
         const boxH = pageHeight - planPad * 2 - 14;
 
-        doc.setFillColor(248, 250, 252);
+        doc.setFillColor(255, 255, 255);
         doc.roundedRect(boxX, boxY, boxW, boxH, 4, 4, 'F');
 
         const imgNaturalW = img.naturalWidth || img.width || 1920;
