@@ -344,11 +344,23 @@ export async function saveRenderToPlan({
     .single();
 
   const existingMeta = currentPlan?.metadata || {};
+  const previousRenders = Array.isArray(existingMeta.renders) ? existingMeta.renders : [];
+  
+  const newRenderEntry = {
+    id: `render_${Date.now()}`,
+    url: renderUrl,
+    filePath: renderFilePath,
+    createdAt: new Date().toISOString(),
+    config: config || existingMeta.config || {},
+    style: config?.interiorStyle || 'Contemporáneo'
+  };
+
   const newMeta = {
     ...existingMeta,
     hasRender: true,
-    renderUrl,
+    renderUrl, // Último render activo por defecto
     renderFilePath,
+    renders: [newRenderEntry, ...previousRenders], // Historial de todos los renders guardados
     roomMarkers: roomMarkers || existingMeta.roomMarkers || [],
     config: config || existingMeta.config || {},
     renderedAt: new Date().toISOString()

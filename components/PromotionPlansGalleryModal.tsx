@@ -286,7 +286,14 @@ export function PromotionPlansGalleryModal({
                   >
                     {/* Contenedor de previsualización */}
                     <div className="relative aspect-video bg-stone-100 overflow-hidden flex items-center justify-center border-b border-stone-200">
-                      {isPdf ? (
+                      {plan.metadata?.renderUrl ? (
+                        <img
+                          src={plan.metadata.renderUrl}
+                          alt={`Amueblado - ${plan.original_filename}`}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                          loading="lazy"
+                        />
+                      ) : isPdf ? (
                         <div className="flex flex-col items-center justify-center text-slate-400 group-hover:text-rose-600 transition-colors">
                           <svg className="w-10 h-10 mb-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -295,7 +302,7 @@ export function PromotionPlansGalleryModal({
                         </div>
                       ) : (
                         <img
-                          src={plan.metadata?.renderUrl || plan.storage_url}
+                          src={plan.storage_url}
                           alt={plan.original_filename}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
@@ -315,17 +322,9 @@ export function PromotionPlansGalleryModal({
                         {plan.metadata?.hasRender && (
                           <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-[10px] font-bold text-white shadow-2xs flex items-center gap-1">
                             <span className="w-1.5 h-1.5 rounded-full bg-white"></span>
-                            Amueblado
-                          </span>
-                        )}
-                      </div>
-                      <div className="absolute top-2 left-2 flex flex-wrap gap-1">
-                        <span className="px-2 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-[#0F2C59] border border-stone-200 shadow-2xs backdrop-blur-xs">
-                          {plan.portal}
-                        </span>
-                        {plan.unit_identifier && (
-                          <span className="px-2 py-0.5 rounded-md bg-white/95 text-[10px] font-bold text-sky-800 border border-stone-200 shadow-2xs backdrop-blur-xs">
-                            {plan.unit_identifier}
+                            {Array.isArray(plan.metadata?.renders) && plan.metadata.renders.length > 1
+                              ? `${plan.metadata.renders.length} Renders`
+                              : 'Amueblado'}
                           </span>
                         )}
                       </div>

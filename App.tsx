@@ -244,6 +244,7 @@ function App() {
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
+  const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; createdAt: string; style?: string }>>([]);
 
   // 4.6.1 Autenticación (Supabase Auth)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!isSupabaseConfigured);
@@ -623,7 +624,7 @@ function App() {
   };
 
   // Procesar archivo cargado (tanto de selector como de drag & drop)
-  const processUploadedFile = async (file: File, initialMarkers?: RoomMarker[]) => {
+  const processUploadedFile = async (file: File, initialMarkers?: RoomMarker[], keepRender: boolean = false) => {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
     if (isPdf) {
@@ -886,7 +887,7 @@ function App() {
     setIsSavingToCloud(true);
     setCloudSaveMessage('Guardando plano amueblado en Supabase...');
     try {
-      await saveRenderToPlan({
+      const saveRes = await saveRenderToPlan({
         planId: activePlanId,
         promotionId: activePromotionId,
         renderBase64: renderedResult.base64,
@@ -894,6 +895,13 @@ function App() {
         roomMarkers: config.roomMarkers,
         config
       });
+      const newEntry = {
+        id: `render_${Date.now()}`,
+        url: saveRes.renderUrl,
+        createdAt: new Date().toISOString(),
+        style: config.interiorStyle || 'Contemporáneo'
+      };
+      setActivePlanRenders((prev) => [newEntry, ...prev]);
       setCloudSaveMessage('¡Plano amueblado guardado con éxito en la promoción!');
       setTimeout(() => setCloudSaveMessage(null), 3500);
     } catch (saveErr: any) {
@@ -1914,6 +1922,24 @@ function App() {
               </span>
               <span>Guardar Estancias</span>
             </button>
+          )}
+
+          {/* Selector de versiones amuebladas guardadas */}
+          {activePlanRenders.length > 1 && (
+            <div className="flex items-center gap-1 bg-amber-50 border border-amber-200/80 rounded-xl px-2 py-1 text-xs">
+              <span className="material-symbols-outlined text-[16px] text-amber-700">photo_library</span>
+              <span className="font-semibold text-amber-900 hidden sm:inline">Renders:</span>
+              <select
+                onChange={(e) => handleSelectSavedRender(e.target.value)}
+                className="bg-transparent text-amber-900 font-bold text-xs focus:outline-none cursor-pointer"
+              >
+                {activePlanRenders.map((r, idx) => (
+                  <option key={r.id || idx} value={r.url}>
+                    Versión {activePlanRenders.length - idx} {r.style ? `(${r.style})` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
           )}
 
           {/* Botón Guardar en la nube (Promoción) */}
