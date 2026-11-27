@@ -47,7 +47,7 @@ import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject } from './services/promotionService';
 
-import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage } from './services/downloadHelper';
+import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
 import { sortRoomMarkers } from './services/roomSorter';
 import { eraseTextAtCoordinate } from './services/planTextEraser';
@@ -2337,7 +2337,25 @@ function App() {
               onChangeAgencyPhone={(val) =>
                 setConfig((prev) => ({ ...prev, agencyPhone: val || undefined }))
               }
-              onExportPDF={() => setIsExportOpen(true)}
+              onExportPDF={async () => {
+                const activeImg = renderedResult || sourceImage;
+                if (!activeImg) return;
+                await exportCommercialBrochurePDF({
+                  imageSrc: `data:${activeImg.mimeType};base64,${activeImg.base64}`,
+                  projectTitle,
+                  unitIdentifier: config.unitIdentifier,
+                  markers: config.roomMarkers || [],
+                  customTotalUsefulArea: config.customTotalUsefulArea,
+                  planScale: config.brochurePlanScale || 1.25,
+                  brochureTemplate: config.brochureTemplate || 'lubens_navy_sidebar',
+                  markerBadgeColor: config.markerBadgeColor,
+                  promotionLogo: config.promotionLogo,
+                  promotorLogo: config.promotorLogo,
+                  agencyLogo: config.commercialAgencyLogo,
+                  agencyPhone: config.agencyPhone,
+                  filename: `ficha_vectorial_${(config.unitIdentifier || 'vivienda').toLowerCase().replace(/[^\w]/g, '_')}.pdf`
+                });
+              }}
               onExportPNG={() => {
                 const activeImg = renderedResult || sourceImage;
                 if (!activeImg) return;
@@ -2348,7 +2366,7 @@ function App() {
                   markers: config.roomMarkers || [],
                   customTotalUsefulArea: config.customTotalUsefulArea,
             planScale: config.brochurePlanScale || 1.25,
-                  brochureTemplate: config.brochureTemplate,
+                  brochureTemplate: config.brochureTemplate || 'lubens_navy_sidebar',
                   markerBadgeColor: config.markerBadgeColor,
                   promotionLogo: config.promotionLogo,
                   promotorLogo: config.promotorLogo,
