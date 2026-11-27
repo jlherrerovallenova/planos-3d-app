@@ -813,6 +813,22 @@ function App() {
       unitIdentifier: `${planInfo.portal}${planInfo.unit_identifier ? ` - ${planInfo.unit_identifier}` : ''} (${planInfo.typology})`
     }));
 
+    const savedRendersList = Array.isArray(planInfo.metadata?.renders) && planInfo.metadata.renders.length > 0
+      ? planInfo.metadata.renders
+      : planInfo.metadata?.renderUrl
+      ? [{ id: 'render_1', url: planInfo.metadata.renderUrl, createdAt: planInfo.metadata.renderedAt || new Date().toISOString() }]
+      : [];
+    setActivePlanRenders(savedRendersList);
+    const hasSavedRender = Boolean(planInfo.metadata?.renderUrl);
+
+    if (planInfo.metadata?.roomMarkers && planInfo.metadata.roomMarkers.length > 0) {
+      setConfig((prev) => ({
+        ...prev,
+        roomMarkers: planInfo.metadata!.roomMarkers,
+        ...(planInfo.metadata?.config || {})
+      }));
+    }
+
     // Si el plano ya tenía un render guardado previamente en Supabase, lo recuperamos
     if (planInfo.metadata?.renderUrl) {
       try {
@@ -844,7 +860,28 @@ function App() {
       setCanvasViewMode('plano');
     }
 
-    await processUploadedFile(file);
+    await processUploadedFile(file, planInfo.metadata?.roomMarkers, hasSavedRender);
+  };
+
+  const handleSelectSavedRender = async (renderUrl: string) => {
+    try {
+      const resp = await fetch(renderUrl);
+      if (resp.ok) {
+        const blob = await resp.blob();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const base64data = (reader.result as string).split(',')[1];
+          setRenderedResult({
+            base64: base64data,
+            mimeType: blob.type || 'image/png'
+          });
+          setCanvasViewMode('amueblado');
+        };
+        reader.readAsDataURL(blob);
+      }
+    } catch (err) {
+      console.warn('Error cargando render seleccionado:', err);
+    }
   };
 
   // Guardar estancias y configuración del plano en Supabase
