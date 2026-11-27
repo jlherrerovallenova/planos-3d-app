@@ -207,22 +207,30 @@ export async function exportNavySidebarBrochurePDF({
         const boxW = planAreaW - planPad * 2;
         const boxH = pageHeight - planPad * 2 - 14;
 
-        doc.setFillColor(255, 255, 255);
-        doc.roundedRect(boxX, boxY, boxW, boxH, 4, 4, 'F');
+        // Marco redondeado tenue con borde limpio
+        doc.setFillColor(248, 250, 252); // #F8FAFC
+        doc.roundedRect(boxX, boxY, boxW, boxH, 3, 3, 'F');
 
         const imgNaturalW = img.naturalWidth || img.width || 1920;
         const imgNaturalH = img.naturalHeight || img.height || 1080;
         const imgAsp = imgNaturalW / imgNaturalH;
 
-        const effectiveScale = Math.min(1.35, planScale || 1.25);
-        const maxInnerW = (boxW - 6) * effectiveScale;
-        const maxInnerH = (boxH - 6) * effectiveScale;
-        let drawW = maxInnerW;
-        let drawH = drawW / imgAsp;
-        if (drawH > maxInnerH) {
-          drawH = maxInnerH;
-          drawW = drawH * imgAsp;
+        // Padding de seguridad para que jamás desborde el marco
+        const padSafety = 6;
+        const maxInnerW = boxW - padSafety * 2;
+        const maxInnerH = boxH - padSafety * 2;
+
+        const effectiveScale = Math.min(1.0, Math.max(0.6, (planScale || 1.0) * 0.95));
+        let targetW = maxInnerW * effectiveScale;
+        let targetH = targetW / imgAsp;
+
+        if (targetH > maxInnerH * effectiveScale) {
+          targetH = maxInnerH * effectiveScale;
+          targetW = targetH * imgAsp;
         }
+
+        const drawW = Math.min(targetW, maxInnerW);
+        const drawH = Math.min(targetH, maxInnerH);
 
         const drawX = boxX + (boxW - drawW) / 2;
         const drawY = boxY + (boxH - drawH) / 2;

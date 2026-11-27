@@ -559,14 +559,14 @@ export function ClaudeCanvas({
 
                       {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden">
-                        <div className="bg-white border border-slate-200 rounded-2xl shadow-inner p-4 flex items-center justify-center relative flex-1 overflow-hidden">
+                        <div className="bg-slate-50/70 border border-slate-200/60 rounded-2xl p-6 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div className="relative flex items-center justify-center w-full h-full">
                               <img
                                 src={`data:${activeImage.mimeType};base64,${activeImage.base64}`}
                                 alt="Plano"
                                 className="object-contain pointer-events-none transition-transform duration-200"
-                                style={{ maxHeight: `${Math.round(420 * brochurePlanScale)}px`, maxWidth: "100%", transform: `scale(${brochurePlanScale >= 1.2 ? 1.08 : 1})` }}
+                                style={{ maxHeight: "480px", maxWidth: "100%", transform: `scale(${Math.min(1.15, Math.max(0.7, brochurePlanScale || 1))})`, transformOrigin: "center center" }}
                               />
                               {/* Pines numerados azules */}
                               {roomMarkers.map((m, idx) => {
