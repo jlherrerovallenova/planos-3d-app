@@ -1,19 +1,21 @@
 import React from 'react';
 
-export type ActiveSidebarTab = 'plano' | 'estancias' | 'estilo' | 'calidades' | 'amueblar' | 'ficha';
+export type ActiveSidebarTab = 'plano' | 'estancias' | 'estilo' | 'calidades' | 'amueblados' | 'amueblar' | 'ficha';
 
 interface LeftRailProps {
   activeTab: ActiveSidebarTab;
   onSelectTab: (tab: ActiveSidebarTab) => void;
   roomCount: number;
   changesCount: number;
+  furnishedCount?: number;
 }
 
 export function LeftRail({
   activeTab,
   onSelectTab,
   roomCount,
-  changesCount
+  changesCount,
+  furnishedCount
 }: LeftRailProps) {
   const items: {
     id: ActiveSidebarTab;
@@ -22,6 +24,7 @@ export function LeftRail({
     badge?: number;
   }[] = [
     { id: 'plano', label: 'Plano', icon: 'description' },
+    { id: 'amueblados', label: 'Amueblados', icon: 'view_quilt', badge: furnishedCount && furnishedCount > 0 ? furnishedCount : undefined },
     { id: 'estancias', label: 'Estancias', icon: 'location_on', badge: roomCount > 0 ? roomCount : undefined },
     { id: 'estilo', label: 'Estilo', icon: 'palette' },
     { id: 'calidades', label: 'Calidades', icon: 'layers' },

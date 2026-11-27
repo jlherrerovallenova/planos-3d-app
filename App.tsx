@@ -30,6 +30,7 @@ import { DEFAULT_PROMUEVE_LOGO } from './services/defaultPromueveLogo';
 // Components PlanCanvasPreview y StyleSelector retirados para optimización de bundle
 import { LeftRail, ActiveSidebarTab } from './components/sidebar/LeftRail';
 import { TabPlano } from './components/sidebar/TabPlano';
+import { TabAmueblados } from './components/sidebar/TabAmueblados';
 import { TabEstancias } from './components/sidebar/TabEstancias';
 import { TabEstilo } from './components/sidebar/TabEstilo';
 import { TabCalidades } from './components/sidebar/TabCalidades';
@@ -246,6 +247,7 @@ function App() {
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
   const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; createdAt: string; style?: string }>>([]);
+  const [totalFurnishedCount, setTotalFurnishedCount] = useState<number>(0);
   // 4.6.2 Amueblamiento Masivo de Planos
   const [isBatchFurnishOpen, setIsBatchFurnishOpen] = useState<boolean>(false);
   const [batchFurnishPlans, setBatchFurnishPlans] = useState<PromotionPlan[]>([]);
@@ -1000,6 +1002,7 @@ function App() {
 
           // 3. Guardar en Supabase si se generó render
           if (generatedRender) {
+            setTotalFurnishedCount(prev => prev + 1);
             await saveRenderToPlan({
               planId: plan.id,
               promotionId: plan.promotion_id,
@@ -2176,15 +2179,27 @@ function App() {
           onSelectTab={(tab) => {
             setActiveSidebarTab(tab);
             if (tab === 'plano') setCanvasViewMode('plano');
-            else if (tab === 'amueblar' && renderedResult) setCanvasViewMode('amueblado');
+            else if ((tab === 'amueblar' || tab === 'amueblados') && renderedResult) setCanvasViewMode('amueblado');
             else if (tab === 'ficha') setCanvasViewMode('ficha');
           }}
           roomCount={config.roomMarkers?.length || 0}
           changesCount={history.length}
+          furnishedCount={totalFurnishedCount}
         />
 
         {/* Panel Contextual Secundario */}
         <aside className="w-[360px] xl:w-[390px] 2xl:w-[410px] shrink-0 bg-white border-r border-slate-200 h-full overflow-hidden flex flex-col z-10 shadow-xs">
+          {activeSidebarTab === 'amueblados' && (
+            <TabAmueblados
+              activePlanId={activePlanId}
+              activePromotionId={activePromotionId}
+              onSelectPlan={async (plan, promoName) => {
+                const file = await fetchPlanFileAsObject(plan);
+                handleSelectPlanFromSupabase(file, plan, promoName);
+              }}
+              onOpenGallery={() => setIsGalleryOpen(true)}
+            />
+          )}
           {activeSidebarTab === 'plano' && (
             <TabPlano
               sourceImage={sourceImage}

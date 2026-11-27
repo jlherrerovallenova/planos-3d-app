@@ -33,6 +33,7 @@ export function PromotionPlansGalleryModal({
   const [selectedPortalFilter, setSelectedPortalFilter] = useState<string>('all');
   const [selectedTypologyFilter, setSelectedTypologyFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [onlyFurnishedFilter, setOnlyFurnishedFilter] = useState<boolean>(false);
   const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false);
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
 
@@ -41,6 +42,7 @@ export function PromotionPlansGalleryModal({
       setSelectedPortalFilter('all');
       setSelectedTypologyFilter('all');
       setSearchQuery('');
+      setOnlyFurnishedFilter(false);
       setIsSelectionMode(false);
       setSelectedPlanIds(new Set());
       loadPromotions();
@@ -152,6 +154,10 @@ export function PromotionPlansGalleryModal({
   const typologiesList = Array.from(new Set(plans.map(p => p.typology))).filter(Boolean);
 
   const filteredPlans = plans.filter(p => {
+    if (onlyFurnishedFilter) {
+      const hasR = Boolean(p.metadata?.renderUrl) || (Array.isArray(p.metadata?.renders) && p.metadata.renders.length > 0);
+      if (!hasR) return false;
+    }
     if (selectedPortalFilter !== 'all' && p.portal !== selectedPortalFilter) return false;
     if (selectedTypologyFilter !== 'all' && p.typology !== selectedTypologyFilter) return false;
     if (searchQuery.trim()) {
@@ -164,6 +170,8 @@ export function PromotionPlansGalleryModal({
     }
     return true;
   });
+
+  const furnishedCount = plans.filter(p => Boolean(p.metadata?.renderUrl) || (Array.isArray(p.metadata?.renders) && p.metadata.renders.length > 0)).length;
 
   const activePromo = promotions.find(p => p.id === selectedPromoId);
 
@@ -235,6 +243,40 @@ export function PromotionPlansGalleryModal({
               </svg>
             </button>
           </div>
+        </div>
+
+        {/* Pestañas de Vista Rápida: Todos vs Solo Amueblados */}
+        <div className="px-6 py-2 bg-white border-b border-stone-200 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setOnlyFurnishedFilter(false)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                !onlyFurnishedFilter
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-stone-100'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">folder_open</span>
+              <span>Todos los planos ({plans.length})</span>
+            </button>
+            <button
+              onClick={() => setOnlyFurnishedFilter(true)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${
+                onlyFurnishedFilter
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+              <span>Solo Planos Amueblados ({furnishedCount})</span>
+            </button>
+          </div>
+          {onlyFurnishedFilter && (
+            <span className="text-[11px] text-emerald-700 font-semibold flex items-center gap-1">
+              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              Mostrando solo los planos que ya tienen render generado
+            </span>
+          )}
         </div>
 
         {/* Barra de Filtros Clara */}
