@@ -2328,6 +2328,8 @@ function App() {
                 setConfig((prev) => ({ ...prev, unitIdentifier: val }))
               }
               brochureTemplate={config.brochureTemplate || 'lubens_navy_sidebar'}
+              brochurePlanScale={config.brochurePlanScale || 1.25}
+              onChangeBrochurePlanScale={(val) => setConfig((prev) => ({ ...prev, brochurePlanScale: val }))}
               onChangeBrochureTemplate={(val) =>
                 setConfig((prev) => ({ ...prev, brochureTemplate: val }))
               }
@@ -2345,6 +2347,7 @@ function App() {
                   unitIdentifier: config.unitIdentifier,
                   markers: config.roomMarkers || [],
                   customTotalUsefulArea: config.customTotalUsefulArea,
+            planScale: config.brochurePlanScale || 1.25,
                   brochureTemplate: config.brochureTemplate,
                   markerBadgeColor: config.markerBadgeColor,
                   promotionLogo: config.promotionLogo,

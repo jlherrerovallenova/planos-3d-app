@@ -229,6 +229,7 @@ export interface RenderConfig {
   unitIdentifier?: string;               // Identificador de la vivienda (PORTAL - PISO - LETRA)
   customTotalUsefulArea?: number;        // Superficie útil total personalizada / manual (si no se define, se calcula sumando las estancias)
   brochureTemplate?: BrochureTemplate;   // Plantilla de diseño de la ficha comercial ('lubens_arroyo_white' o 'lubens_navy_sidebar')
+  brochurePlanScale?: number;            // Escala / tamaño del plano dentro de la ficha (0.8 a 1.6, por defecto 1.25)
   // Ajustes auxiliares
   extraDetails: string;
   strictBlueprintFidelity: boolean;

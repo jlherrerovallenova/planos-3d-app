@@ -8,6 +8,8 @@ interface TabFichaProps {
   onChangeUnitIdentifier: (val: string) => void;
   brochureTemplate?: BrochureTemplate;
   onChangeBrochureTemplate?: (val: BrochureTemplate) => void;
+  brochurePlanScale?: number;
+  onChangeBrochurePlanScale?: (val: number) => void;
   promotionLogo?: string | null;
   onChangePromotionLogo?: (val: string | null) => void;
   promotorLogo?: string | null;
@@ -29,6 +31,8 @@ export function TabFicha({
   onChangeUnitIdentifier,
   brochureTemplate = 'lubens_navy_sidebar',
   onChangeBrochureTemplate,
+  brochurePlanScale = 1.25,
+  onChangeBrochurePlanScale,
   promotionLogo,
   onChangePromotionLogo,
   promotorLogo,
@@ -96,6 +100,56 @@ export function TabFicha({
             <div className="text-xs font-bold text-slate-900 leading-tight">Clásica Blanca</div>
             <div className="text-[10px] text-slate-500 mt-0.5">Fondo blanco total y línea divisoria</div>
           </button>
+        </div>
+      </div>
+
+      {/* Control de Tamaño / Escala del Plano en la Ficha */}
+      <div className="space-y-2.5 pt-2 border-t border-slate-100">
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+            <span className="material-symbols-outlined text-[16px] text-blue-600">aspect_ratio</span>
+            <span>Tamaño del plano en la ficha</span>
+          </label>
+          <span className="text-xs font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+            {Math.round(brochurePlanScale * 100)}%
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold text-slate-400">80%</span>
+          <input
+            type="range"
+            min={0.8}
+            max={1.6}
+            step={0.05}
+            value={brochurePlanScale}
+            onChange={(e) => onChangeBrochurePlanScale && onChangeBrochurePlanScale(parseFloat(e.target.value))}
+            className="w-full accent-blue-600 h-1.5 bg-slate-200 rounded cursor-pointer"
+          />
+          <span className="text-[10px] font-bold text-slate-400">160%</span>
+        </div>
+
+        {/* Botones de tamaño rápido */}
+        <div className="grid grid-cols-4 gap-1.5 pt-1">
+          {[
+            { label: 'Normal', scale: 1.0 },
+            { label: 'Medio', scale: 1.15 },
+            { label: 'Grande', scale: 1.3 },
+            { label: 'Máximo', scale: 1.5 }
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => onChangeBrochurePlanScale && onChangeBrochurePlanScale(preset.scale)}
+              className={`py-1 text-[11px] font-bold rounded-lg border transition cursor-pointer ${
+                Math.abs(brochurePlanScale - preset.scale) < 0.03
+                  ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
       </div>
 

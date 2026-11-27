@@ -38,6 +38,7 @@ interface ClaudeCanvasProps {
   projectTitle: string;
   unitIdentifier: string;
   brochureTemplate?: BrochureTemplate;
+  brochurePlanScale?: number;
   // Mobiliario interactivo (Mover, Rotar, Eliminar)
   furnitureItems: FurnitureItem[];
   selectedFurnitureId: string | null;
@@ -83,6 +84,7 @@ export function ClaudeCanvas({
   projectTitle,
   unitIdentifier,
   brochureTemplate = 'lubens_navy_sidebar',
+  brochurePlanScale = 1.25,
   furnitureItems,
   selectedFurnitureId,
   onSelectFurniture,
@@ -556,13 +558,14 @@ export function ClaudeCanvas({
 
                       {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
                       <div className="flex-1 p-8 bg-white flex flex-col justify-between">
-                        <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-6 flex items-center justify-center relative min-h-[460px]">
+                        <div className="bg-[#F8FAFC] border border-slate-200 rounded-2xl p-6 flex items-center justify-center relative min-h-[480px] overflow-hidden">
                           {activeImage ? (
                             <div className="relative flex items-center justify-center w-full h-full">
                               <img
                                 src={`data:${activeImage.mimeType};base64,${activeImage.base64}`}
                                 alt="Plano"
-                                className="max-h-[420px] max-w-full object-contain pointer-events-none"
+                                className="object-contain pointer-events-none transition-transform duration-200"
+                                style={{ maxHeight: `${Math.round(420 * brochurePlanScale)}px`, maxWidth: "100%", transform: `scale(${brochurePlanScale >= 1.2 ? 1.08 : 1})` }}
                               />
                               {/* Pines numerados azules */}
                               {roomMarkers.map((m, idx) => {
@@ -625,7 +628,8 @@ export function ClaudeCanvas({
                             <img
                               src={`data:${activeImage.mimeType};base64,${activeImage.base64}`}
                               alt="Plano"
-                              className="max-h-[350px] max-w-full object-contain pointer-events-none"
+                              className="object-contain pointer-events-none transition-transform duration-200"
+                              style={{ maxHeight: `${Math.round(350 * brochurePlanScale)}px`, maxWidth: "100%" }}
                             />
                             {/* Pines numerados azules */}
                             {roomMarkers.map((m, idx) => {

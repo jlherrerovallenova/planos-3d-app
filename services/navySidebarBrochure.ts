@@ -38,6 +38,7 @@ export function drawNavySidebarBrochureCanvas(
     agencyLogo?: string | null;
     agencyPhone?: string | null;
     markerBadgeColor?: string;
+    planScale?: number;
   }
 ) {
   const scale = width / 1920;
@@ -49,7 +50,8 @@ export function drawNavySidebarBrochureCanvas(
     promotorLogo,
     agencyLogo,
     agencyPhone = '983 34 21 32',
-    markerBadgeColor = '#2563EB'
+    markerBadgeColor = '#2563EB',
+    planScale = 1.25
   } = options;
 
   const schedule = categorizeRoomsForSchedule(markers as any, customTotalUsefulArea);
@@ -226,9 +228,9 @@ export function drawNavySidebarBrochureCanvas(
   // Dibujar imagen centrada dentro del box
   const imgW = img.naturalWidth || img.width;
   const imgH = img.naturalHeight || img.height;
-  const padImg = 35 * scale;
-  const maxInnerW = boxW - padImg * 2;
-  const maxInnerH = boxH - padImg * 2;
+  const padImg = Math.max(10 * scale, (35 / (planScale || 1)) * scale);
+  const maxInnerW = (boxW - padImg * 2) * Math.min(1.3, planScale || 1.25);
+  const maxInnerH = (boxH - padImg * 2) * Math.min(1.3, planScale || 1.25);
 
   let drawW = maxInnerW;
   let drawH = drawW * (imgH / imgW);

@@ -215,6 +215,7 @@ async function generateBrochureCanvas({
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
+  planScale = 1.25,
   brochureTemplate = 'lubens_navy_sidebar',
   width = 3508,
   height = 2480
@@ -229,6 +230,7 @@ async function generateBrochureCanvas({
   agencyPhone?: string | null;
   unitIdentifier?: string;
   customTotalUsefulArea?: number;
+  planScale?: number;
   brochureTemplate?: BrochureTemplate;
   width?: number;
   height?: number;
@@ -613,6 +615,7 @@ export async function exportCommercialBrochureImage({
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
   customTotalUsefulArea,
+  planScale = 1.25,
   brochureTemplate = 'lubens_navy_sidebar',
   filename = 'ficha_comercial_arquitectura.png'
 }: {
@@ -627,6 +630,7 @@ export async function exportCommercialBrochureImage({
   agencyPhone?: string | null;
   unitIdentifier?: string;
   customTotalUsefulArea?: number;
+  planScale?: number;
   filename?: string;
 }): Promise<boolean> {
   const canvas = await generateBrochureCanvas({
@@ -640,6 +644,7 @@ export async function exportCommercialBrochureImage({
     agencyPhone,
     unitIdentifier,
     customTotalUsefulArea,
+    planScale,
     brochureTemplate,
     width: 3508,
     height: 2480

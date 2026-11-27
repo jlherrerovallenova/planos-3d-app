@@ -12,7 +12,8 @@ export async function exportNavySidebarBrochurePDF({
   markers = [],
   customTotalUsefulArea,
   agencyPhone = '983 34 21 32',
-  filename = 'ficha_comercial_navy.pdf'
+  filename = 'ficha_comercial_navy.pdf',
+  planScale = 1.25
 }: {
   imageSrc: string;
   unitIdentifier?: string;
@@ -20,6 +21,7 @@ export async function exportNavySidebarBrochurePDF({
   customTotalUsefulArea?: number;
   agencyPhone?: string | null;
   filename?: string;
+  planScale?: number;
 }): Promise<boolean> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -210,8 +212,9 @@ export async function exportNavySidebarBrochurePDF({
         const imgNaturalH = img.naturalHeight || img.height || 1080;
         const imgAsp = imgNaturalW / imgNaturalH;
 
-        const maxInnerW = boxW - 14;
-        const maxInnerH = boxH - 14;
+        const effectiveScale = Math.min(1.35, planScale || 1.25);
+        const maxInnerW = (boxW - 6) * effectiveScale;
+        const maxInnerH = (boxH - 6) * effectiveScale;
         let drawW = maxInnerW;
         let drawH = drawW / imgAsp;
         if (drawH > maxInnerH) {
