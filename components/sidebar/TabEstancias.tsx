@@ -18,6 +18,8 @@ interface TabEstanciasProps {
   onChangeCustomTotalUsefulArea?: (total: number | undefined) => void;
   pendingPinCoords?: { x: number; y: number } | null;
   onSetPendingPinCoords?: (coords: { x: number; y: number } | null) => void;
+  onSaveToCloud?: () => void;
+  isSavingToCloud?: boolean;
 }
 
 // Estancias estándar recomendadas en orden comercial
@@ -66,7 +68,9 @@ export function TabEstancias({
   customTotalUsefulArea,
   onChangeCustomTotalUsefulArea,
   pendingPinCoords,
-  onSetPendingPinCoords
+  onSetPendingPinCoords,
+  onSaveToCloud,
+  isSavingToCloud
 }: TabEstanciasProps) {
   // Estado para el formulario de 3 pasos para añadir una estancia
   const [isAddingRoom, setIsAddingRoom] = useState<boolean>(false);
@@ -259,6 +263,21 @@ export function TabEstancias({
         </div>
 
         <div className="flex items-center gap-1">
+          {onSaveToCloud && markers.length > 0 && (
+            <button
+              type="button"
+              onClick={onSaveToCloud}
+              disabled={isSavingToCloud}
+              className="px-2.5 py-1 text-[11px] font-bold text-white bg-sky-600 hover:bg-sky-700 disabled:opacity-50 rounded-lg shadow-2xs transition cursor-pointer flex items-center gap-1"
+              title="Guardar estancias y superficies en Supabase"
+            >
+              <span className="material-symbols-outlined text-[14px]">
+                {isSavingToCloud ? 'sync' : 'cloud_upload'}
+              </span>
+              <span>{isSavingToCloud ? 'Guardando...' : 'Guardar'}</span>
+            </button>
+          )}
+
           {markers.length > 1 && (
             <button
               type="button"

@@ -366,3 +366,45 @@ export async function saveRenderToPlan({
 
   return { renderUrl };
 }
+
+/**
+ * Guarda o actualiza las estancias, superficies y configuración de un plano en Supabase
+ * sin necesidad de tener un render amueblado generado.
+ */
+export async function savePlanRoomsAndConfig(params: {
+  planId: string;
+  roomMarkers: any[];
+  config?: any;
+}): Promise<void> {
+  if (!supabase) throw new Error('Supabase no está configurado');
+
+  const { data: currentPlan, error: fetchError } = await supabase
+    .from('plans')
+    .select('metadata')
+    .eq('id', params.planId)
+    .single();
+
+  if (fetchError) {
+    console.error('Error obteniendo plano para guardar estancias:', fetchError);
+    throw fetchError;
+  }
+
+  const existingMeta = currentPlan?.metadata || {};
+  const newMeta = {
+    ...existingMeta,
+    roomMarkers: params.roomMarkers,
+    config: params.config || existingMeta.config || {},
+    updatedAt: new Date().toISOString()
+  };
+
+  const { error: updateError } = await supabase
+    .from('plans')
+    .update({ metadata: newMeta })
+    .eq('id', params.planId);
+
+  if (updateError) {
+    console.error('Error al actualizar estancias en base de datos:', updateError);
+    throw updateError;
+  }
+}
+

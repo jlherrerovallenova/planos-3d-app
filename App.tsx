@@ -43,7 +43,7 @@ import { BatchUploadModal } from './components/BatchUploadModal';
 import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
-import { saveRenderToPlan } from './services/promotionService';
+import { saveRenderToPlan, savePlanRoomsAndConfig } from './services/promotionService';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -623,7 +623,7 @@ function App() {
   };
 
   // Procesar archivo cargado (tanto de selector como de drag & drop)
-  const processUploadedFile = async (file: File) => {
+  const processUploadedFile = async (file: File, initialMarkers?: RoomMarker[]) => {
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
     if (isPdf) {
@@ -654,7 +654,9 @@ function App() {
         setIsTextCleaned(false);
         setIsPlanIsolated(false);
         setRenderedResult(null);
-        triggerPlanAnalysis(res.base64, 'image/png');
+        if (!initialMarkers || initialMarkers.length === 0) {
+          triggerPlanAnalysis(res.base64, 'image/png');
+        }
       } catch (err: any) {
         console.error('Error al procesar el archivo PDF:', err);
         setGenerationError('No se pudo procesar el archivo PDF. Asegúrate de que no esté protegido con contraseña.');
@@ -842,6 +844,32 @@ function App() {
     }
 
     await processUploadedFile(file);
+  };
+
+  // Guardar estancias y configuración del plano en Supabase
+  const handleSaveRoomsToCloud = async () => {
+    if (!activePlanId) {
+      alert('Debes seleccionar un plano de una promoción desde la Galería para guardar sus estancias.');
+      return;
+    }
+
+    setIsSavingToCloud(true);
+    setCloudSaveMessage('Guardando estancias en Supabase...');
+    try {
+      await savePlanRoomsAndConfig({
+        planId: activePlanId,
+        roomMarkers: config.roomMarkers || [],
+        config
+      });
+      setCloudSaveMessage('¡Estancias y superficies guardadas con éxito!');
+      setTimeout(() => setCloudSaveMessage(null), 3000);
+    } catch (saveErr: any) {
+      console.error('Error guardando estancias:', saveErr);
+      alert(`Error al guardar estancias: ${saveErr.message || 'Error desconocido'}`);
+      setCloudSaveMessage(null);
+    } finally {
+      setIsSavingToCloud(false);
+    }
   };
 
   // Guardar render amueblado actual en Supabase
@@ -1872,6 +1900,21 @@ function App() {
               <span className="material-symbols-outlined text-[20px]">download</span>
             </button>
           </div>
+
+          {/* Botón Guardar Estancias en la nube (Promoción) */}
+          {activePlanId && (config.roomMarkers?.length || 0) > 0 && (
+            <button
+              onClick={handleSaveRoomsToCloud}
+              disabled={isSavingToCloud}
+              className="px-3 py-1.5 bg-sky-600 hover:bg-sky-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+              title="Guardar estancias y superficies en Supabase"
+            >
+              <span className="material-symbols-outlined text-[17px]">
+                {isSavingToCloud ? 'sync' : 'bookmark_added'}
+              </span>
+              <span>Guardar Estancias</span>
+            </button>
+          )}
 
           {/* Botón Guardar en la nube (Promoción) */}
           {renderedResult && activePlanId && (
