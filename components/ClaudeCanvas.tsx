@@ -386,7 +386,7 @@ export function ClaudeCanvas({
       >
         {currentImageSrc ? (
           <div
-            className={`relative bg-white shadow-2xl rounded-sm p-4 border border-slate-200/80 max-h-[75vh] max-w-[80vw] flex items-center justify-center ${
+            className={`relative bg-white shadow-2xl rounded-sm ${viewMode === 'ficha' ? 'p-0 border-0 bg-transparent shadow-none max-h-none max-w-none' : 'p-4 border border-slate-200/80 max-h-[75vh] max-w-[80vw]'} flex items-center justify-center ${
               isPaintingMode || isPinningMode ? 'cursor-crosshair' : 'cursor-default'
             }`}
             onPointerDown={handlePointerDown}
