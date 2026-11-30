@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
-import { DEFAULT_PRESETS } from '../constants';
+
+export interface BatchRenderResultItem {
+  planId: string;
+  planName: string;
+  base64: string;
+  mimeType: string;
+}
 
 interface BatchFurnishModalProps {
   isOpen: boolean;
@@ -11,6 +17,8 @@ interface BatchFurnishModalProps {
   onStartBatch: (plans: PromotionPlan[], targetConfig: RenderConfig) => void;
   isProcessing: boolean;
   progress: { current: number; total: number; currentPlanName: string; status: string } | null;
+  completedResults?: BatchRenderResultItem[] | null;
+  onDownloadZip?: () => void;
 }
 
 export function BatchFurnishModal({
@@ -21,7 +29,9 @@ export function BatchFurnishModal({
   currentConfig,
   onStartBatch,
   isProcessing,
-  progress
+  progress,
+  completedResults,
+  onDownloadZip
 }: BatchFurnishModalProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>(presets[0]?.id || 'current');
 
@@ -42,19 +52,31 @@ export function BatchFurnishModal({
     ? Math.round((progress.current / progress.total) * 100)
     : 0;
 
+  const isCompleted = !isProcessing && completedResults && completedResults.length > 0;
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn font-sans">
       <div className="relative w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden text-slate-800">
         {/* Cabecera */}
         <div className="bg-[#0F2338] text-white p-6 relative">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-400 border border-amber-500/30 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-[24px]">auto_awesome_motion</span>
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border ${
+              isCompleted
+                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30'
+                : 'bg-amber-500/20 text-amber-400 border-amber-500/30'
+            }`}>
+              <span className="material-symbols-outlined text-[24px]">
+                {isCompleted ? 'task_alt' : 'auto_awesome_motion'}
+              </span>
             </div>
             <div>
-              <h3 className="text-lg font-bold tracking-tight">Amueblamiento Masivo con IA</h3>
+              <h3 className="text-lg font-bold tracking-tight">
+                {isCompleted ? '¡Lote Completado con Éxito!' : 'Amueblamiento Masivo con IA'}
+              </h3>
               <p className="text-xs text-slate-300 mt-0.5">
-                Genera los renders amueblados en lote, los guarda en Supabase y descarga un archivo .ZIP comprimido.
+                {isCompleted
+                  ? `Se han amueblado ${completedResults.length} plano(s) correctamente.`
+                  : `Genera los renders amueblados para ${selectedPlans.length} plano(s) en lote.`}
               </p>
             </div>
           </div>
@@ -70,8 +92,49 @@ export function BatchFurnishModal({
 
         {/* Contenido */}
         <div className="p-6 space-y-5">
-          {/* Si está procesando */}
-          {isProcessing && progress ? (
+          {/* 1. Vista de Completado */}
+          {isCompleted ? (
+            <div className="space-y-4 py-2">
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1.5">
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mb-1">
+                  <span className="material-symbols-outlined text-[28px]">check_circle</span>
+                </div>
+                <h4 className="text-sm font-bold text-emerald-900">
+                  {completedResults.length} planos amueblados y guardados en Supabase
+                </h4>
+                <p className="text-xs text-emerald-700 max-w-sm mx-auto">
+                  Todos los renders se han vinculado a sus viviendas correspondientes en la promoción.
+                </p>
+              </div>
+
+              {/* Botón principal de Descarga ZIP */}
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={onDownloadZip}
+                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
+                >
+                  <span className="material-symbols-outlined text-[22px]">folder_zip</span>
+                  <span>Descargar Archivo .ZIP ({completedResults.length} planos)</span>
+                </button>
+                <p className="text-[11px] text-slate-400 text-center mt-2">
+                  Haz clic para descargar de nuevo todas las imágenes en alta resolución en un solo archivo comprimido.
+                </p>
+              </div>
+
+              {/* Botón Cerrar */}
+              <div className="pt-2 flex justify-end border-t border-slate-100">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 rounded-xl transition cursor-pointer"
+                >
+                  Cerrar
+                </button>
+              </div>
+            </div>
+          ) : isProcessing && progress ? (
+            /* 2. Vista en Proceso */
             <div className="space-y-4 py-4">
               <div className="flex justify-between items-center text-xs font-semibold">
                 <span className="text-slate-700 flex items-center gap-1.5">
@@ -90,10 +153,11 @@ export function BatchFurnishModal({
               </div>
 
               <p className="text-[11px] text-slate-500 text-center italic">
-                {progress.status} Los renders se guardan en Supabase y al finalizar se descargará automáticamente un .ZIP con todas las imágenes.
+                {progress.status}
               </p>
             </div>
           ) : (
+            /* 3. Vista de Configuración Previa */
             <>
               {/* Resumen de selección */}
               <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between">

@@ -42,7 +42,7 @@ import { ProjectExportModal } from './components/ProjectExportModal';
 import { InteriorSceneModal } from './components/InteriorSceneModal';
 import { BatchUploadModal } from './components/BatchUploadModal';
 import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryModal';
-import { BatchFurnishModal } from './components/BatchFurnishModal';
+import { BatchFurnishModal, BatchRenderResultItem } from './components/BatchFurnishModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject } from './services/promotionService';
@@ -259,6 +259,7 @@ function App() {
     currentPlanName: string;
     status: string;
   } | null>(null);
+  const [batchCompletedResults, setBatchCompletedResults] = useState<BatchRenderResultItem[] | null>(null);
 
   // 4.6.1 Autenticación (Supabase Auth)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!isSupabaseConfigured);
@@ -910,18 +911,22 @@ function App() {
   // Amueblamiento masivo de planos seleccionados
   const handleOpenBatchFurnish = (plansToFurnish: PromotionPlan[]) => {
     setBatchFurnishPlans(plansToFurnish);
+    setBatchCompletedResults(null);
     setIsBatchFurnishOpen(true);
   };
 
   const handleStartBatchFurnish = async (plansToProcess: PromotionPlan[], targetConfig: RenderConfig) => {
     if (plansToProcess.length === 0) return;
     setIsBatchProcessing(true);
+    setBatchCompletedResults(null);
     setBatchProgress({
       current: 0,
       total: plansToProcess.length,
       currentPlanName: plansToProcess[0].original_filename,
       status: "Iniciando amueblamiento por lotes..."
     });
+
+    const successfulItems: BatchRenderResultItem[] = [];
 
     try {
       const apiKey = getValidGeminiApiKey();
@@ -1010,9 +1015,16 @@ function App() {
             }
           }
 
-          // 3. Guardar en Supabase si se generó render
+          // 3. Guardar en Supabase y agregar a lista de resultados exitosos
           if (generatedRender) {
             setTotalFurnishedCount(prev => prev + 1);
+            successfulItems.push({
+              planId: plan.id,
+              planName: plan.original_filename || `plano_${i + 1}`,
+              base64: generatedRender.base64,
+              mimeType: generatedRender.mimeType
+            });
+
             await saveRenderToPlan({
               planId: plan.id,
               promotionId: plan.promotion_id,
@@ -1030,15 +1042,41 @@ function App() {
         }
       }
 
-      setGenerationSuccessMessage("¡Lote completado! Se han amueblado los planos seleccionados y guardado en Supabase.");
-      setIsBatchFurnishOpen(false);
+      setBatchCompletedResults(successfulItems);
+
+      // Auto-disparar descarga ZIP de cortesía si hay planos completados
+      if (successfulItems.length > 0) {
+        const zipPayload = successfulItems.map(item => ({
+          filename: item.planName,
+          base64: item.base64,
+          mimeType: item.mimeType
+        }));
+        const zipName = `planos_amueblados_${(projectTitle || 'promocion').replace(/[^\w.-]/g, '_').toLowerCase()}.zip`;
+        exportBatchFurnishedZip(zipPayload, zipName).catch(err => {
+          console.warn('Auto-descarga ZIP bloqueada por el navegador:', err);
+        });
+      }
+
+      setGenerationSuccessMessage(`¡Lote completado! Se han amueblado ${successfulItems.length} planos y guardado en Supabase.`);
     } catch (err: any) {
       console.error("Error en proceso masivo:", err);
       alert(`Error en amueblamiento por lotes: ${err.message || "Error"}`);
     } finally {
-      setIsBatchProcessing(false)
+      setIsBatchProcessing(false);
       setBatchProgress(null);
     }
+  };
+
+  // Descarga manual explícita del ZIP desde la ventana del modal
+  const handleDownloadBatchZip = async () => {
+    if (!batchCompletedResults || batchCompletedResults.length === 0) return;
+    const zipPayload = batchCompletedResults.map(item => ({
+      filename: item.planName,
+      base64: item.base64,
+      mimeType: item.mimeType
+    }));
+    const zipName = `planos_amueblados_${(projectTitle || 'promocion').replace(/[^\w.-]/g, '_').toLowerCase()}.zip`;
+    await exportBatchFurnishedZip(zipPayload, zipName);
   };
 
   // Guardar estancias y configuración del plano en Supabase
