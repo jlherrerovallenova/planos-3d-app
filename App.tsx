@@ -47,7 +47,7 @@ import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject } from './services/promotionService';
 
-import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF } from './services/downloadHelper';
+import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF, exportBatchFurnishedZip, BatchRenderImageItem } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
 import { sortRoomMarkers } from './services/roomSorter';
 import { eraseTextAtCoordinate } from './services/planTextEraser';

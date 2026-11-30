@@ -54,7 +54,7 @@ export function BatchFurnishModal({
             <div>
               <h3 className="text-lg font-bold tracking-tight">Amueblamiento Masivo con IA</h3>
               <p className="text-xs text-slate-300 mt-0.5">
-                Genera el render amueblado para {selectedPlans.length} plano(s) en lote.
+                Genera los renders amueblados en lote, los guarda en Supabase y descarga un archivo .ZIP comprimido.
               </p>
             </div>
           </div>
@@ -90,7 +90,7 @@ export function BatchFurnishModal({
               </div>
 
               <p className="text-[11px] text-slate-500 text-center italic">
-                {progress.status} Los renders generados se guardan automáticamente en Supabase.
+                {progress.status} Los renders se guardan en Supabase y al finalizar se descargará automáticamente un .ZIP con todas las imágenes.
               </p>
             </div>
           ) : (

@@ -1207,3 +1207,47 @@ async function exportPlanOnlyPDF({
 
 
 
+
+
+export interface BatchRenderImageItem {
+  filename: string;
+  base64: string;
+  mimeType: string;
+}
+
+export async function exportBatchFurnishedZip(
+  items: BatchRenderImageItem[],
+  zipFilename = 'planos_amueblados_lote.zip'
+): Promise<boolean> {
+  if (!items || items.length === 0) return false;
+
+  try {
+    const JSZip = (await import('jszip')).default;
+    const zip = new JSZip();
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const { cleanBase64 } = cleanBase64Data(item.base64);
+      const ext = item.mimeType === 'image/jpeg' ? 'jpg' : 'png';
+      let safeName = item.filename.replace(/\.[^/.]+$/, '');
+      safeName = safeName.replace(/[^\w.-]/g, '_').toLowerCase();
+      const finalFileName = `${safeName}_amueblado.${ext}`;
+
+      zip.file(finalFileName, cleanBase64, { base64: true });
+    }
+
+    const zipBlob = await zip.generateAsync({ type: 'blob' });
+    const url = URL.createObjectURL(zipBlob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = zipFilename;
+    document.body.appendChild(anchor);
+    anchor.click();
+    document.body.removeChild(anchor);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch (err) {
+    console.error('Error generando archivo ZIP del lote:', err);
+    return false;
+  }
+}
