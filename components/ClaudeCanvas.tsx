@@ -477,9 +477,9 @@ export function ClaudeCanvas({
                   const pLine2 = parts[1]?.trim() || 'Letra A';
 
                   return (
-                    <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden font-poppins flex select-none my-4">
+                    <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl overflow-hidden font-poppins flex select-none my-4">
                       {/* Sidebar Azul Marino */}
-                      <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-y-auto">
+                      <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
                         <div>
                           {/* Marca Lubens */}
                           <div className="mb-8">
@@ -512,7 +512,7 @@ export function ClaudeCanvas({
                           </div>
 
                           {/* Tabla de estancias */}
-                          <div className="space-y-1.5 text-xs border-t border-white/10 pt-4">
+                          <div className="space-y-1.5 text-xs pt-3">
                             {effectiveRooms.map((room, idx) => (
                               <div key={room.id || idx} className="flex justify-between items-center text-[11px] py-0.5">
                                 <div className="flex items-center gap-2">
@@ -527,7 +527,7 @@ export function ClaudeCanvas({
                           </div>
 
                           {/* Superficie Útil Total */}
-                          <div className="mt-6 pt-4 border-t border-white/10">
+                          <div className="mt-5 pt-2">
                             <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
                               SUPERFICIE ÚTIL TOTAL
                             </div>

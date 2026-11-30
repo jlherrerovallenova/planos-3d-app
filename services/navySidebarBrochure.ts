@@ -162,15 +162,8 @@ export function drawNavySidebarBrochureCanvas(
 
   curY += effectiveRooms.length * rowHeight + 35 * scale;
 
-  // 2.6 Superficie Útil Total
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-  ctx.lineWidth = 1.5 * scale;
-  ctx.beginPath();
-  ctx.moveTo(padLeft, curY);
-  ctx.lineTo(padRight, curY);
-  ctx.stroke();
-
-  curY += 28 * scale;
+  // 2.6 Superficie Útil Total (fondo liso sin lineas)
+  curY += 15 * scale;
   ctx.textAlign = 'left';
   ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '1.5px';
