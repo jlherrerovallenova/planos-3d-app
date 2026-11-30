@@ -168,7 +168,14 @@ Devuelve estrictamente un objeto JSON con el siguiente esquema:
     throw new Error('Gemini no devolvió respuesta para el análisis del plano.');
   }
 
-  const parsed = JSON.parse(textContent);
+  let parsed: any;
+  try {
+    const cleanText = textContent.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/\s*```$/i, '').trim();
+    parsed = JSON.parse(cleanText);
+  } catch (parseErr) {
+    console.error('Error parseando JSON de Gemini Vision:', parseErr, textContent);
+    throw new Error('La respuesta del modelo de visión no contiene un JSON estructurado válido.');
+  }
 
   const formattedRooms: RoomMarker[] = (parsed.rooms || []).map((r: any, idx: number) => ({
     id: `room_detected_${Date.now()}_${idx}`,

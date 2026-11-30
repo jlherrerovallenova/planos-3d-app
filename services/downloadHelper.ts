@@ -654,6 +654,9 @@ export async function exportCommercialBrochureImage({
   if (!canvas) return false;
 
   const dataUrl = canvas.toDataURL('image/png');
+  // Liberar memoria del canvas offscreen inmediatamente
+  canvas.width = 0;
+  canvas.height = 0;
   const { cleanBase64 } = cleanBase64Data(dataUrl);
   return safeDownloadFile({
     base64: cleanBase64,

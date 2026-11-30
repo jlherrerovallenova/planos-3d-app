@@ -216,6 +216,7 @@ function App() {
   const [isPinningMode, setIsPinningMode] = useState<boolean>(false);
   const [isAnalyzingPlan, setIsAnalyzingPlan] = useState<boolean>(false);
   const isAnalyzingPlanRef = useRef<boolean>(false);
+  const activePlanAnalysisPromiseRef = useRef<Promise<any> | null>(null);
 
   // 4. Estados de Generación y Descarga
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
@@ -386,55 +387,64 @@ function App() {
     isAnalyzingPlanRef.current = true;
     setIsAnalyzingPlan(true);
     setGenerationError(null);
-    try {
-      const result = await analyzeBlueprintRooms(imgBase64, mime);
-      const activeBase64 = result.cleanedImageBase64 || imgBase64;
-      const activeMime = mime;
-      const processedRooms = result.rooms || [];
 
-      // Guardar caja delimitadora por si el usuario decide aislar el plano manualmente
-      if (result.blueprintBoundingBox) {
-        detectedBlueprintBoxRef.current = result.blueprintBoundingBox;
-      }
+    const taskPromise = (async () => {
+      try {
+        const result = await analyzeBlueprintRooms(imgBase64, mime);
+        const activeBase64 = result.cleanedImageBase64 || imgBase64;
+        const activeMime = mime;
+        const processedRooms = result.rooms || [];
 
-      uncleanedSourceImageRef.current = {
-        base64: imgBase64,
-        mimeType: activeMime
-      };
+        if (result.blueprintBoundingBox) {
+          detectedBlueprintBoxRef.current = result.blueprintBoundingBox;
+        }
 
-      if (result.cleanedImageBase64) {
-        cleanedSourceImageRef.current = {
-          base64: activeBase64,
+        uncleanedSourceImageRef.current = {
+          base64: imgBase64,
           mimeType: activeMime
         };
-        setIsTextCleaned(true);
-      } else {
-        setIsTextCleaned(false);
-      }
 
-      // Mantener el plano en sus dimensiones y encuadre original exacto
-      setSourceImage((prev) => (prev ? { ...prev, base64: activeBase64, mimeType: activeMime } : prev));
+        if (result.cleanedImageBase64) {
+          cleanedSourceImageRef.current = {
+            base64: activeBase64,
+            mimeType: activeMime
+          };
+          setIsTextCleaned(true);
+        } else {
+          setIsTextCleaned(false);
+        }
 
-      if (processedRooms.length > 0) {
-        const sorted = sortRoomMarkers(processedRooms);
-        const hasOpenKitchen = processedRooms.some((r) =>
-          /sal[oó]n.*cocina|cocina.*sal[oó]n|estancia.*cocina|cocina\s*abierta|cocina\s*americana/i.test(r.name)
-        );
-        setConfig((prev) => ({
-          ...prev,
-          roomMarkers: sorted,
-          ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
-        }));
-        setGenerationSuccessMessage(
-          `¡Plano analizado! Nombres y m² eliminados quirúrgicamente con muros y mobiliario intactos (${processedRooms.length} estancias).`
-        );
+        setSourceImage((prev) => (prev ? { ...prev, base64: activeBase64, mimeType: activeMime } : prev));
+
+        if (processedRooms.length > 0) {
+          const sorted = sortRoomMarkers(processedRooms);
+          const hasOpenKitchen = processedRooms.some((r) =>
+            /sal[oó]n.*cocina|cocina.*sal[oó]n|estancia.*cocina|cocina\s*abierta|cocina\s*americana/i.test(r.name)
+          );
+          setConfig((prev) => ({
+            ...prev,
+            roomMarkers: sorted,
+            ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
+          }));
+          setGenerationSuccessMessage(
+            `¡Plano analizado! Nombres y m² eliminados quirúrgicamente con muros y mobiliario intactos (${processedRooms.length} estancias).`
+          );
+        }
+        return result;
+      } catch (err: any) {
+        console.warn('Auto-análisis con Gemini:', err);
+        return null;
+      } finally {
+        isAnalyzingPlanRef.current = false;
+        setIsAnalyzingPlan(false);
+        if (activePlanAnalysisPromiseRef.current === taskPromise) {
+          activePlanAnalysisPromiseRef.current = null;
+        }
       }
-    } catch (err: any) {
-      console.warn('Auto-análisis con Gemini:', err);
-    } finally {
-      isAnalyzingPlanRef.current = false;
-      setIsAnalyzingPlan(false);
-    }
+    })();
+
+    activePlanAnalysisPromiseRef.current = taskPromise;
+    return taskPromise;
   };
 
   const handleDetectRooms = async () => {
@@ -1349,14 +1359,13 @@ function App() {
   const handleGenerate = async () => {
     if (isGenerating || isGeneratingBusyRef.current) return;
 
-    // Si la limpieza automática de texto o detección está ejecutándose, esperar a que termine
-    // para asegurar que Gemini NUNCA reciba un plano con nombres o superficies ("Máxima de Oro").
-    if (isAnalyzingPlanRef.current) {
+    // Si la limpieza automática de texto o detección está ejecutándose, aguardar su promesa
+    if (activePlanAnalysisPromiseRef.current) {
       setGenerationSuccessMessage('Finalizando eliminación de textos y estancias del plano...');
-      let attempts = 0;
-      while (isAnalyzingPlanRef.current && attempts < 40) {
-        await new Promise((resolve) => setTimeout(resolve, 250));
-        attempts++;
+      try {
+        await activePlanAnalysisPromiseRef.current;
+      } catch (waitErr) {
+        console.warn('Advertencia esperando finalización del análisis:', waitErr);
       }
       setGenerationSuccessMessage(null);
     }
