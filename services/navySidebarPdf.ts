@@ -220,7 +220,8 @@ export async function exportNavySidebarBrochurePDF({
         const maxInnerW = boxW - padSafety * 2;
         const maxInnerH = boxH - padSafety * 2;
 
-        const effectiveScale = Math.min(1.0, Math.max(0.6, (planScale || 1.0) * 0.95));
+        const normScale = (planScale || 1.15) / 1.15;
+        const effectiveScale = Math.min(1.4, Math.max(0.6, normScale));
         let targetW = maxInnerW * effectiveScale;
         let targetH = targetW / imgAsp;
 
@@ -229,8 +230,8 @@ export async function exportNavySidebarBrochurePDF({
           targetW = targetH * imgAsp;
         }
 
-        const drawW = Math.min(targetW, maxInnerW);
-        const drawH = Math.min(targetH, maxInnerH);
+        const drawW = Math.min(targetW, maxInnerW * 1.25);
+        const drawH = Math.min(targetH, maxInnerH * 1.25);
 
         const drawX = boxX + (boxW - drawW) / 2;
         const drawY = boxY + (boxH - drawH) / 2;

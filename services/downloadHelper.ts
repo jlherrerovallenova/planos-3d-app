@@ -263,7 +263,8 @@ async function generateBrochureCanvas({
             promotorLogo,
             agencyLogo,
             agencyPhone,
-            markerBadgeColor
+            markerBadgeColor,
+            planScale
           });
           resolve(canvas);
           return;

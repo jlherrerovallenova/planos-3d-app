@@ -244,8 +244,9 @@ export function drawNavySidebarBrochureCanvas(
   const maxAvailableW = boxW - padBox * 2;
   const maxAvailableH = boxH - padBox * 2;
 
-  // Escalar proporcionalmente respetando la escala del usuario pero sin rebasar jamás maxAvailable
-  const userScaleFactor = Math.min(1.0, Math.max(0.6, (planScale || 1.0) * 0.95));
+  // Escalar proporcionalmente respetando la escala del usuario (soporta desde 0.7 hasta 1.6x)
+  const normScale = (planScale || 1.15) / 1.15;
+  const userScaleFactor = Math.min(1.4, Math.max(0.6, normScale));
   let targetW = maxAvailableW * userScaleFactor;
   let targetH = targetW / imgAspect;
 
@@ -254,9 +255,9 @@ export function drawNavySidebarBrochureCanvas(
     targetW = targetH * imgAspect;
   }
 
-  // Hard clamp estricto
-  const drawW = Math.min(targetW, maxAvailableW);
-  const drawH = Math.min(targetH, maxAvailableH);
+  // Dimensiones finales dentro del recuadro
+  const drawW = Math.min(targetW, maxAvailableW * 1.25);
+  const drawH = Math.min(targetH, maxAvailableH * 1.25);
 
   const drawX = boxX + (boxW - drawW) / 2;
   const drawY = boxY + (boxH - drawH) / 2;
