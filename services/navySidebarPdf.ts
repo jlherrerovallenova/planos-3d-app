@@ -208,7 +208,7 @@ export async function exportNavySidebarBrochurePDF({
         const boxH = pageHeight - planPad * 2 - 14;
 
         // Marco redondeado tenue con borde limpio
-        doc.setFillColor(248, 250, 252); // #F8FAFC
+        doc.setFillColor(255, 255, 255); // #FFFFFF
         doc.roundedRect(boxX, boxY, boxW, boxH, 3, 3, 'F');
 
         const imgNaturalW = img.naturalWidth || img.width || 1920;
@@ -220,18 +220,20 @@ export async function exportNavySidebarBrochurePDF({
         const maxInnerW = boxW - padSafety * 2;
         const maxInnerH = boxH - padSafety * 2;
 
-        const normScale = (planScale || 1.15) / 1.15;
-        const effectiveScale = Math.min(1.4, Math.max(0.6, normScale));
-        let targetW = maxInnerW * effectiveScale;
-        let targetH = targetW / imgAsp;
+        const baseFill = 0.95;
+        const scaleMultiplier = (planScale || 1.0);
+        const factor = Math.min(1.0, Math.max(0.5, (scaleMultiplier / 1.4) * baseFill));
 
-        if (targetH > maxInnerH * effectiveScale) {
-          targetH = maxInnerH * effectiveScale;
-          targetW = targetH * imgAsp;
+        let drawW = maxInnerW * factor;
+        let drawH = drawW / imgAsp;
+
+        if (drawH > maxInnerH * factor) {
+          drawH = maxInnerH * factor;
+          drawW = drawH * imgAsp;
         }
 
-        const drawW = Math.min(targetW, maxInnerW * 1.25);
-        const drawH = Math.min(targetH, maxInnerH * 1.25);
+        drawW = Math.min(drawW, maxInnerW);
+        drawH = Math.min(drawH, maxInnerH);
 
         const drawX = boxX + (boxW - drawW) / 2;
         const drawY = boxY + (boxH - drawH) / 2;

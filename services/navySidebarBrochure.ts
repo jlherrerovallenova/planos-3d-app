@@ -229,7 +229,7 @@ export function drawNavySidebarBrochureCanvas(
   const boxH = planAreaH - boxMarginY * 2;
 
   // Fondo sutil redondeado para enmarcar el plano
-  ctx.fillStyle = '#F8FAFC';
+  ctx.fillStyle = '#FFFFFF';
   ctx.beginPath();
   ctx.roundRect(boxX, boxY, boxW, boxH, 24 * scale);
   ctx.fill();
@@ -244,26 +244,33 @@ export function drawNavySidebarBrochureCanvas(
   const maxAvailableW = boxW - padBox * 2;
   const maxAvailableH = boxH - padBox * 2;
 
-  // Escalar proporcionalmente respetando la escala del usuario (soporta desde 0.7 hasta 1.6x)
-  const normScale = (planScale || 1.15) / 1.15;
-  const userScaleFactor = Math.min(1.4, Math.max(0.6, normScale));
-  let targetW = maxAvailableW * userScaleFactor;
-  let targetH = targetW / imgAspect;
+  // Ajustar la escala de visualización del plano sin rebasar jamás los límites del recuadro (Hard Clamp)
+  const baseFill = 0.95;
+  const scaleMultiplier = (planScale || 1.0);
+  const factor = Math.min(1.0, Math.max(0.5, (scaleMultiplier / 1.4) * baseFill));
 
-  if (targetH > maxAvailableH * userScaleFactor) {
-    targetH = maxAvailableH * userScaleFactor;
-    targetW = targetH * imgAspect;
+  let drawW = maxAvailableW * factor;
+  let drawH = drawW / imgAspect;
+
+  if (drawH > maxAvailableH * factor) {
+    drawH = maxAvailableH * factor;
+    drawW = drawH * imgAspect;
   }
 
-  // Dimensiones finales dentro del recuadro
-  const drawW = Math.min(targetW, maxAvailableW * 1.25);
-  const drawH = Math.min(targetH, maxAvailableH * 1.25);
+  // Clamping absoluto a maxAvailableW y maxAvailableH: NUNCA se saldrá del marco
+  drawW = Math.min(drawW, maxAvailableW);
+  drawH = Math.min(drawH, maxAvailableH);
 
   const drawX = boxX + (boxW - drawW) / 2;
   const drawY = boxY + (boxH - drawH) / 2;
 
-  // Dibujar el plano arquitectónico nítido
+  // Recortar dibujo al área del recuadro para garantizar contención 100% estricta
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(boxX, boxY, boxW, boxH, 24 * scale);
+  ctx.clip();
   ctx.drawImage(img, drawX, drawY, drawW, drawH);
+  ctx.restore();
 
   // 3.1 Pines Azules Numerados sobre el plano
   effectiveRooms.forEach((marker: any, idx: number) => {
