@@ -2028,8 +2028,16 @@ function App() {
       <header className="h-14 bg-white border-b border-slate-200/90 px-4 flex items-center justify-between shrink-0 z-30 shadow-2xs">
         {/* Izquierda: Icono App + Migas de pan Proyecto / Portal */}
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-xs">
-            <span className="material-symbols-outlined text-[20px]">view_in_ar</span>
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shadow-xs">
+              <span className="material-symbols-outlined text-[20px]">view_in_ar</span>
+            </div>
+            <span
+              className="text-[10px] font-extrabold tracking-wide px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200/80 shadow-2xs select-none"
+              title="Versión actual de la aplicación"
+            >
+              v{typeof __APP_VERSION__ !== 'undefined' ? __APP_VERSION__ : '1.2.0'}
+            </span>
           </div>
 
           <div className="flex items-center gap-2 text-sm">
