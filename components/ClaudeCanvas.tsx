@@ -533,18 +533,20 @@ export function ClaudeCanvas({
                           </div>
                         </div>
 
-                        {/* Pie del Sidebar: Logo Terravall blanco + Teléfono */}
+                        {/* Pie del Sidebar: Logo Terravall blanco + Teléfono centrado respecto al logo */}
                         <div className="pt-4">
                           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                             COMERCIALIZA
                           </div>
-                          <img
-                            src={DEFAULT_AGENCY_LOGO_WHITE}
-                            alt="TERRAVALL Servicios Inmobiliarios"
-                            className="h-11 w-auto object-contain object-left select-none pointer-events-none"
-                          />
-                          <div className="text-2xl font-black text-white mt-2 tracking-wide tabular-nums">
-                            983 34 21 32
+                          <div className="inline-flex flex-col items-center">
+                            <img
+                              src={DEFAULT_AGENCY_LOGO_WHITE}
+                              alt="TERRAVALL Servicios Inmobiliarios"
+                              className="h-11 w-auto object-contain select-none pointer-events-none"
+                            />
+                            <div className="text-2xl font-black text-white mt-2 tracking-wide tabular-nums text-center">
+                              983 34 21 32
+                            </div>
                           </div>
                         </div>
                       </div>

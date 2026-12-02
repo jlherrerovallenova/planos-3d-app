@@ -202,22 +202,26 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillStyle = '#94A3B8';
   ctx.fillText('COMERCIALIZA', padLeft, sidebarFooterY);
 
+  let logoW = 391 * scale;
   if (agencyLogoImg && (agencyLogoImg.naturalWidth || agencyLogoImg.width) > 0) {
     const logoAspect = (agencyLogoImg.naturalWidth || 376) / (agencyLogoImg.naturalHeight || 100);
     const logoH = 104 * scale;
-    const logoW = Math.min(padRight - padLeft, logoH * logoAspect);
+    logoW = Math.min(padRight - padLeft, logoH * logoAspect);
     ctx.drawImage(agencyLogoImg, padLeft, sidebarFooterY + 34 * scale, logoW, logoW / logoAspect);
   } else {
     ctx.font = '900 ' + Math.round(28 * scale) + 'px "Poppins", sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.letterSpacing = '3px';
     ctx.fillText('TERRAVALL', padLeft, sidebarFooterY + 38 * scale);
+    logoW = ctx.measureText('TERRAVALL').width;
   }
 
   ctx.font = '900 ' + Math.round(48 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(agencyPhone, padLeft, sidebarFooterY + 154 * scale);
+  ctx.textAlign = 'center';
+  ctx.fillText(agencyPhone, padLeft + logoW / 2, sidebarFooterY + 154 * scale);
+  ctx.textAlign = 'left';
 
   // 3. Columna Derecha: Plano en Marco Redondeado
   const planAreaX = sidebarWidth;
