@@ -19,6 +19,7 @@ export function drawNavySidebarBrochureCanvas(
     promotionLogoImg?: HTMLImageElement | null;
     promotorLogo?: string | null;
     promueveLogoImg?: HTMLImageElement | null;
+    buildingSketchImg?: HTMLImageElement | null;
     agencyLogo?: string | null;
     agencyLogoImg?: HTMLImageElement | null;
     agencyPhone?: string | null;
@@ -35,6 +36,7 @@ export function drawNavySidebarBrochureCanvas(
     customTotalUsefulArea,
     promotionLogoImg,
     promueveLogoImg,
+    buildingSketchImg,
     agencyLogoImg,
     agencyPhone = '983 34 21 32',
     markerBadgeColor = '#2563EB',
@@ -316,6 +318,19 @@ export function drawNavySidebarBrochureCanvas(
     ctx.textBaseline = 'middle';
     ctx.fillText(String(idx + 1), pinX, pinY + 1 * scale);
   });
+
+  // 3.2 Perspectiva del edificio en esquina superior derecha (4 cm = 40/297 del ancho A4)
+  if (buildingSketchImg && (buildingSketchImg.naturalWidth || buildingSketchImg.width) > 0) {
+    const sketchAspect = (buildingSketchImg.naturalWidth || 902) / (buildingSketchImg.naturalHeight || 530);
+    const sketchW = width * (40 / 297);
+    const sketchH = sketchW / sketchAspect;
+    const sketchX = boxX + boxW - sketchW;
+    const sketchY = 44 * scale;
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(buildingSketchImg, sketchX, sketchY, sketchW, sketchH);
+    ctx.restore();
+  }
 
   // 4. Pie de Página Inferior Derecho (Notas Legales + Promueve)
   const footerRightY = height - 90 * scale;

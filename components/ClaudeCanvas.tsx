@@ -6,6 +6,7 @@ import { categorizeRoomsForSchedule } from '../services/roomSorter';
 import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_WHITE } from '../services/defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from '../services/defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
+import { DEFAULT_BUILDING_SKETCH } from '../services/defaultBuildingSketch';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
 
 export type CanvasViewMode = 'plano' | 'amueblado' | 'comparar' | 'ficha';
@@ -550,7 +551,13 @@ export function ClaudeCanvas({
                       </div>
 
                       {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
-                      <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden">
+                      <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
+                        {/* Perspectiva del edificio en esquina superior derecha (4 cm de ancho sobre A4 = 18.6% del panel derecho) */}
+                        <img
+                          src={DEFAULT_BUILDING_SKETCH}
+                          alt="Perspectiva edificio"
+                          className="w-[18.6%] h-auto absolute top-5 right-6 z-20 pointer-events-none select-none mix-blend-multiply"
+                        />
                         <div className="bg-white rounded-2xl p-6 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div

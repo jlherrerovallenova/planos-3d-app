@@ -4,6 +4,7 @@ import { categorizeRoomsForSchedule } from './roomSorter';
 import { DEFAULT_PROMOTION_LOGO_WHITE } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
+import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 
 export async function exportNavySidebarBrochurePDF({
@@ -273,6 +274,15 @@ export async function exportNavySidebarBrochurePDF({
           doc.setTextColor(255, 255, 255);
           doc.text(String(idx + 1), pinX, pinY + 0.7, { align: 'center' });
         });
+
+        // 3.2 Perspectiva del edificio en esquina superior derecha (exactamente 4 cm = 40 mm de ancho)
+        try {
+          const sketchW = 40; // mm (4 cm)
+          const sketchH = sketchW * (530 / 902);
+          const sketchX = pageWidth - planPad - sketchW;
+          const sketchY = planPad;
+          doc.addImage(DEFAULT_BUILDING_SKETCH, 'JPEG', sketchX, sketchY, sketchW, sketchH);
+        } catch {}
 
         // 4. Pie de página inferior derecho
         const footRightY = pageHeight - 9;

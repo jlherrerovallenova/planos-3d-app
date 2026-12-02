@@ -9,6 +9,7 @@ import { autoTrimWhitespace } from './planCropper';
 import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_WHITE } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
+import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 import { drawNavySidebarBrochureCanvas } from './navySidebarBrochure';
 import { exportNavySidebarBrochurePDF } from './navySidebarPdf';
@@ -262,10 +263,11 @@ async function generateBrochureCanvas({
               logoEl.onerror = () => resLogo(null);
               logoEl.src = src;
             });
-          const [agencyLogoImg, promotionLogoImg, promueveLogoImg] = await Promise.all([
+          const [agencyLogoImg, promotionLogoImg, promueveLogoImg, buildingSketchImg] = await Promise.all([
             loadImg(DEFAULT_AGENCY_LOGO_WHITE),
             loadImg(DEFAULT_PROMOTION_LOGO_WHITE),
-            loadImg(DEFAULT_PROMUEVE_LOGO)
+            loadImg(DEFAULT_PROMUEVE_LOGO),
+            loadImg(DEFAULT_BUILDING_SKETCH)
           ]);
           drawNavySidebarBrochureCanvas(ctx, width, height, img, {
             unitIdentifier,
@@ -275,6 +277,7 @@ async function generateBrochureCanvas({
             promotionLogoImg,
             promotorLogo,
             promueveLogoImg,
+            buildingSketchImg,
             agencyLogo,
             agencyLogoImg,
             agencyPhone,
