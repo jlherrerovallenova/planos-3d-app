@@ -287,6 +287,28 @@ export async function fetchPlanFileAsObject(plan: PromotionPlan): Promise<File> 
 }
 
 /**
+ * Descarga un render guardado de forma segura (Storage autenticado si hay filePath, o URL pública).
+ */
+export async function fetchRenderBlob(renderUrl: string, renderFilePath?: string): Promise<Blob> {
+  if (supabase && renderFilePath) {
+    try {
+      const { data: blob, error } = await supabase.storage.from(BUCKET_NAME).download(renderFilePath);
+      if (!error && blob) {
+        return blob;
+      }
+    } catch (storageErr) {
+      console.warn('Fallo en descarga directa del render desde storage, intentando vía URL pública:', storageErr);
+    }
+  }
+
+  const response = await fetch(renderUrl);
+  if (!response.ok) {
+    throw new Error(`Error al descargar render: ${response.statusText}`);
+  }
+  return response.blob();
+}
+
+/**
  * Guarda el render amueblado y la configuración asociada a un plano existente en Supabase.
  */
 export async function saveRenderToPlan({

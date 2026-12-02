@@ -45,7 +45,7 @@ import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryMo
 import { BatchFurnishModal, BatchRenderResultItem } from './components/BatchFurnishModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
-import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject } from './services/promotionService';
+import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject, fetchRenderBlob } from './services/promotionService';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF, exportBatchFurnishedZip, BatchRenderImageItem } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -247,7 +247,8 @@ function App() {
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
-  const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; createdAt: string; style?: string }>>([]);
+  const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>>([]);
+  const planSelectionSeqRef = useRef<number>(0);
   const [totalFurnishedCount, setTotalFurnishedCount] = useState<number>(0);
   // 4.6.2 Amueblamiento Masivo de Planos
   const [isBatchFurnishOpen, setIsBatchFurnishOpen] = useState<boolean>(false);
@@ -385,6 +386,7 @@ function App() {
 
   // Análisis automático de estancias y superficies útiles con Gemini Vision (sin recorte ni zoom forzado)
   const triggerPlanAnalysis = async (imgBase64: string, mime: string) => {
+    const seq = planSelectionSeqRef.current;
     isAnalyzingPlanRef.current = true;
     setIsAnalyzingPlan(true);
     setGenerationError(null);
@@ -392,6 +394,7 @@ function App() {
     const taskPromise = (async () => {
       try {
         const result = await analyzeBlueprintRooms(imgBase64, mime);
+        if (planSelectionSeqRef.current !== seq) return null;
         const activeBase64 = result.cleanedImageBase64 || imgBase64;
         const activeMime = mime;
         const processedRooms = result.rooms || [];
@@ -436,8 +439,10 @@ function App() {
         console.warn('Auto-análisis con Gemini:', err);
         return null;
       } finally {
-        isAnalyzingPlanRef.current = false;
-        setIsAnalyzingPlan(false);
+        if (planSelectionSeqRef.current === seq) {
+          isAnalyzingPlanRef.current = false;
+          setIsAnalyzingPlan(false);
+        }
         if (activePlanAnalysisPromiseRef.current === taskPromise) {
           activePlanAnalysisPromiseRef.current = null;
         }
@@ -647,8 +652,28 @@ function App() {
     }
   };
 
+  const readBlobAsDataUrl = (blob: Blob): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          resolve(reader.result);
+        } else {
+          reject(new Error('No se pudo leer el archivo como Data URL'));
+        }
+      };
+      reader.onerror = () => reject(reader.error || new Error('Error leyendo archivo'));
+      reader.readAsDataURL(blob);
+    });
+
   // Procesar archivo cargado (tanto de selector como de drag & drop)
-  const processUploadedFile = async (file: File, initialMarkers?: RoomMarker[], keepRender: boolean = false) => {
+  const processUploadedFile = async (
+    file: File,
+    initialMarkers?: RoomMarker[],
+    keepRender: boolean = false,
+    expectedSeq?: number
+  ) => {
+    const seq = expectedSeq !== undefined ? expectedSeq : ++planSelectionSeqRef.current;
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
 
     if (isPdf) {
@@ -656,6 +681,7 @@ function App() {
         setIsConvertingPdf(true);
         setGenerationError(null);
         const res = await convertPdfToImage(file, 1);
+        if (planSelectionSeqRef.current !== seq) return;
         setPdfFileInfo({
           file,
           numPages: res.numPages,
@@ -678,102 +704,109 @@ function App() {
         cleanedSourceImageRef.current = null;
         setIsTextCleaned(false);
         setIsPlanIsolated(false);
-        setRenderedResult(null);
+        if (!keepRender) {
+          setRenderedResult(null);
+        }
         if (!initialMarkers || initialMarkers.length === 0) {
           triggerPlanAnalysis(res.base64, 'image/png');
         }
       } catch (err: any) {
-        console.error('Error al procesar el archivo PDF:', err);
-        setGenerationError('No se pudo procesar el archivo PDF. Asegúrate de que no esté protegido con contraseña.');
+        if (planSelectionSeqRef.current === seq) {
+          console.error('Error al procesar el archivo PDF:', err);
+          setGenerationError('No se pudo procesar el archivo PDF. Asegúrate de que no esté protegido con contraseña.');
+        }
       } finally {
-        setIsConvertingPdf(false);
+        if (planSelectionSeqRef.current === seq) {
+          setIsConvertingPdf(false);
+        }
       }
       return;
     }
 
     setPdfFileInfo(null);
-    const reader = new FileReader();
+    const dataUrl = await readBlobAsDataUrl(file);
+    if (!dataUrl || planSelectionSeqRef.current !== seq) return;
 
-    reader.onload = async (event) => {
-      const dataUrl = event.target?.result as string;
-      if (!dataUrl) return;
+    const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
+    let mediaId: string | undefined = undefined;
 
-      const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
-      let mediaId: string | undefined = undefined;
-
-      // Registro opcional en Flow SDK si está presente
-      const flowSdk = (window as any).Flow;
-      if (flowSdk && typeof flowSdk.upload === 'function') {
-        try {
-          const uploadRes = await flowSdk.upload({
-            base64: cleanBase64,
-            mimeType,
-            name: file.name
-          });
-          mediaId = uploadRes?.mediaId;
-        } catch (err) {
-          console.warn('Flow.upload no completado, usando base64 directo:', err);
-        }
-      }
-
-      // Auto-detectar relación de aspecto natural del plano para evitar deformaciones o recortes
-      const imgAspect = new Image();
-      imgAspect.onload = () => {
-        const w = imgAspect.naturalWidth || imgAspect.width;
-        const h = imgAspect.naturalHeight || imgAspect.height;
-        if (w > 0 && h > 0) {
-          const ratio = w / h;
-          let bestAspect: '16:9' | '4:3' | '1:1' | '3:4' = '16:9';
-          if (ratio >= 1.45) bestAspect = '16:9';
-          else if (ratio >= 1.15) bestAspect = '4:3';
-          else if (ratio >= 0.85) bestAspect = '1:1';
-          else bestAspect = '3:4';
-          setConfig((prev) => ({ ...prev, aspectRatio: bestAspect }));
-        }
-      };
-      imgAspect.src = dataUrl;
-      const rawImg = {
-        base64: cleanBase64,
-        mimeType,
-        name: file.name,
-        mediaId
-      };
-      originalSourceImageRef.current = rawImg;
-
-      const loadedImg = {
-        base64: cleanBase64,
-        mimeType,
-        name: file.name,
-        mediaId
-      };
-      // Proteger plano contra recortes: si los muros tocan los bordes, añadir margen de seguridad blanco
-      let finalImgToLoad = loadedImg;
+    // Registro opcional en Flow SDK si está presente
+    const flowSdk = (window as any).Flow;
+    if (flowSdk && typeof flowSdk.upload === 'function') {
       try {
-        const padCheck = await ensurePlanSafetyPadding(dataUrl, 7.0);
-        if (padCheck.wasPadded) {
-          const cleanPadded = cleanBase64Data(padCheck.paddedDataUrl);
-          finalImgToLoad = {
-            ...loadedImg,
-            base64: cleanPadded.cleanBase64,
-            mimeType: cleanPadded.mimeType
-          };
-        }
-      } catch (padErr) {
-        console.warn('Verificación de margen omitida:', padErr);
+        const uploadRes = await flowSdk.upload({
+          base64: cleanBase64,
+          mimeType,
+          name: file.name
+        });
+        mediaId = uploadRes?.mediaId;
+      } catch (err) {
+        console.warn('Flow.upload no completado, usando base64 directo:', err);
       }
+    }
+    if (planSelectionSeqRef.current !== seq) return;
 
-      setSourceImage(finalImgToLoad);
-      uncleanedSourceImageRef.current = finalImgToLoad;
-      cleanedSourceImageRef.current = null;
-      setIsTextCleaned(false);
-      setIsPlanIsolated(false);
-      setRenderedResult(null);
-      setGenerationError(null);
-      // Extraer estancias y analizar plano automáticamente con IA
-      triggerPlanAnalysis(cleanBase64, mimeType);
+    // Auto-detectar relación de aspecto natural del plano para evitar deformaciones o recortes
+    const imgAspect = new Image();
+    imgAspect.onload = () => {
+      if (planSelectionSeqRef.current !== seq) return;
+      const w = imgAspect.naturalWidth || imgAspect.width;
+      const h = imgAspect.naturalHeight || imgAspect.height;
+      if (w > 0 && h > 0) {
+        const ratio = w / h;
+        let bestAspect: '16:9' | '4:3' | '1:1' | '3:4' = '16:9';
+        if (ratio >= 1.45) bestAspect = '16:9';
+        else if (ratio >= 1.15) bestAspect = '4:3';
+        else if (ratio >= 0.85) bestAspect = '1:1';
+        else bestAspect = '3:4';
+        setConfig((prev) => ({ ...prev, aspectRatio: bestAspect }));
+      }
     };
+    imgAspect.src = dataUrl;
+    const rawImg = {
+      base64: cleanBase64,
+      mimeType,
+      name: file.name,
+      mediaId
+    };
+    originalSourceImageRef.current = rawImg;
 
-    reader.readAsDataURL(file);
+    const loadedImg = {
+      base64: cleanBase64,
+      mimeType,
+      name: file.name,
+      mediaId
+    };
+    // Proteger plano contra recortes: si los muros tocan los bordes, añadir margen de seguridad blanco
+    let finalImgToLoad = loadedImg;
+    try {
+      const padCheck = await ensurePlanSafetyPadding(dataUrl, 7.0);
+      if (padCheck.wasPadded) {
+        const cleanPadded = cleanBase64Data(padCheck.paddedDataUrl);
+        finalImgToLoad = {
+          ...loadedImg,
+          base64: cleanPadded.cleanBase64,
+          mimeType: cleanPadded.mimeType
+        };
+      }
+    } catch (padErr) {
+      console.warn('Verificación de margen omitida:', padErr);
+    }
+    if (planSelectionSeqRef.current !== seq) return;
+
+    setSourceImage(finalImgToLoad);
+    uncleanedSourceImageRef.current = finalImgToLoad;
+    cleanedSourceImageRef.current = null;
+    setIsTextCleaned(false);
+    setIsPlanIsolated(false);
+    if (!keepRender) {
+      setRenderedResult(null);
+    }
+    setGenerationError(null);
+    // Extraer estancias y analizar plano automáticamente con IA solo si no vienen guardadas
+    if (!initialMarkers || initialMarkers.length === 0) {
+      triggerPlanAnalysis(cleanBase64, mimeType);
+    }
   };
 
   // Cambio de página en documentos PDF multipágina
@@ -824,8 +857,11 @@ function App() {
   const handleSelectPlanFromSupabase = async (
     file: File,
     planInfo: PromotionPlan,
-    promoName: string
+    promoName: string,
+    expectedSeq?: number
   ) => {
+    const seq = expectedSeq !== undefined ? expectedSeq : ++planSelectionSeqRef.current;
+
     setActivePromotionId(planInfo.promotion_id);
     setActivePromotionName(promoName);
     setActivePlanId(planInfo.id);
@@ -840,10 +876,18 @@ function App() {
     const savedRendersList = Array.isArray(planInfo.metadata?.renders) && planInfo.metadata.renders.length > 0
       ? planInfo.metadata.renders
       : planInfo.metadata?.renderUrl
-      ? [{ id: 'render_1', url: planInfo.metadata.renderUrl, createdAt: planInfo.metadata.renderedAt || new Date().toISOString() }]
+      ? [{
+          id: 'render_1',
+          url: planInfo.metadata.renderUrl,
+          filePath: planInfo.metadata.renderFilePath,
+          createdAt: planInfo.metadata.renderedAt || new Date().toISOString()
+        }]
       : [];
     setActivePlanRenders(savedRendersList);
-    const hasSavedRender = Boolean(planInfo.metadata?.renderUrl);
+
+    const effectiveRenderUrl: string | undefined = planInfo.metadata?.renderUrl || savedRendersList[0]?.url;
+    const effectiveRenderPath: string | undefined = planInfo.metadata?.renderFilePath || savedRendersList[0]?.filePath;
+    const hasSavedRender = Boolean(effectiveRenderUrl);
 
     if (planInfo.metadata?.roomMarkers && planInfo.metadata.roomMarkers.length > 0) {
       setConfig((prev) => ({
@@ -853,56 +897,59 @@ function App() {
       }));
     }
 
-    // Si el plano ya tenía un render guardado previamente en Supabase, lo recuperamos
-    if (planInfo.metadata?.renderUrl) {
+    // Cargar en paralelo el plano fuente y (si existe) el render amueblado guardado,
+    // sin condiciones de carrera y preservando el render.
+    const loadSavedRenderTask = async () => {
+      if (!effectiveRenderUrl) {
+        if (planSelectionSeqRef.current === seq) {
+          setRenderedResult(null);
+          setCanvasViewMode('plano');
+        }
+        return;
+      }
+
       try {
-        const resp = await fetch(planInfo.metadata.renderUrl);
-        if (resp.ok) {
-          const blob = await resp.blob();
-          const reader = new FileReader();
-          reader.onloadend = () => {
-            const base64data = (reader.result as string).split(',')[1];
-            setRenderedResult({
-              base64: base64data,
-              mimeType: blob.type || 'image/png'
-            });
-            setCanvasViewMode('amueblado');
-            if (planInfo.metadata?.roomMarkers) {
-              setConfig((prev) => ({
-                ...prev,
-                roomMarkers: planInfo.metadata!.roomMarkers
-              }));
-            }
-          };
-          reader.readAsDataURL(blob);
+        const blob = await fetchRenderBlob(effectiveRenderUrl, effectiveRenderPath);
+        if (planSelectionSeqRef.current !== seq) return;
+        const dataUrl = await readBlobAsDataUrl(blob);
+        if (planSelectionSeqRef.current !== seq) return;
+        const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
+        setRenderedResult({
+          base64: cleanBase64,
+          mimeType: blob.type || mimeType || 'image/png'
+        });
+        setCanvasViewMode('amueblado');
+        if (planInfo.metadata?.roomMarkers) {
+          setConfig((prev) => ({
+            ...prev,
+            roomMarkers: planInfo.metadata!.roomMarkers
+          }));
         }
       } catch (renderLoadErr) {
         console.warn('No se pudo precargar el render existente:', renderLoadErr);
       }
-    } else {
-      setRenderedResult(null);
-      setCanvasViewMode('plano');
-    }
+    };
 
-    await processUploadedFile(file, planInfo.metadata?.roomMarkers, hasSavedRender);
+    await Promise.all([
+      loadSavedRenderTask(),
+      processUploadedFile(file, planInfo.metadata?.roomMarkers, hasSavedRender, seq)
+    ]);
   };
 
   const handleSelectSavedRender = async (renderUrl: string) => {
+    const seq = planSelectionSeqRef.current;
+    const matched = activePlanRenders.find((r) => r.url === renderUrl);
     try {
-      const resp = await fetch(renderUrl);
-      if (resp.ok) {
-        const blob = await resp.blob();
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          const base64data = (reader.result as string).split(',')[1];
-          setRenderedResult({
-            base64: base64data,
-            mimeType: blob.type || 'image/png'
-          });
-          setCanvasViewMode('amueblado');
-        };
-        reader.readAsDataURL(blob);
-      }
+      const blob = await fetchRenderBlob(renderUrl, matched?.filePath);
+      if (planSelectionSeqRef.current !== seq) return;
+      const dataUrl = await readBlobAsDataUrl(blob);
+      if (planSelectionSeqRef.current !== seq) return;
+      const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
+      setRenderedResult({
+        base64: cleanBase64,
+        mimeType: blob.type || mimeType || 'image/png'
+      });
+      setCanvasViewMode('amueblado');
     } catch (err) {
       console.warn('Error cargando render seleccionado:', err);
     }
@@ -2249,8 +2296,16 @@ function App() {
               activePlanId={activePlanId}
               activePromotionId={activePromotionId}
               onSelectPlan={async (plan, promoName) => {
-                const file = await fetchPlanFileAsObject(plan);
-                handleSelectPlanFromSupabase(file, plan, promoName);
+                const seq = ++planSelectionSeqRef.current;
+                try {
+                  const file = await fetchPlanFileAsObject(plan);
+                  if (planSelectionSeqRef.current !== seq) return;
+                  await handleSelectPlanFromSupabase(file, plan, promoName, seq);
+                } catch (err: any) {
+                  if (planSelectionSeqRef.current !== seq) return;
+                  console.error('Error al cargar plano amueblado:', err);
+                  setGenerationError(`No se pudo cargar el plano: ${err?.message || 'Error desconocido'}`);
+                }
               }}
               onOpenGallery={() => setIsGalleryOpen(true)}
             />
