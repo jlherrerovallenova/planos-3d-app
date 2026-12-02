@@ -71,15 +71,7 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(148, 163, 184);
         doc.text('—  A R R O Y O  —', padX + 1, curY + 5);
 
-        curY += 14;
-
-        // Subtítulo VIVIENDA · PLANTA 9ª
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(6.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text('VIVIENDA · PLANTA 9ª', padX, curY);
-
-        curY += 5.5;
+        curY += 17;
 
         // Portal y Letra (Limpio y dimensionado correctamente)
         const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);

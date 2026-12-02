@@ -67,15 +67,7 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillStyle = '#94A3B8';
   ctx.fillText('— ARROYO —', padLeft + 6 * scale, curY);
 
-  curY += 105 * scale;
-
-  // 2.2 Subtítulo: VIVIENDA · PLANTA 9ª
-  ctx.font = '600 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '2px';
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText('VIVIENDA · PLANTA 9ª', padLeft, curY);
-
-  curY += 38 * scale;
+  curY += 125 * scale;
 
   // 2.3 Título del Portal y Letra
   const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);

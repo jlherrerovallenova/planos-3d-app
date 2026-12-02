@@ -482,14 +482,9 @@ export function ClaudeCanvas({
                       <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
                         <div>
                           {/* Marca Lubens */}
-                          <div className="mb-6">
+                          <div className="mb-7">
                             <div className="text-xl font-extrabold tracking-[0.25em] text-white">L U B E N S</div>
                             <div className="text-[10px] tracking-[0.3em] text-slate-400 mt-1 uppercase">— ARROYO —</div>
-                          </div>
-
-                          {/* Título Vivienda */}
-                          <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                            VIVIENDA · PLANTA 9ª
                           </div>
                           <div className="text-4xl font-extrabold text-white leading-tight">
                             {pLine1}
