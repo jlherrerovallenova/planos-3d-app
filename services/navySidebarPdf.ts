@@ -180,29 +180,30 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(255, 255, 255);
         doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight - 1.5, subY + 5, { align: 'right' });
 
-        // Pie de Sidebar: Comercializa + Logo Terravall blanco + Teléfono
+        // Pie de Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
         const sbFootY = pageHeight - 29;
+        const sidebarCenterX = sidebarW / 2;
+
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(5.5);
         doc.setTextColor(148, 163, 184);
-        doc.text('COMERCIALIZA', padX, sbFootY);
+        doc.text('COMERCIALIZA', sidebarCenterX, sbFootY, { align: 'center' });
 
         const logoH = 10.5; // mm
-        let logoW = logoH * (376 / 100);
+        const logoW = logoH * (376 / 100);
         try {
-          doc.addImage(DEFAULT_AGENCY_LOGO_WHITE, 'PNG', padX, sbFootY + 2.2, logoW, logoH);
+          doc.addImage(DEFAULT_AGENCY_LOGO_WHITE, 'PNG', sidebarCenterX - logoW / 2, sbFootY + 2.2, logoW, logoH);
         } catch {
           doc.setFont(fontMain, 'bold');
           doc.setFontSize(8.5);
           doc.setTextColor(255, 255, 255);
-          doc.text('TERRAVALL', padX, sbFootY + 6);
-          logoW = doc.getTextWidth('TERRAVALL');
+          doc.text('TERRAVALL', sidebarCenterX, sbFootY + 6, { align: 'center' });
         }
 
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(15);
         doc.setTextColor(255, 255, 255);
-        doc.text(agencyPhone || '983 34 21 32', padX + logoW / 2, sbFootY + 20, { align: 'center' });
+        doc.text(agencyPhone || '983 34 21 32', sidebarCenterX, sbFootY + 20, { align: 'center' });
 
         // 3. Columna Derecha: Plano en Marco Redondeado
         const planAreaX = sidebarW;

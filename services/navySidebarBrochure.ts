@@ -195,32 +195,32 @@ export function drawNavySidebarBrochureCanvas(
 
   ctx.textAlign = 'left';
 
-  // 2.7 Pie del Sidebar: Comercializa + Logo Terravall PNG blanco + Teléfono
+  // 2.7 Pie del Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
   const sidebarFooterY = height - 245 * scale;
+  const sidebarCenterX = sidebarWidth / 2;
+
+  ctx.textAlign = 'center';
   ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '2px';
   ctx.fillStyle = '#94A3B8';
-  ctx.fillText('COMERCIALIZA', padLeft, sidebarFooterY);
+  ctx.fillText('COMERCIALIZA', sidebarCenterX, sidebarFooterY);
 
-  let logoW = 391 * scale;
   if (agencyLogoImg && (agencyLogoImg.naturalWidth || agencyLogoImg.width) > 0) {
     const logoAspect = (agencyLogoImg.naturalWidth || 376) / (agencyLogoImg.naturalHeight || 100);
     const logoH = 104 * scale;
-    logoW = Math.min(padRight - padLeft, logoH * logoAspect);
-    ctx.drawImage(agencyLogoImg, padLeft, sidebarFooterY + 34 * scale, logoW, logoW / logoAspect);
+    const logoW = Math.min(padRight - padLeft, logoH * logoAspect);
+    ctx.drawImage(agencyLogoImg, sidebarCenterX - logoW / 2, sidebarFooterY + 34 * scale, logoW, logoW / logoAspect);
   } else {
     ctx.font = '900 ' + Math.round(28 * scale) + 'px "Poppins", sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.letterSpacing = '3px';
-    ctx.fillText('TERRAVALL', padLeft, sidebarFooterY + 38 * scale);
-    logoW = ctx.measureText('TERRAVALL').width;
+    ctx.fillText('TERRAVALL', sidebarCenterX, sidebarFooterY + 38 * scale);
   }
 
   ctx.font = '900 ' + Math.round(48 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
-  ctx.textAlign = 'center';
-  ctx.fillText(agencyPhone, padLeft + logoW / 2, sidebarFooterY + 154 * scale);
+  ctx.fillText(agencyPhone, sidebarCenterX, sidebarFooterY + 154 * scale);
   ctx.textAlign = 'left';
 
   // 3. Columna Derecha: Plano en Marco Redondeado
