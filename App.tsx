@@ -17,6 +17,7 @@ import {
 } from './constants';
 import {
   buildArchitecturalPrompt,
+  buildBatchAnchoredPrompt,
   buildTargetedCorrectionPrompt,
   parseTargetedRoomFromText,
   buildFirstPersonInteriorPrompt,
@@ -104,6 +105,35 @@ function getValidGeminiApiKey(): string {
     throw new Error('Configura tu clave válida de Gemini en VITE_GEMINI_API_KEY en el archivo .env para generar renders con IA.');
   }
   return apiKey;
+}
+
+const ARCHITECTURAL_SYSTEM_INSTRUCTION =
+  'You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING MANDATE: The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous white margins around all edges. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor.';
+
+const DETERMINISTIC_RENDER_MODELS = [
+  'gemini-3.1-flash-image',
+  'gemini-3-pro-image',
+  'gemini-2.5-flash-image'
+];
+
+function detectBestAspectRatio(dataUrl: string): Promise<'16:9' | '4:3' | '1:1' | '3:4'> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth || img.width;
+      const h = img.naturalHeight || img.height;
+      if (w > 0 && h > 0) {
+        const ratio = w / h;
+        if (ratio >= 1.45) return resolve('16:9');
+        if (ratio >= 1.15) return resolve('4:3');
+        if (ratio >= 0.85) return resolve('1:1');
+        return resolve('3:4');
+      }
+      resolve('16:9');
+    };
+    img.onerror = () => resolve('16:9');
+    img.src = dataUrl;
+  });
 }
 
 const DEFAULT_IMAGE_MODELS = [
@@ -747,22 +777,11 @@ function App() {
     if (planSelectionSeqRef.current !== seq) return;
 
     // Auto-detectar relación de aspecto natural del plano para evitar deformaciones o recortes
-    const imgAspect = new Image();
-    imgAspect.onload = () => {
-      if (planSelectionSeqRef.current !== seq) return;
-      const w = imgAspect.naturalWidth || imgAspect.width;
-      const h = imgAspect.naturalHeight || imgAspect.height;
-      if (w > 0 && h > 0) {
-        const ratio = w / h;
-        let bestAspect: '16:9' | '4:3' | '1:1' | '3:4' = '16:9';
-        if (ratio >= 1.45) bestAspect = '16:9';
-        else if (ratio >= 1.15) bestAspect = '4:3';
-        else if (ratio >= 0.85) bestAspect = '1:1';
-        else bestAspect = '3:4';
+    detectBestAspectRatio(dataUrl).then((bestAspect) => {
+      if (planSelectionSeqRef.current === seq) {
         setConfig((prev) => ({ ...prev, aspectRatio: bestAspect }));
       }
-    };
-    imgAspect.src = dataUrl;
+    });
     const rawImg = {
       base64: cleanBase64,
       mimeType,
@@ -962,7 +981,11 @@ function App() {
     setIsBatchFurnishOpen(true);
   };
 
-  const handleStartBatchFurnish = async (plansToProcess: PromotionPlan[], targetConfig: RenderConfig) => {
+  const handleStartBatchFurnish = async (
+    plansToProcess: PromotionPlan[],
+    targetConfig: RenderConfig,
+    useReferenceStyle: boolean = false
+  ) => {
     if (plansToProcess.length === 0) return;
     setIsBatchProcessing(true);
     setBatchCompletedResults(null);
@@ -970,14 +993,31 @@ function App() {
       current: 0,
       total: plansToProcess.length,
       currentPlanName: plansToProcess[0].original_filename,
-      status: "Iniciando amueblamiento por lotes..."
+      status: 'Iniciando amueblamiento unificado por lotes...'
     });
 
     const successfulItems: BatchRenderResultItem[] = [];
 
     try {
       const apiKey = getValidGeminiApiKey();
-      const targetPrompt = buildArchitecturalPrompt(targetConfig);
+      const effectiveSeed = typeof targetConfig.seed === 'number' && targetConfig.seed > 0 ? targetConfig.seed : 42;
+      const effectiveTemperature =
+        typeof targetConfig.generationTemperature === 'number' ? targetConfig.generationTemperature : 0.02;
+
+      const chosenEngine =
+        targetConfig.renderEngine && targetConfig.renderEngine !== 'auto' ? targetConfig.renderEngine : null;
+      let lockedBatchModel: string | null = chosenEngine;
+
+      // Ancla visual de estilo: si el usuario eligió usar el render en pantalla, se fija desde el plano #1;
+      // en caso contrario, el primer plano que se genere quedará fijado como Referencia Maestra para el resto.
+      let styleAnchor: { base64: string; mimeType: string } | null = null;
+      if (useReferenceStyle && renderedResult?.base64) {
+        const cleanedRef = cleanBase64Data(renderedResult.base64);
+        styleAnchor = {
+          base64: cleanedRef.cleanBase64,
+          mimeType: renderedResult.mimeType || cleanedRef.mimeType || 'image/png'
+        };
+      }
 
       for (let i = 0; i < plansToProcess.length; i++) {
         const plan = plansToProcess[i];
@@ -985,38 +1025,92 @@ function App() {
           current: i + 1,
           total: plansToProcess.length,
           currentPlanName: plan.original_filename,
-          status: `Procesando plano ${i + 1} de ${plansToProcess.length}...`
+          status: `Preparando y limpiando plano ${i + 1} de ${plansToProcess.length}...`
         });
 
         try {
           // 1. Obtener archivo del plano desde Supabase Storage
           const file = await fetchPlanFileAsObject(plan);
-          let base64 = "";
-          let mimeType = "image/png";
+          let base64 = '';
+          let mimeType = 'image/png';
+          let rawDataUrl = '';
 
-          if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
             const pdfImg = await convertPdfToImage(file, 1);
             const cleaned = cleanBase64Data(pdfImg.base64);
             base64 = cleaned.cleanBase64;
-            mimeType = pdfImg.mimeType || cleaned.mimeType || "image/png";
+            mimeType = pdfImg.mimeType || cleaned.mimeType || 'image/png';
+            rawDataUrl = pdfImg.dataUrl || `data:${mimeType};base64,${base64}`;
           } else {
-            base64 = await new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onloadend = () => {
-                const res = (reader.result as string).split(",")[1];
-                resolve(res);
-              };
-              reader.onerror = reject;
-              reader.readAsDataURL(file);
-            });
-            mimeType = file.type || "image/png";
+            rawDataUrl = await readBlobAsDataUrl(file);
+            const cleaned = cleanBase64Data(rawDataUrl);
+            base64 = cleaned.cleanBase64;
+            mimeType = file.type || cleaned.mimeType || 'image/png';
           }
 
-          // 2. Llamada a Gemini con el modelo disponible
-          let generatedRender: { base64: string; mimeType: string } | null = null;
-          const modelsToTry = ["gemini-3.1-flash-image", "gemini-2.5-flash-image", "gemini-3-pro-image"];
+          // 1b. Relación de aspecto natural de ESTE plano y margen blanco de seguridad (evita recortes)
+          const planAspectRatio = await detectBestAspectRatio(rawDataUrl);
+          try {
+            const padCheck = await ensurePlanSafetyPadding(rawDataUrl, 7.0);
+            if (padCheck.wasPadded) {
+              const cleanPadded = cleanBase64Data(padCheck.paddedDataUrl);
+              base64 = cleanPadded.cleanBase64;
+              mimeType = cleanPadded.mimeType || 'image/png';
+              rawDataUrl = padCheck.paddedDataUrl;
+            }
+          } catch (padErr) {
+            console.warn(`Margen de seguridad omitido en ${plan.original_filename}:`, padErr);
+          }
 
-          for (const model of modelsToTry) {
+          // 1c. Análisis y borrado quirúrgico de textos/cotas propios de ESTE plano
+          let planMarkers: RoomMarker[] =
+            Array.isArray(plan.metadata?.roomMarkers) && plan.metadata.roomMarkers.length > 0
+              ? plan.metadata.roomMarkers
+              : [];
+
+          try {
+            const analysis = await analyzeBlueprintRooms(base64, mimeType);
+            if (analysis.cleanedImageBase64) {
+              base64 = analysis.cleanedImageBase64;
+            }
+            if (planMarkers.length === 0 && analysis.rooms && analysis.rooms.length > 0) {
+              planMarkers = sortRoomMarkers(analysis.rooms);
+            }
+          } catch (analysisErr) {
+            console.warn(`Análisis/limpieza omitida en ${plan.original_filename}:`, analysisErr);
+          }
+
+          const hasOpenKitchen = planMarkers.some((r) =>
+            /sal[oó]n.*cocina|cocina.*sal[oó]n|estancia.*cocina|cocina\s*abierta|cocina\s*americana/i.test(r.name)
+          );
+
+          // 1d. Prompt específico para ESTE plano + anclaje visual hacia la Referencia Maestra
+          const perPlanConfig: RenderConfig = {
+            ...targetConfig,
+            aspectRatio: planAspectRatio,
+            roomMarkers: planMarkers,
+            ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
+          };
+          const basePlanPrompt = appendPromptVariation(buildArchitecturalPrompt(perPlanConfig), false);
+          const promptToSend = buildBatchAnchoredPrompt(basePlanPrompt, Boolean(styleAnchor));
+
+          setBatchProgress({
+            current: i + 1,
+            total: plansToProcess.length,
+            currentPlanName: plan.original_filename,
+            status: styleAnchor
+              ? `Renderizando con Estilo Maestro unificado (${i + 1}/${plansToProcess.length})...`
+              : `Generando plano #1 (Referencia Maestra de estilo)...`
+          });
+
+          // 2. Llamada determinista a Gemini (si ya hay motor fijado, no cambiar de familia de modelo a mitad de lote)
+          let generatedRender: { base64: string; mimeType: string } | null = null;
+          const modelsToTry = lockedBatchModel
+            ? [lockedBatchModel, lockedBatchModel] // Reintento único en el mismo motor para jamás romper coherencia
+            : DETERMINISTIC_RENDER_MODELS;
+
+          for (let mIdx = 0; mIdx < modelsToTry.length; mIdx++) {
+            const model = modelsToTry[mIdx];
             try {
               const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
               const parts: any[] = [
@@ -1025,21 +1119,31 @@ function App() {
                     mimeType,
                     data: base64
                   }
-                },
-                { text: targetPrompt }
+                }
               ];
+
+              // Adjuntar Imagen 2 como Referencia Visual Maestra para garantizar consistencia gráfica en todo el lote
+              if (styleAnchor) {
+                parts.push({
+                  inlineData: {
+                    mimeType: styleAnchor.mimeType,
+                    data: styleAnchor.base64
+                  }
+                });
+              }
+
+              parts.push({ text: promptToSend });
 
               const response = await fetchGeminiWithBackoff(endpoint, {
                 systemInstruction: {
-                  parts: [{
-                    text: "You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING MANDATE: The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous white margins around all edges. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF)."
-                  }]
+                  parts: [{ text: ARCHITECTURAL_SYSTEM_INSTRUCTION }]
                 },
                 contents: [{ parts }],
                 generationConfig: {
-                  temperature: 0.02,
-                  responseModalities: ["TEXT", "IMAGE"],
-                  imageConfig: { aspectRatio: targetConfig.aspectRatio || "16:9", imageSize: "2K" }
+                  temperature: effectiveTemperature,
+                  seed: effectiveSeed,
+                  responseModalities: ['TEXT', 'IMAGE'],
+                  imageConfig: { aspectRatio: planAspectRatio, imageSize: '2K' }
                 }
               });
 
@@ -1052,19 +1156,29 @@ function App() {
                   const cln = cleanBase64Data(imgPart.inlineData.data);
                   generatedRender = {
                     base64: cln.cleanBase64,
-                    mimeType: imgPart.inlineData.mimeType || cln.mimeType || "image/jpeg"
+                    mimeType: imgPart.inlineData.mimeType || cln.mimeType || 'image/jpeg'
                   };
+                  if (!lockedBatchModel) {
+                    lockedBatchModel = model;
+                  }
                   break;
                 }
+              }
+
+              if (lockedBatchModel && mIdx === 0) {
+                await new Promise((r) => setTimeout(r, 2000));
               }
             } catch (geminiErr) {
               console.warn(`Error procesando lote en modelo ${model}:`, geminiErr);
             }
           }
 
-          // 3. Guardar en Supabase y agregar a lista de resultados exitosos
+          // 3. Fijar como Referencia Maestra si era el primer plano y guardar en Supabase
           if (generatedRender) {
-            setTotalFurnishedCount(prev => prev + 1);
+            if (!styleAnchor) {
+              styleAnchor = generatedRender;
+            }
+            setTotalFurnishedCount((prev) => prev + 1);
             successfulItems.push({
               planId: plan.id,
               planName: plan.original_filename || `plano_${i + 1}`,
@@ -1077,13 +1191,17 @@ function App() {
               promotionId: plan.promotion_id,
               renderBase64: generatedRender.base64,
               mimeType: generatedRender.mimeType,
-              roomMarkers: plan.metadata?.roomMarkers || [],
-              config: targetConfig
+              roomMarkers: planMarkers,
+              config: {
+                ...perPlanConfig,
+                usedEngine: lockedBatchModel || targetConfig.renderEngine,
+                seed: effectiveSeed
+              }
             });
           }
 
           // Pausa preventiva de 1.5s entre planos para respetar cuota de API
-          await new Promise(r => setTimeout(r, 1500));
+          await new Promise((r) => setTimeout(r, 1500));
         } catch (planErr: any) {
           console.error(`Error procesando plano en lote ${plan.original_filename}:`, planErr);
         }
@@ -1093,21 +1211,23 @@ function App() {
 
       // Auto-disparar descarga ZIP de cortesía si hay planos completados
       if (successfulItems.length > 0) {
-        const zipPayload = successfulItems.map(item => ({
+        const zipPayload = successfulItems.map((item) => ({
           filename: item.planName,
           base64: item.base64,
           mimeType: item.mimeType
         }));
         const zipName = `planos_amueblados_${(projectTitle || 'promocion').replace(/[^\w.-]/g, '_').toLowerCase()}.zip`;
-        exportBatchFurnishedZip(zipPayload, zipName).catch(err => {
+        exportBatchFurnishedZip(zipPayload, zipName).catch((err) => {
           console.warn('Auto-descarga ZIP bloqueada por el navegador:', err);
         });
       }
 
-      setGenerationSuccessMessage(`¡Lote completado! Se han amueblado ${successfulItems.length} planos y guardado en Supabase.`);
+      setGenerationSuccessMessage(
+        `¡Lote completado con estilo unificado! Se han amueblado ${successfulItems.length} de ${plansToProcess.length} planos.`
+      );
     } catch (err: any) {
-      console.error("Error en proceso masivo:", err);
-      alert(`Error en amueblamiento por lotes: ${err.message || "Error"}`);
+      console.error('Error en proceso masivo:', err);
+      alert(`Error en amueblamiento por lotes: ${err.message || 'Error'}`);
     } finally {
       setIsBatchProcessing(false);
       setBatchProgress(null);
@@ -1525,9 +1645,7 @@ function App() {
 
       // Motor de render determinista: para 'auto' o selección fija, evitar saltos erráticos entre familias de modelos
       const chosenEngine = config.renderEngine && config.renderEngine !== 'auto' ? config.renderEngine : null;
-      const candidateModels = chosenEngine
-        ? [chosenEngine]
-        : ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'];
+      const candidateModels = chosenEngine ? [chosenEngine] : DETERMINISTIC_RENDER_MODELS;
 
       let generatedImage: { base64: string; mimeType: string } | null = null;
       let usedEngineName = '';
@@ -1590,9 +1708,7 @@ function App() {
 
           const response = await fetchGeminiWithBackoff(endpoint, {
             systemInstruction: {
-              parts: [{
-                text: 'You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING MANDATE: The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous white margins around all edges. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor.'
-              }]
+              parts: [{ text: ARCHITECTURAL_SYSTEM_INSTRUCTION }]
             },
             contents: [{ parts }],
             generationConfig
@@ -2679,9 +2795,12 @@ function App() {
         selectedPlans={batchFurnishPlans}
         presets={presets}
         currentConfig={config}
+        referenceRender={renderedResult}
         onStartBatch={handleStartBatchFurnish}
         isProcessing={isBatchProcessing}
         progress={batchProgress}
+        completedResults={batchCompletedResults}
+        onDownloadZip={handleDownloadBatchZip}
       />
     </div>
   );

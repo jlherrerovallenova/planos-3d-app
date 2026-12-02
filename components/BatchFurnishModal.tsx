@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
 
 export interface BatchRenderResultItem {
@@ -14,7 +14,8 @@ interface BatchFurnishModalProps {
   selectedPlans: PromotionPlan[];
   presets: PresetConfig[];
   currentConfig: RenderConfig;
-  onStartBatch: (plans: PromotionPlan[], targetConfig: RenderConfig) => void;
+  referenceRender?: { base64: string; mimeType: string } | null;
+  onStartBatch: (plans: PromotionPlan[], targetConfig: RenderConfig, useReferenceStyle: boolean) => void;
   isProcessing: boolean;
   progress: { current: number; total: number; currentPlanName: string; status: string } | null;
   completedResults?: BatchRenderResultItem[] | null;
@@ -27,25 +28,40 @@ export function BatchFurnishModal({
   selectedPlans,
   presets,
   currentConfig,
+  referenceRender,
   onStartBatch,
   isProcessing,
   progress,
   completedResults,
   onDownloadZip
 }: BatchFurnishModalProps) {
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(presets[0]?.id || 'current');
+  const [selectedPresetId, setSelectedPresetId] = useState<string>('current');
+  const [useReferenceStyle, setUseReferenceStyle] = useState<boolean>(Boolean(referenceRender));
+
+  useEffect(() => {
+    if (isOpen && !isProcessing && (!completedResults || completedResults.length === 0)) {
+      setSelectedPresetId('current');
+      setUseReferenceStyle(Boolean(referenceRender));
+    }
+  }, [isOpen, referenceRender, isProcessing, completedResults]);
 
   if (!isOpen) return null;
 
+  const handleSelectPreset = (id: string) => {
+    setSelectedPresetId(id);
+    // Si cambia a otro preset distinto de la configuración actual, desactivar la referencia visual del lienzo para no mezclar estilos
+    setUseReferenceStyle(id === 'current' && Boolean(referenceRender));
+  };
+
   const handleStart = () => {
-    let chosenConfig = currentConfig;
+    let chosenConfig = { ...currentConfig, roomMarkers: [] };
     if (selectedPresetId !== 'current') {
       const found = presets.find(p => p.id === selectedPresetId);
       if (found) {
-        chosenConfig = { ...found.config };
+        chosenConfig = { ...found.config, roomMarkers: [] };
       }
     }
-    onStartBatch(selectedPlans, chosenConfig);
+    onStartBatch(selectedPlans, chosenConfig, useReferenceStyle && Boolean(referenceRender));
   };
 
   const percentage = progress && progress.total > 0
@@ -180,7 +196,7 @@ export function BatchFurnishModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
                   <button
                     type="button"
-                    onClick={() => setSelectedPresetId('current')}
+                    onClick={() => handleSelectPreset('current')}
                     className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
                       selectedPresetId === 'current'
                         ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
@@ -189,7 +205,7 @@ export function BatchFurnishModal({
                   >
                     <span className="text-xs font-bold text-slate-900">Configuración Actual</span>
                     <span className="text-[10px] text-slate-500 mt-1 truncate">
-                      {currentConfig.interiorStyle || 'Estilo personalizado'}
+                      {currentConfig.interiorStyle?.replace(/_/g, ' ') || 'Estilo personalizado'}
                     </span>
                   </button>
 
@@ -197,7 +213,7 @@ export function BatchFurnishModal({
                     <button
                       key={preset.id}
                       type="button"
-                      onClick={() => setSelectedPresetId(preset.id)}
+                      onClick={() => handleSelectPreset(preset.id)}
                       className={`p-3 rounded-xl border text-left transition cursor-pointer flex flex-col justify-between ${
                         selectedPresetId === preset.id
                           ? 'bg-blue-50 border-blue-600 ring-2 ring-blue-600/20'
@@ -212,6 +228,40 @@ export function BatchFurnishModal({
                   ))}
                 </div>
               </div>
+
+              {/* Anclaje Visual de Estilo Unificado */}
+              {referenceRender && selectedPresetId === 'current' ? (
+                <label className="p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center gap-3 cursor-pointer hover:bg-blue-50 transition">
+                  <input
+                    type="checkbox"
+                    checked={useReferenceStyle}
+                    onChange={(e) => setUseReferenceStyle(e.target.checked)}
+                    className="w-4 h-4 accent-blue-600 rounded shrink-0 cursor-pointer"
+                  />
+                  <div className="w-12 h-10 rounded-lg bg-white border border-blue-200 overflow-hidden shrink-0">
+                    <img
+                      src={`data:${referenceRender.mimeType};base64,${referenceRender.base64}`}
+                      alt="Render maestro"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className="text-xs font-bold text-blue-950 block">
+                      Usar render en pantalla como Referencia Maestra
+                    </span>
+                    <span className="text-[10px] text-blue-700 block leading-tight mt-0.5">
+                      Fuerza a los {selectedPlans.length} planos a calcar exactamente los colores, muros, suelos y estilo de mobiliario de este render.
+                    </span>
+                  </div>
+                </label>
+              ) : (
+                <div className="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 flex items-start gap-2.5">
+                  <span className="material-symbols-outlined text-[18px] text-emerald-600 shrink-0 mt-0.5">lock</span>
+                  <div className="text-[11px] text-emerald-900 leading-snug">
+                    <strong>Consistencia de estilo activada:</strong> El primer plano generado quedará fijado automáticamente como <em>Referencia Maestra</em> visual y de motor para unificar todos los demás planos del lote.
+                  </div>
+                </div>
+              )}
 
               {/* Botones de acción */}
               <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">

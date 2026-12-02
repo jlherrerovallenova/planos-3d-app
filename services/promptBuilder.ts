@@ -161,12 +161,15 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
 2. The entire canvas area OUTSIDE these perimeter facade walls must be completely blank, solid, neutral pure white (#FFFFFF) background with zero drawings.
 3. ABSOLUTELY DO NOT invent wraparound terraces, side balconies, exterior decks, gardens, patio chairs, outdoor tables, or exterior furniture in the margins outside the apartment walls.`;
 
-  const hasTerraceMarker = config.roomMarkers && config.roomMarkers.some(
+  const hasMarkers = Boolean(config.roomMarkers && config.roomMarkers.length > 0);
+  const hasTerraceMarker = hasMarkers && config.roomMarkers!.some(
     m => m.category === 'terraza_balcon' || /terraza|balc[oó]n|porche|solarium/i.test(m.name)
   );
   const terraceDirective = hasTerraceMarker
     ? `Terrace flooring: ${selectedTerraceFloor.promptKeyword}. Render ONLY the terrace boundary clearly drawn inside the blueprint.`
-    : `STRICT PROHIBITION OF EXTERIOR TERRACES OR BALCONIES: This residence has NO terrace or balcony. DO NOT invent, draw, or render ANY outdoor terrace, balcony, veranda, deck, patio, or outdoor furniture anywhere. All areas outside exterior walls MUST REMAIN 100% PURE EMPTY WHITE BACKGROUND.`;
+    : hasMarkers
+      ? `STRICT PROHIBITION OF EXTERIOR TERRACES OR BALCONIES: This residence has NO terrace or balcony. DO NOT invent, draw, or render ANY outdoor terrace, balcony, veranda, deck, patio, or outdoor furniture anywhere. All areas outside exterior walls MUST REMAIN 100% PURE EMPTY WHITE BACKGROUND.`
+      : `Terrace flooring (ONLY if a terrace or balcony is explicitly drawn inside the source blueprint): ${selectedTerraceFloor.promptKeyword}. Never invent terraces outside the drawn footprint; all exterior areas outside the walls MUST remain 100% pure empty white background.`;
 
   // MANDATO DE FIDELIDAD ESTRUCTURAL 1:1 (CALCO INMUTABLE)
   const strictFidelityMandate = config.strictBlueprintFidelity !== false
@@ -469,6 +472,24 @@ export function buildTargetedCorrectionPrompt(
 export function appendPromptVariation(basePrompt: string, _forceEntropy = false): string {
   // Deterministic prompt output - suppresses random entropy variations and timestamps to guarantee 100% stylistic consistency across successive renders
   return basePrompt.trim();
+}
+
+/**
+ * Envuelve el prompt arquitectónico con instrucciones multimodales estrictas
+ * cuando se adjunta una segunda imagen (IMAGE 2) como Referencia Maestra de Estilo visual.
+ */
+export function buildBatchAnchoredPrompt(basePrompt: string, hasStyleReferenceImage: boolean): string {
+  if (!hasStyleReferenceImage) {
+    return basePrompt.trim();
+  }
+  return [
+    `DUAL-IMAGE BATCH STYLE LOCK (ANCLAJE VISUAL OBLIGATORIO PARA PROMOCIÓN UNIFICADA):`,
+    `- IMAGE 1 (FIRST IMAGE): The target architectural floor plan blueprint to render. 100% of the walls, partitions, structural geometry, doors, windows, room boundaries, terrace shapes, and room count MUST come EXCLUSIVELY from IMAGE 1 with exact 1:1 structural trace.`,
+    `- IMAGE 2 (SECOND IMAGE): The APPROVED GRAPHIC STYLE MASTER REFERENCE for this real estate promotion. DO NOT copy any room shape, wall position, or apartment layout from IMAGE 2.`,
+    `- STRICT VISUAL REPLICATION OF IMAGE 2: You MUST replicate 100% IDENTICALLY the visual graphic language of IMAGE 2 onto IMAGE 1's geometry: exact wall fill color and line thickness, exact wood/flooring color tone and plank scale/direction, exact bathroom tile color and texture, exact pure white shower tray contrast, exact kitchen counter rendering, exact furniture illustration style (2D flat vector vs 3D depth, line weight, shading, palette, sofa/bed/table styling), lighting, and pure white margins.`,
+    `- Both IMAGE 2 and your output for IMAGE 1 MUST look as if they were drafted on the exact same page of the exact same real estate sales brochure with zero stylistic drift.`,
+    basePrompt.trim()
+  ].join(' ');
 }
 
 
