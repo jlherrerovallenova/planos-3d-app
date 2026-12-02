@@ -63,9 +63,10 @@ export async function exportNavySidebarBrochurePDF({
         // Logo LUBENS ARROYO (PNG blanco oficial)
         const promoH = 12.5; // mm
         const promoW = promoH * (579 / 175);
+        let promoBottomY = curY;
         try {
           doc.addImage(DEFAULT_PROMOTION_LOGO_WHITE, 'PNG', padX, curY, promoW, promoH);
-          curY += promoH + 7;
+          promoBottomY = curY + promoH;
         } catch {
           doc.setFont(fontMain, 'bold');
           doc.setFontSize(14);
@@ -75,27 +76,10 @@ export async function exportNavySidebarBrochurePDF({
           doc.setFontSize(6.5);
           doc.setTextColor(148, 163, 184);
           doc.text('—  A R R O Y O  —', padX + 1, curY + 7);
-          curY += 19;
+          promoBottomY = curY + 9;
         }
 
-        // Portal y Letra (Limpio y dimensionado correctamente)
-        const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);
-
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(18);
-        doc.setTextColor(255, 255, 255);
-        doc.text(line1, padX, curY);
-
-        if (line2) {
-          curY += 7.5;
-          doc.setTextColor(96, 165, 250); // Azul claro
-          doc.text(line2, padX, curY);
-          curY += 10.5;
-        } else {
-          curY += 10.5;
-        }
-
-        // Tabla de Estancias (Tipografía ampliada para máxima legibilidad)
+        // Preparar estancias y centrar bloque central entre logo LUBENS ARROYO y logo TERRAVALL
         const allRooms = [];
         if (schedule.interiorRooms) allRooms.push(...schedule.interiorRooms);
         if (schedule.exteriorRooms) allRooms.push(...schedule.exteriorRooms);
@@ -111,7 +95,33 @@ export async function exportNavySidebarBrochurePDF({
           { name: 'Terraza', areaSqMeters: 10.70 }
         ];
 
+        const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);
         const rHeight = effectiveRooms.length > 10 ? 5.2 : 6.0;
+        const titleVisualH = (line2 ? 7.5 + 10.5 : 10.5) + 4.5; // +4.5mm por altura visual de línea 1 sobre baseline
+        const tableAndGapH = effectiveRooms.length * rHeight + 5.5;
+        const totalCardH = 31;
+        const middleBlockH = titleVisualH + tableAndGapH + totalCardH;
+
+        const terravallTopY = (pageHeight - 29) + 2.2;
+        const equalGap = Math.max(7, (terravallTopY - promoBottomY - middleBlockH) / 2);
+        curY = promoBottomY + equalGap + 4.5;
+
+        // Portal y Letra (Limpio y dimensionado correctamente)
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(18);
+        doc.setTextColor(255, 255, 255);
+        doc.text(line1, padX, curY);
+
+        if (line2) {
+          curY += 7.5;
+          doc.setTextColor(96, 165, 250); // Azul claro
+          doc.text(line2, padX, curY);
+          curY += 10.5;
+        } else {
+          curY += 10.5;
+        }
+
+        // Tabla de Estancias (Tipografía ampliada para máxima legibilidad)
         effectiveRooms.forEach((r: any, idx: number) => {
           const y = curY + idx * rHeight;
           doc.setFont(fontMain, 'bold');
@@ -272,16 +282,25 @@ export async function exportNavySidebarBrochurePDF({
         doc.text('Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y', boxX, footRightY);
         doc.text('pueden variar durante la ejecución de obra.', boxX, footRightY + 3.2);
 
-        const promX = pageWidth - planPad - 45;
+        const rightEdgeX = pageWidth - planPad;
+        const promH = 6.2; // mm
+        const promW = promH * (1024 / 210);
+        const promLogoX = rightEdgeX - promW;
+        const promLogoY = footRightY - 1.8;
+
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(5.5);
         doc.setTextColor(100, 116, 139);
-        doc.text('PROMUEVE', promX, footRightY);
+        doc.text('PROMUEVE', promLogoX - 2.5, footRightY + 1.8, { align: 'right' });
 
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(6.5);
-        doc.setTextColor(15, 35, 56);
-        doc.text('● LUBENS Proyecto S.L.', promX + 16, footRightY);
+        try {
+          doc.addImage(DEFAULT_PROMUEVE_LOGO, 'PNG', promLogoX, promLogoY, promW, promH);
+        } catch {
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(6.5);
+          doc.setTextColor(15, 35, 56);
+          doc.text('● LUBENS Proyecto S.L.', rightEdgeX, footRightY + 1.8, { align: 'right' });
+        }
 
         const sanitizedName = filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf';
         doc.save(sanitizedName);

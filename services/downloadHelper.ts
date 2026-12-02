@@ -262,9 +262,10 @@ async function generateBrochureCanvas({
               logoEl.onerror = () => resLogo(null);
               logoEl.src = src;
             });
-          const [agencyLogoImg, promotionLogoImg] = await Promise.all([
+          const [agencyLogoImg, promotionLogoImg, promueveLogoImg] = await Promise.all([
             loadImg(DEFAULT_AGENCY_LOGO_WHITE),
-            loadImg(DEFAULT_PROMOTION_LOGO_WHITE)
+            loadImg(DEFAULT_PROMOTION_LOGO_WHITE),
+            loadImg(DEFAULT_PROMUEVE_LOGO)
           ]);
           drawNavySidebarBrochureCanvas(ctx, width, height, img, {
             unitIdentifier,
@@ -273,6 +274,7 @@ async function generateBrochureCanvas({
             promotionLogo,
             promotionLogoImg,
             promotorLogo,
+            promueveLogoImg,
             agencyLogo,
             agencyLogoImg,
             agencyPhone,

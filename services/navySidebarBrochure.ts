@@ -18,6 +18,7 @@ export function drawNavySidebarBrochureCanvas(
     promotionLogo?: string | null;
     promotionLogoImg?: HTMLImageElement | null;
     promotorLogo?: string | null;
+    promueveLogoImg?: HTMLImageElement | null;
     agencyLogo?: string | null;
     agencyLogoImg?: HTMLImageElement | null;
     agencyPhone?: string | null;
@@ -33,6 +34,7 @@ export function drawNavySidebarBrochureCanvas(
     markers = [],
     customTotalUsefulArea,
     promotionLogoImg,
+    promueveLogoImg,
     agencyLogoImg,
     agencyPhone = '983 34 21 32',
     markerBadgeColor = '#2563EB',
@@ -58,12 +60,14 @@ export function drawNavySidebarBrochureCanvas(
   // 2.1 Logo LUBENS — ARROYO — (PNG blanco oficial)
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
+  let promoBottomY = curY;
   if (promotionLogoImg && (promotionLogoImg.naturalWidth || promotionLogoImg.width) > 0) {
     const promoAspect = (promotionLogoImg.naturalWidth || 579) / (promotionLogoImg.naturalHeight || 175);
     const promoH = 124 * scale;
     const promoW = Math.min(padRight - padLeft, promoH * promoAspect);
-    ctx.drawImage(promotionLogoImg, padLeft, curY, promoW, promoW / promoAspect);
-    curY += (promoW / promoAspect) + 64 * scale;
+    const drawnH = promoW / promoAspect;
+    ctx.drawImage(promotionLogoImg, padLeft, curY, promoW, drawnH);
+    promoBottomY = curY + drawnH;
   } else {
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '800 ' + Math.round(44 * scale) + 'px "Poppins", sans-serif';
@@ -74,29 +78,10 @@ export function drawNavySidebarBrochureCanvas(
     ctx.letterSpacing = '8px';
     ctx.fillStyle = '#94A3B8';
     ctx.fillText('— ARROYO —', padLeft + 6 * scale, curY);
-    curY += 125 * scale;
+    promoBottomY = curY + 26 * scale;
   }
 
-  // 2.3 Título del Portal y Letra
-  const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);
-
-  ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '0px';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(mainLine1, padLeft, curY);
-
-  curY += 76 * scale;
-
-  if (mainLine2) {
-    ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
-    ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra
-    ctx.fillText(mainLine2, padLeft, curY);
-    curY += 110 * scale;
-  } else {
-    curY += 42 * scale;
-  }
-
-  // 2.5 Tabla de Estancias (Tipografía ampliada y contraste limpio)
+  // Preparar lista de estancias y dimensiones del bloque central para centrarlo exactamente entre LUBENS y TERRAVALL
   const allRooms = [];
   if (schedule.interiorRooms) allRooms.push(...schedule.interiorRooms);
   if (schedule.exteriorRooms) allRooms.push(...schedule.exteriorRooms);
@@ -112,7 +97,35 @@ export function drawNavySidebarBrochureCanvas(
     { name: 'Terraza', areaSqMeters: 10.70 }
   ];
 
+  const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);
   const rowHeight = effectiveRooms.length > 10 ? 38 * scale : 44 * scale;
+  const titleToTableH = mainLine2 ? (76 + 110) * scale : 96 * scale;
+  const tableAndGapH = effectiveRooms.length * rowHeight + 36 * scale;
+  const totalCardH = 278 * scale;
+  const middleBlockH = titleToTableH + tableAndGapH + totalCardH;
+
+  const terravallLogoTopY = (height - 245 * scale) + 34 * scale;
+  const equalVerticalGap = Math.max(48 * scale, (terravallLogoTopY - promoBottomY - middleBlockH) / 2);
+  curY = promoBottomY + equalVerticalGap;
+
+  // 2.3 Título del Portal y Letra
+  ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
+  ctx.letterSpacing = '0px';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(mainLine1, padLeft, curY);
+
+  curY += 76 * scale;
+
+  if (mainLine2) {
+    ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
+    ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra
+    ctx.fillText(mainLine2, padLeft, curY);
+    curY += 110 * scale;
+  } else {
+    curY += 20 * scale;
+  }
+
+  // 2.5 Tabla de Estancias (Tipografía ampliada y contraste limpio)
 
   effectiveRooms.forEach((room: any, idx: number) => {
     const rowY = curY + idx * rowHeight;
@@ -313,14 +326,33 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillText('Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y', boxX, footerRightY);
   ctx.fillText('pueden variar durante la ejecución de obra.', boxX, footerRightY + 28 * scale);
 
-  // PROMUEVE ● LUBENS Proyecto S.L. alineado a la derecha
-  const promueveX = width - boxMarginX - 420 * scale;
-  ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '1px';
-  ctx.fillStyle = '#64748B';
-  ctx.fillText('PROMUEVE', promueveX, footerRightY + 4 * scale);
+  // PROMUEVE + Logo transparente LUBENS Proyecto S.L. alineado a la derecha
+  const rightEdgeX = boxX + boxW;
+  if (promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0) {
+    const promAspect = (promueveLogoImg.naturalWidth || 1024) / (promueveLogoImg.naturalHeight || 210);
+    const promH = 62 * scale;
+    const promW = promH * promAspect;
+    const logoX = rightEdgeX - promW;
+    const logoY = footerRightY - 6 * scale;
+    ctx.drawImage(promueveLogoImg, logoX, logoY, promW, promH);
 
-  ctx.font = '900 ' + Math.round(20 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#0F2338';
-  ctx.fillText('● LUBENS Proyecto S.L.', promueveX + 130 * scale, footerRightY + 4 * scale);
+    ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
+    ctx.letterSpacing = '1px';
+    ctx.fillStyle = '#64748B';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('PROMUEVE', logoX - 18 * scale, logoY + promH / 2);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+  } else {
+    const promueveX = width - boxMarginX - 420 * scale;
+    ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
+    ctx.letterSpacing = '1px';
+    ctx.fillStyle = '#64748B';
+    ctx.fillText('PROMUEVE', promueveX, footerRightY + 4 * scale);
+
+    ctx.font = '900 ' + Math.round(20 * scale) + 'px "Poppins", sans-serif';
+    ctx.fillStyle = '#0F2338';
+    ctx.fillText('● LUBENS Proyecto S.L.', promueveX + 130 * scale, footerRightY + 4 * scale);
+  }
 }

@@ -480,15 +480,17 @@ export function ClaudeCanvas({
                     <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl overflow-hidden font-poppins flex select-none my-4">
                       {/* Sidebar Azul Marino */}
                       <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
-                        <div>
-                          {/* Marca Lubens Arroyo (Logo PNG blanco) */}
-                          <div className="mb-6">
-                            <img
-                              src={DEFAULT_PROMOTION_LOGO_WHITE}
-                              alt="LUBENS — ARROYO —"
-                              className="h-12 w-auto object-contain object-left select-none pointer-events-none"
-                            />
-                          </div>
+                        {/* Marca Lubens Arroyo (Logo PNG blanco) */}
+                        <div className="shrink-0">
+                          <img
+                            src={DEFAULT_PROMOTION_LOGO_WHITE}
+                            alt="LUBENS — ARROYO —"
+                            className="h-12 w-auto object-contain object-left select-none pointer-events-none"
+                          />
+                        </div>
+
+                        {/* Bloque central equilibrado a igual distancia de LUBENS y TERRAVALL */}
+                        <div className="pt-2">
                           <div className="text-4xl font-extrabold text-white leading-tight">
                             {pLine1}
                           </div>
@@ -532,7 +534,7 @@ export function ClaudeCanvas({
                         </div>
 
                         {/* Pie del Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul */}
-                        <div className="pt-4 flex flex-col items-center text-center w-full">
+                        <div className="shrink-0 flex flex-col items-center text-center w-full">
                           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                             COMERCIALIZA
                           </div>
@@ -583,13 +585,17 @@ export function ClaudeCanvas({
                         </div>
 
                         {/* Pie Legal Derecho */}
-                        <div className="pt-4 flex justify-between items-end text-[10px] text-slate-400">
+                        <div className="pt-4 flex justify-between items-center text-[10px] text-slate-400 gap-4">
                           <p className="max-w-[420px] leading-tight">
                             Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.
                           </p>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-500 text-[10px] uppercase">PROMUEVE</span>
-                            <span className="font-extrabold text-slate-900 text-xs">● LUBENS Proyecto S.L.</span>
+                          <div className="flex items-center gap-2.5 shrink-0">
+                            <span className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">PROMUEVE</span>
+                            <img
+                              src={DEFAULT_PROMUEVE_LOGO}
+                              alt="LUBENS Proyecto S.L."
+                              className="h-7 w-auto object-contain select-none pointer-events-none"
+                            />
                           </div>
                         </div>
                       </div>
