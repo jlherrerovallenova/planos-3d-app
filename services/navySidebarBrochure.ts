@@ -4,7 +4,6 @@
  * Proporción exacta DIN A4 Horizontal (297 x 210 mm | 3508 x 2480 px a 300 DPI)
  */
 import { categorizeRoomsForSchedule } from './roomSorter';
-import { countRoomTypes } from './downloadHelper';
 import { parseNavyBrochureTitles } from './navyTitleHelper';
 
 export function drawNavySidebarBrochureCanvas(
@@ -37,7 +36,6 @@ export function drawNavySidebarBrochureCanvas(
   } = options;
 
   const schedule = categorizeRoomsForSchedule(markers as any, customTotalUsefulArea);
-  const { bedroomsCount, bathroomsCount, terracesCount } = countRoomTypes(markers as any);
 
   // 1. Fondo completo de la lámina (Blanco puro #FFFFFF)
   ctx.fillStyle = '#FFFFFF';
@@ -91,33 +89,10 @@ export function drawNavySidebarBrochureCanvas(
     ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
     ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra
     ctx.fillText(mainLine2, padLeft, curY);
-    curY += 86 * scale;
+    curY += 110 * scale;
   } else {
-    curY += 18 * scale;
+    curY += 42 * scale;
   }
-
-  // 2.4 Píldoras Badges (3 dorm.  2 baños  1 terraza)
-  const pillY = curY;
-  const pillH = 46 * scale;
-  const drawPill = (txt: string, xPos: number) => {
-    ctx.font = '600 ' + Math.round(19 * scale) + 'px "Poppins", sans-serif';
-    const textW = ctx.measureText(txt).width;
-    const pillW = textW + 30 * scale;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
-    ctx.beginPath();
-    ctx.roundRect(xPos, pillY, pillW, pillH, 10 * scale);
-    ctx.fill();
-    ctx.fillStyle = '#E2E8F0';
-    ctx.fillText(txt, xPos + 15 * scale, pillY + 10 * scale);
-    return pillW + 14 * scale;
-  };
-
-  let nextPillX = padLeft;
-  nextPillX += drawPill(`${bedroomsCount} dorm.`, nextPillX);
-  nextPillX += drawPill(`${bathroomsCount} baños`, nextPillX);
-  nextPillX += drawPill(`${terracesCount} terraza`, nextPillX);
-
-  curY += 84 * scale;
 
   // 2.5 Tabla de Estancias (Tipografía ampliada y contraste limpio)
   const allRooms = [];

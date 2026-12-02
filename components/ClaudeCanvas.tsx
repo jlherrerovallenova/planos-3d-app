@@ -494,21 +494,8 @@ export function ClaudeCanvas({
                           <div className="text-4xl font-extrabold text-white leading-tight">
                             {pLine1}
                           </div>
-                          <div className="text-4xl font-extrabold text-blue-400 leading-tight mb-4">
+                          <div className="text-4xl font-extrabold text-blue-400 leading-tight mb-6">
                             {pLine2}
-                          </div>
-
-                          {/* Píldoras Badges */}
-                          <div className="flex flex-wrap gap-2 mb-5">
-                            <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
-                              {bedCount || 3} dorm.
-                            </span>
-                            <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
-                              {bathCount || 2} baños
-                            </span>
-                            <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
-                              {terrCount || 1} terraza
-                            </span>
                           </div>
 
                           {/* Tabla de estancias */}

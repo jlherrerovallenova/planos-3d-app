@@ -1,7 +1,6 @@
 import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
-import { countRoomTypes } from './downloadHelper';
 import { DEFAULT_PROMOTION_LOGO } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
@@ -30,7 +29,6 @@ export async function exportNavySidebarBrochurePDF({
     img.onload = () => {
       try {
         const schedule = categorizeRoomsForSchedule(markers as any, customTotalUsefulArea);
-        const { bedroomsCount, bathroomsCount, terracesCount } = countRoomTypes(markers as any);
 
         const doc = new jsPDF({
           orientation: 'landscape',
@@ -95,32 +93,10 @@ export async function exportNavySidebarBrochurePDF({
           curY += 7.5;
           doc.setTextColor(96, 165, 250); // Azul claro
           doc.text(line2, padX, curY);
-          curY += 6.5;
+          curY += 10.5;
         } else {
-          curY += 6.5;
+          curY += 10.5;
         }
-
-        // Badges píldoras (3 dorm.  2 baños  1 terraza)
-        const pillY = curY;
-        const pillH = 5;
-        const drawDocPill = (txt: string, startX: number) => {
-          doc.setFont(fontMain, 'bold');
-          doc.setFontSize(6);
-          const txtW = doc.getTextWidth(txt);
-          const pW = txtW + 4;
-          doc.setFillColor(30, 58, 86);
-          doc.roundedRect(startX, pillY, pW, pillH, 1.2, 1.2, 'F');
-          doc.setTextColor(226, 232, 240);
-          doc.text(txt, startX + 2, pillY + 3.4);
-          return pW + 2;
-        };
-
-        let pX = padX;
-        pX += drawDocPill(`${bedroomsCount} dorm.`, pX);
-        pX += drawDocPill(`${bathroomsCount} baños`, pX);
-        pX += drawDocPill(`${terracesCount} terraza`, pX);
-
-        curY += 11;
 
         // Tabla de Estancias (Tipografía ampliada para máxima legibilidad)
         const allRooms = [];
