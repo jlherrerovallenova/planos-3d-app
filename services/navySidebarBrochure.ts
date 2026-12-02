@@ -49,9 +49,9 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillStyle = '#0F2338';
   ctx.fillRect(0, 0, sidebarWidth, height);
 
-  const padLeft = 85 * scale;
-  const padRight = sidebarWidth - 85 * scale;
-  let curY = 95 * scale;
+  const padLeft = 75 * scale;
+  const padRight = sidebarWidth - 75 * scale;
+  let curY = 82 * scale;
 
   // 2.1 Logo LUBENS — ARROYO —
   ctx.textAlign = 'left';
@@ -61,13 +61,13 @@ export function drawNavySidebarBrochureCanvas(
   ctx.letterSpacing = '10px';
   ctx.fillText('L U B E N S', padLeft, curY);
 
-  curY += 58 * scale;
+  curY += 56 * scale;
   ctx.font = '500 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '8px';
   ctx.fillStyle = '#94A3B8';
   ctx.fillText('— ARROYO —', padLeft + 6 * scale, curY);
 
-  curY += 140 * scale;
+  curY += 105 * scale;
 
   // 2.2 Subtítulo: VIVIENDA · PLANTA 9ª
   ctx.font = '600 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
@@ -75,7 +75,7 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillStyle = '#94A3B8';
   ctx.fillText('VIVIENDA · PLANTA 9ª', padLeft, curY);
 
-  curY += 40 * scale;
+  curY += 38 * scale;
 
   // 2.3 Título del Portal y Letra
   const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);
@@ -85,15 +85,15 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(mainLine1, padLeft, curY);
 
-  curY += 80 * scale;
+  curY += 76 * scale;
 
   if (mainLine2) {
     ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
     ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra
     ctx.fillText(mainLine2, padLeft, curY);
-    curY += 95 * scale;
+    curY += 86 * scale;
   } else {
-    curY += 20 * scale;
+    curY += 18 * scale;
   }
 
   // 2.4 Píldoras Badges (3 dorm.  2 baños  1 terraza)
@@ -117,9 +117,9 @@ export function drawNavySidebarBrochureCanvas(
   nextPillX += drawPill(`${bathroomsCount} baños`, nextPillX);
   nextPillX += drawPill(`${terracesCount} terraza`, nextPillX);
 
-  curY += 95 * scale;
+  curY += 84 * scale;
 
-  // 2.5 Tabla de Estancias
+  // 2.5 Tabla de Estancias (Tipografía ampliada y contraste limpio)
   const allRooms = [];
   if (schedule.interiorRooms) allRooms.push(...schedule.interiorRooms);
   if (schedule.exteriorRooms) allRooms.push(...schedule.exteriorRooms);
@@ -135,24 +135,26 @@ export function drawNavySidebarBrochureCanvas(
     { name: 'Terraza', areaSqMeters: 10.70 }
   ];
 
-  const rowHeight = 36 * scale;
-  ctx.font = '500 ' + Math.round(19 * scale) + 'px "Poppins", sans-serif';
+  const rowHeight = effectiveRooms.length > 10 ? 38 * scale : 44 * scale;
 
   effectiveRooms.forEach((room: any, idx: number) => {
     const rowY = curY + idx * rowHeight;
 
     // Número
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#64748B';
-    ctx.fillText(String(idx + 1), padLeft, rowY);
+    ctx.font = '600 ' + Math.round(21 * scale) + 'px "Poppins", sans-serif';
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText(String(idx + 1), padLeft, rowY + 2 * scale);
 
     // Nombre de estancia
-    ctx.fillStyle = '#E2E8F0';
+    ctx.font = '500 ' + Math.round(24 * scale) + 'px "Poppins", sans-serif';
+    ctx.fillStyle = '#F1F5F9';
     const roomName = room.name || `Estancia ${idx + 1}`;
-    ctx.fillText(roomName, padLeft + 42 * scale, rowY);
+    ctx.fillText(roomName, padLeft + 44 * scale, rowY);
 
     // Superficie
     ctx.textAlign = 'right';
+    ctx.font = '700 ' + Math.round(25 * scale) + 'px "Poppins", sans-serif';
     ctx.fillStyle = '#FFFFFF';
     const areaVal = room.areaSqMeters
       ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²`
@@ -160,35 +162,61 @@ export function drawNavySidebarBrochureCanvas(
     ctx.fillText(areaVal, padRight, rowY);
   });
 
-  curY += effectiveRooms.length * rowHeight + 35 * scale;
+  curY += effectiveRooms.length * rowHeight + 36 * scale;
 
-  // 2.6 Superficie Útil Total (fondo liso sin lineas)
-  curY += 15 * scale;
+  // 2.6 Superficie Útil Total (Tarjeta limpia sin bordes ni líneas)
+  const cardX = padLeft - 18 * scale;
+  const cardW = (padRight - padLeft) + 36 * scale;
+  const cardH = 278 * scale;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.beginPath();
+  ctx.roundRect(cardX, curY, cardW, cardH, 24 * scale);
+  ctx.fill();
+
+  const cardInnerPadX = padLeft + 10 * scale;
+  const cardInnerRight = padRight - 10 * scale;
+  let cardY = curY + 28 * scale;
+
   ctx.textAlign = 'left';
   ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '1.5px';
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText('SUPERFICIE ÚTIL TOTAL', padLeft, curY);
+  ctx.letterSpacing = '2px';
+  ctx.fillStyle = '#93C5FD';
+  ctx.fillText('SUPERFICIE ÚTIL TOTAL', cardInnerPadX, cardY);
 
-  curY += 34 * scale;
-  ctx.font = '900 ' + Math.round(76 * scale) + 'px "Poppins", sans-serif';
+  cardY += 36 * scale;
+  ctx.font = '800 ' + Math.round(80 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
   const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
   const numStr = grandTotal.toFixed(2).replace('.', ',');
-  ctx.fillText(numStr, padLeft, curY);
+  ctx.fillText(numStr, cardInnerPadX, cardY);
 
-  // m² junto al número grande
+  // m² alineado visualmente junto a la base del número grande
   const numWidth = ctx.measureText(numStr).width;
-  ctx.font = '700 ' + Math.round(32 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText(' m²', padLeft + numWidth + 4 * scale, curY + 36 * scale);
+  ctx.font = '700 ' + Math.round(36 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillStyle = '#93C5FD';
+  ctx.fillText('m²', cardInnerPadX + numWidth + 14 * scale, cardY + 34 * scale);
 
-  curY += 92 * scale;
-  ctx.font = '500 ' + Math.round(19 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#94A3B8';
+  // Píldora inferior para Útil interior
+  const subPillY = curY + cardH - 84 * scale;
+  const subPillH = 58 * scale;
+  ctx.fillStyle = 'rgba(10, 25, 41, 0.70)';
+  ctx.beginPath();
+  ctx.roundRect(cardX + 18 * scale, subPillY, cardW - 36 * scale, subPillH, 16 * scale);
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.font = '500 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText('Útil interior', cardInnerPadX + 12 * scale, subPillY + 15 * scale);
+
   const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
-  ctx.fillText(`Útil interior ${interiorTotal.toFixed(2).replace('.', ',')} m²`, padLeft, curY);
+  ctx.textAlign = 'right';
+  ctx.font = '700 ' + Math.round(24 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight - 12 * scale, subPillY + 14 * scale);
+
+  ctx.textAlign = 'left';
 
   // 2.7 Pie del Sidebar: Comercializa Terravall & Teléfono
   const sidebarFooterY = height - 200 * scale;

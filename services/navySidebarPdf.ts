@@ -59,8 +59,8 @@ export async function exportNavySidebarBrochurePDF({
         doc.setFillColor(15, 35, 56);
         doc.rect(0, 0, sidebarW, pageHeight, 'F');
 
-        const padX = 12;
-        let curY = 16;
+        const padX = 11;
+        let curY = 14;
 
         // Logo LUBENS ARROYO
         doc.setFont(fontMain, 'bold');
@@ -73,7 +73,7 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(148, 163, 184);
         doc.text('—  A R R O Y O  —', padX + 1, curY + 5);
 
-        curY += 16;
+        curY += 14;
 
         // Subtítulo VIVIENDA · PLANTA 9ª
         doc.setFont(fontMain, 'bold');
@@ -81,7 +81,7 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(148, 163, 184);
         doc.text('VIVIENDA · PLANTA 9ª', padX, curY);
 
-        curY += 6;
+        curY += 5.5;
 
         // Portal y Letra (Limpio y dimensionado correctamente)
         const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);
@@ -92,12 +92,12 @@ export async function exportNavySidebarBrochurePDF({
         doc.text(line1, padX, curY);
 
         if (line2) {
-          curY += 8;
+          curY += 7.5;
           doc.setTextColor(96, 165, 250); // Azul claro
           doc.text(line2, padX, curY);
-          curY += 7;
+          curY += 6.5;
         } else {
-          curY += 7;
+          curY += 6.5;
         }
 
         // Badges píldoras (3 dorm.  2 baños  1 terraza)
@@ -108,8 +108,6 @@ export async function exportNavySidebarBrochurePDF({
           doc.setFontSize(6);
           const txtW = doc.getTextWidth(txt);
           const pW = txtW + 4;
-          doc.setFillColor(255, 255, 255);
-          // Semitransparencia simulada con gris/azul suave
           doc.setFillColor(30, 58, 86);
           doc.roundedRect(startX, pillY, pW, pillH, 1.2, 1.2, 'F');
           doc.setTextColor(226, 232, 240);
@@ -124,7 +122,7 @@ export async function exportNavySidebarBrochurePDF({
 
         curY += 11;
 
-        // Tabla de Estancias
+        // Tabla de Estancias (Tipografía ampliada para máxima legibilidad)
         const allRooms = [];
         if (schedule.interiorRooms) allRooms.push(...schedule.interiorRooms);
         if (schedule.exteriorRooms) allRooms.push(...schedule.exteriorRooms);
@@ -140,48 +138,71 @@ export async function exportNavySidebarBrochurePDF({
           { name: 'Terraza', areaSqMeters: 10.70 }
         ];
 
-        const rHeight = 5.2;
+        const rHeight = effectiveRooms.length > 10 ? 5.2 : 6.0;
         effectiveRooms.forEach((r: any, idx: number) => {
           const y = curY + idx * rHeight;
-          doc.setFont(fontMain, 'normal');
-          doc.setFontSize(6.5);
-          doc.setTextColor(100, 116, 139);
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(7.2);
+          doc.setTextColor(148, 163, 184);
           doc.text(String(idx + 1), padX, y);
 
-          doc.setTextColor(248, 250, 252);
+          doc.setFont(fontMain, 'normal');
+          doc.setFontSize(8.2);
+          doc.setTextColor(241, 245, 249);
           doc.text(r.name, padX + 5, y);
 
           const areaTxt = r.areaSqMeters ? `${r.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²';
-          doc.setTextColor(226, 232, 240);
-          doc.text(areaTxt, sidebarW - 12, y, { align: 'right' });
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(255, 255, 255);
+          doc.text(areaTxt, sidebarW - 11, y, { align: 'right' });
         });
 
-        curY += effectiveRooms.length * rHeight + 7;
+        curY += effectiveRooms.length * rHeight + 5.5;
 
-        // Superficie Útil Total
+        // Superficie Útil Total (Tarjeta limpia sin bordes ni líneas)
+        const cardX = padX - 2.5;
+        const cardW = sidebarW - padX * 2 + 5;
+        const cardH = 31;
+        doc.setFillColor(24, 46, 70);
+        doc.roundedRect(cardX, curY, cardW, cardH, 3, 3, 'F');
+
+        const innerX = cardX + 4;
+        const innerRight = cardX + cardW - 4;
+
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(6.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text('SUPERFICIE ÚTIL TOTAL', padX, curY);
+        doc.setTextColor(147, 197, 253);
+        doc.text('SUPERFICIE ÚTIL TOTAL', innerX, curY + 6);
 
-        curY += 7;
         const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
         const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
+        const grandStr = grandTotal.toFixed(2).replace('.', ',');
 
         doc.setFont(fontMain, 'bold');
-        doc.setFontSize(26);
+        doc.setFontSize(24);
         doc.setTextColor(255, 255, 255);
-        doc.text(grandTotal.toFixed(2).replace('.', ','), padX, curY);
+        doc.text(grandStr, innerX, curY + 16.5);
 
-        const numW = doc.getTextWidth(grandTotal.toFixed(2).replace('.', ','));
-        doc.setFontSize(10);
-        doc.text(' m²', padX + numW + 1, curY - 2);
+        const numW = doc.getTextWidth(grandStr);
+        doc.setFontSize(11);
+        doc.setTextColor(147, 197, 253);
+        doc.text('m²', innerX + numW + 1.8, curY + 16.5);
 
-        curY += 7;
+        // Píldora inferior Útil interior
+        const subY = curY + 20.5;
+        doc.setFillColor(10, 25, 41);
+        doc.roundedRect(cardX + 3, subY, cardW - 6, 7.5, 2, 2, 'F');
+
         doc.setFont(fontMain, 'normal');
-        doc.setFontSize(7.5);
+        doc.setFontSize(8);
         doc.setTextColor(203, 213, 225);
-        doc.text(`Útil interior ${interiorTotal.toFixed(2).replace('.', ',')} m²`, padX, curY);
+        doc.text('Útil interior', innerX + 1.5, subY + 5);
+
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(255, 255, 255);
+        doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight - 1.5, subY + 5, { align: 'right' });
 
         // Pie de Sidebar: Comercializa Terravall & Teléfono
         const sbFootY = pageHeight - 24;

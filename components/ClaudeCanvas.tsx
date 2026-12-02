@@ -482,7 +482,7 @@ export function ClaudeCanvas({
                       <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
                         <div>
                           {/* Marca Lubens */}
-                          <div className="mb-8">
+                          <div className="mb-6">
                             <div className="text-xl font-extrabold tracking-[0.25em] text-white">L U B E N S</div>
                             <div className="text-[10px] tracking-[0.3em] text-slate-400 mt-1 uppercase">— ARROYO —</div>
                           </div>
@@ -494,12 +494,12 @@ export function ClaudeCanvas({
                           <div className="text-4xl font-extrabold text-white leading-tight">
                             {pLine1}
                           </div>
-                          <div className="text-4xl font-extrabold text-blue-400 leading-tight mb-5">
+                          <div className="text-4xl font-extrabold text-blue-400 leading-tight mb-4">
                             {pLine2}
                           </div>
 
                           {/* Píldoras Badges */}
-                          <div className="flex flex-wrap gap-2 mb-6">
+                          <div className="flex flex-wrap gap-2 mb-5">
                             <span className="px-3 py-1 bg-white/10 rounded-lg text-xs font-semibold text-slate-200">
                               {bedCount || 3} dorm.
                             </span>
@@ -512,39 +512,42 @@ export function ClaudeCanvas({
                           </div>
 
                           {/* Tabla de estancias */}
-                          <div className="space-y-1.5 text-xs pt-3">
+                          <div className="space-y-1.5 pt-1">
                             {effectiveRooms.map((room, idx) => (
-                              <div key={room.id || idx} className="flex justify-between items-center text-[11px] py-0.5">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-slate-500 font-semibold w-3 text-right">{idx + 1}</span>
-                                  <span className="text-slate-200 font-medium">{room.name}</span>
+                              <div key={room.id || idx} className="flex justify-between items-baseline gap-2 py-0.5">
+                                <div className="flex items-baseline gap-2 min-w-0">
+                                  <span className="text-[12px] font-semibold text-slate-400/80 w-4 shrink-0 text-right tabular-nums">{idx + 1}</span>
+                                  <span className="text-[13.5px] font-medium text-slate-100 leading-snug truncate">{room.name}</span>
                                 </div>
-                                <span className="text-slate-300 font-bold">
+                                <span className="text-[14px] font-bold text-white tabular-nums shrink-0">
                                   {room.areaSqMeters ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²'}
                                 </span>
                               </div>
                             ))}
                           </div>
 
-                          {/* Superficie Útil Total */}
-                          <div className="mt-5 pt-2">
-                            <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          {/* Superficie Útil Total (Tarjeta limpia sin bordes ni líneas) */}
+                          <div className="mt-5 p-4 rounded-2xl bg-white/[0.06]">
+                            <div className="text-[10.5px] font-bold text-blue-300 uppercase tracking-[0.14em] mb-2">
                               SUPERFICIE ÚTIL TOTAL
                             </div>
-                            <div className="flex items-baseline gap-1 mt-0.5">
-                              <span className="text-4xl font-black text-white">
+                            <div className="flex items-baseline gap-1.5">
+                              <span className="text-[42px] font-extrabold text-white leading-none tracking-tight tabular-nums">
                                 {grandTotal.toFixed(2).replace('.', ',')}
                               </span>
-                              <span className="text-lg font-bold text-slate-300">m²</span>
+                              <span className="text-xl font-bold text-blue-300 leading-none">m²</span>
                             </div>
-                            <div className="text-xs text-slate-400 font-medium mt-1">
-                              Útil interior {interiorTotal.toFixed(2).replace('.', ',')} m²
+                            <div className="mt-3.5 px-3 py-2 rounded-xl bg-[#0A1929]/70 flex items-center justify-between">
+                              <span className="text-[12.5px] font-medium text-slate-300">Útil interior</span>
+                              <span className="text-[14px] font-bold text-white tabular-nums">
+                                {interiorTotal.toFixed(2).replace('.', ',')} m²
+                              </span>
                             </div>
                           </div>
                         </div>
 
                         {/* Pie del Sidebar: Terravall + Teléfono en blanco */}
-                        <div className="pt-8">
+                        <div className="pt-4">
                           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
                             COMERCIALIZA
                           </div>
