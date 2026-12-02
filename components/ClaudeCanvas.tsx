@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate } from '../types';
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
 import { categorizeRoomsForSchedule } from '../services/roomSorter';
-import { DEFAULT_PROMOTION_LOGO } from '../services/defaultPromotionLogo';
+import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_WHITE } from '../services/defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from '../services/defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
@@ -481,10 +481,13 @@ export function ClaudeCanvas({
                       {/* Sidebar Azul Marino */}
                       <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
                         <div>
-                          {/* Marca Lubens */}
-                          <div className="mb-7">
-                            <div className="text-xl font-extrabold tracking-[0.25em] text-white">L U B E N S</div>
-                            <div className="text-[10px] tracking-[0.3em] text-slate-400 mt-1 uppercase">— ARROYO —</div>
+                          {/* Marca Lubens Arroyo (Logo PNG blanco) */}
+                          <div className="mb-6">
+                            <img
+                              src={DEFAULT_PROMOTION_LOGO_WHITE}
+                              alt="LUBENS — ARROYO —"
+                              className="h-12 w-auto object-contain object-left select-none pointer-events-none"
+                            />
                           </div>
                           <div className="text-4xl font-extrabold text-white leading-tight">
                             {pLine1}

@@ -1,7 +1,7 @@
 import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
-import { DEFAULT_PROMOTION_LOGO } from './defaultPromotionLogo';
+import { DEFAULT_PROMOTION_LOGO_WHITE } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
@@ -58,20 +58,25 @@ export async function exportNavySidebarBrochurePDF({
         doc.rect(0, 0, sidebarW, pageHeight, 'F');
 
         const padX = 11;
-        let curY = 14;
+        let curY = 12;
 
-        // Logo LUBENS ARROYO
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(14);
-        doc.setTextColor(255, 255, 255);
-        doc.text('L U B E N S', padX, curY);
-
-        doc.setFont(fontMain, 'normal');
-        doc.setFontSize(6.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text('—  A R R O Y O  —', padX + 1, curY + 5);
-
-        curY += 17;
+        // Logo LUBENS ARROYO (PNG blanco oficial)
+        const promoH = 12.5; // mm
+        const promoW = promoH * (579 / 175);
+        try {
+          doc.addImage(DEFAULT_PROMOTION_LOGO_WHITE, 'PNG', padX, curY, promoW, promoH);
+          curY += promoH + 7;
+        } catch {
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(14);
+          doc.setTextColor(255, 255, 255);
+          doc.text('L U B E N S', padX, curY + 2);
+          doc.setFont(fontMain, 'normal');
+          doc.setFontSize(6.5);
+          doc.setTextColor(148, 163, 184);
+          doc.text('—  A R R O Y O  —', padX + 1, curY + 7);
+          curY += 19;
+        }
 
         // Portal y Letra (Limpio y dimensionado correctamente)
         const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);

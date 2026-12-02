@@ -16,6 +16,7 @@ export function drawNavySidebarBrochureCanvas(
     markers: any[];
     customTotalUsefulArea?: number;
     promotionLogo?: string | null;
+    promotionLogoImg?: HTMLImageElement | null;
     promotorLogo?: string | null;
     agencyLogo?: string | null;
     agencyLogoImg?: HTMLImageElement | null;
@@ -31,6 +32,7 @@ export function drawNavySidebarBrochureCanvas(
     unitIdentifier = 'Portal 9\nLetra A',
     markers = [],
     customTotalUsefulArea,
+    promotionLogoImg,
     agencyLogoImg,
     agencyPhone = '983 34 21 32',
     markerBadgeColor = '#2563EB',
@@ -51,23 +53,29 @@ export function drawNavySidebarBrochureCanvas(
 
   const padLeft = 75 * scale;
   const padRight = sidebarWidth - 75 * scale;
-  let curY = 82 * scale;
+  let curY = 78 * scale;
 
-  // 2.1 Logo LUBENS — ARROYO —
+  // 2.1 Logo LUBENS — ARROYO — (PNG blanco oficial)
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 ' + Math.round(44 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '10px';
-  ctx.fillText('L U B E N S', padLeft, curY);
-
-  curY += 56 * scale;
-  ctx.font = '500 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '8px';
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText('— ARROYO —', padLeft + 6 * scale, curY);
-
-  curY += 125 * scale;
+  if (promotionLogoImg && (promotionLogoImg.naturalWidth || promotionLogoImg.width) > 0) {
+    const promoAspect = (promotionLogoImg.naturalWidth || 579) / (promotionLogoImg.naturalHeight || 175);
+    const promoH = 124 * scale;
+    const promoW = Math.min(padRight - padLeft, promoH * promoAspect);
+    ctx.drawImage(promotionLogoImg, padLeft, curY, promoW, promoW / promoAspect);
+    curY += (promoW / promoAspect) + 64 * scale;
+  } else {
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '800 ' + Math.round(44 * scale) + 'px "Poppins", sans-serif';
+    ctx.letterSpacing = '10px';
+    ctx.fillText('L U B E N S', padLeft, curY);
+    curY += 56 * scale;
+    ctx.font = '500 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
+    ctx.letterSpacing = '8px';
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText('— ARROYO —', padLeft + 6 * scale, curY);
+    curY += 125 * scale;
+  }
 
   // 2.3 Título del Portal y Letra
   const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);

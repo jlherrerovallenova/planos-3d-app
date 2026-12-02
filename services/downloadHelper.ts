@@ -6,7 +6,7 @@
 import { jsPDF } from 'jspdf';
 import { sortRoomMarkers, categorizeRoomsForSchedule } from './roomSorter';
 import { autoTrimWhitespace } from './planCropper';
-import { DEFAULT_PROMOTION_LOGO } from './defaultPromotionLogo';
+import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_WHITE } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
@@ -255,17 +255,23 @@ async function generateBrochureCanvas({
         }
 
         if (brochureTemplate === 'lubens_navy_sidebar') {
-          const agencyLogoImg = await new Promise<HTMLImageElement | null>((resLogo) => {
-            const logoEl = new Image();
-            logoEl.onload = () => resLogo(logoEl);
-            logoEl.onerror = () => resLogo(null);
-            logoEl.src = DEFAULT_AGENCY_LOGO_WHITE;
-          });
+          const loadImg = (src: string) =>
+            new Promise<HTMLImageElement | null>((resLogo) => {
+              const logoEl = new Image();
+              logoEl.onload = () => resLogo(logoEl);
+              logoEl.onerror = () => resLogo(null);
+              logoEl.src = src;
+            });
+          const [agencyLogoImg, promotionLogoImg] = await Promise.all([
+            loadImg(DEFAULT_AGENCY_LOGO_WHITE),
+            loadImg(DEFAULT_PROMOTION_LOGO_WHITE)
+          ]);
           drawNavySidebarBrochureCanvas(ctx, width, height, img, {
             unitIdentifier,
             markers: effectiveMarkers,
             customTotalUsefulArea,
             promotionLogo,
+            promotionLogoImg,
             promotorLogo,
             agencyLogo,
             agencyLogoImg,
