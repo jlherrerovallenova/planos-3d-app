@@ -4,7 +4,7 @@ import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTempl
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
 import { categorizeRoomsForSchedule } from '../services/roomSorter';
 import { DEFAULT_PROMOTION_LOGO } from '../services/defaultPromotionLogo';
-import { DEFAULT_AGENCY_LOGO } from '../services/defaultAgencyLogo';
+import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from '../services/defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
 
@@ -533,15 +533,17 @@ export function ClaudeCanvas({
                           </div>
                         </div>
 
-                        {/* Pie del Sidebar: Terravall + Teléfono en blanco */}
+                        {/* Pie del Sidebar: Logo Terravall blanco + Teléfono */}
                         <div className="pt-4">
-                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                             COMERCIALIZA
                           </div>
-                          <div className="text-sm font-black tracking-widest text-white uppercase">
-                            TERRAVALL
-                          </div>
-                          <div className="text-2xl font-black text-white mt-1">
+                          <img
+                            src={DEFAULT_AGENCY_LOGO_WHITE}
+                            alt="TERRAVALL Servicios Inmobiliarios"
+                            className="h-11 w-auto object-contain object-left select-none pointer-events-none"
+                          />
+                          <div className="text-2xl font-black text-white mt-2 tracking-wide tabular-nums">
                             983 34 21 32
                           </div>
                         </div>

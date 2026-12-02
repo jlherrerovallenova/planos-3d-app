@@ -18,6 +18,7 @@ export function drawNavySidebarBrochureCanvas(
     promotionLogo?: string | null;
     promotorLogo?: string | null;
     agencyLogo?: string | null;
+    agencyLogoImg?: HTMLImageElement | null;
     agencyPhone?: string | null;
     markerBadgeColor?: string;
     planScale?: number;
@@ -30,6 +31,7 @@ export function drawNavySidebarBrochureCanvas(
     unitIdentifier = 'Portal 9\nLetra A',
     markers = [],
     customTotalUsefulArea,
+    agencyLogoImg,
     agencyPhone = '983 34 21 32',
     markerBadgeColor = '#2563EB',
     planScale = 1.0
@@ -193,22 +195,29 @@ export function drawNavySidebarBrochureCanvas(
 
   ctx.textAlign = 'left';
 
-  // 2.7 Pie del Sidebar: Comercializa Terravall & Teléfono
-  const sidebarFooterY = height - 200 * scale;
+  // 2.7 Pie del Sidebar: Comercializa + Logo Terravall PNG blanco + Teléfono
+  const sidebarFooterY = height - 245 * scale;
   ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '2px';
   ctx.fillStyle = '#94A3B8';
   ctx.fillText('COMERCIALIZA', padLeft, sidebarFooterY);
 
-  ctx.font = '900 ' + Math.round(28 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.letterSpacing = '3px';
-  ctx.fillText('TERRAVALL', padLeft, sidebarFooterY + 38 * scale);
+  if (agencyLogoImg && (agencyLogoImg.naturalWidth || agencyLogoImg.width) > 0) {
+    const logoAspect = (agencyLogoImg.naturalWidth || 376) / (agencyLogoImg.naturalHeight || 100);
+    const logoH = 104 * scale;
+    const logoW = Math.min(padRight - padLeft, logoH * logoAspect);
+    ctx.drawImage(agencyLogoImg, padLeft, sidebarFooterY + 34 * scale, logoW, logoW / logoAspect);
+  } else {
+    ctx.font = '900 ' + Math.round(28 * scale) + 'px "Poppins", sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.letterSpacing = '3px';
+    ctx.fillText('TERRAVALL', padLeft, sidebarFooterY + 38 * scale);
+  }
 
   ctx.font = '900 ' + Math.round(48 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(agencyPhone, padLeft, sidebarFooterY + 90 * scale);
+  ctx.fillText(agencyPhone, padLeft, sidebarFooterY + 154 * scale);
 
   // 3. Columna Derecha: Plano en Marco Redondeado
   const planAreaX = sidebarWidth;

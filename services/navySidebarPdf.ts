@@ -2,7 +2,7 @@ import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
 import { DEFAULT_PROMOTION_LOGO } from './defaultPromotionLogo';
-import { DEFAULT_AGENCY_LOGO } from './defaultAgencyLogo';
+import { DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 
@@ -180,20 +180,28 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(255, 255, 255);
         doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight - 1.5, subY + 5, { align: 'right' });
 
-        // Pie de Sidebar: Comercializa Terravall & Teléfono
-        const sbFootY = pageHeight - 24;
+        // Pie de Sidebar: Comercializa + Logo Terravall blanco + Teléfono
+        const sbFootY = pageHeight - 29;
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(5.5);
         doc.setTextColor(148, 163, 184);
         doc.text('COMERCIALIZA', padX, sbFootY);
 
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(8.5);
-        doc.setTextColor(255, 255, 255);
-        doc.text('TERRAVALL', padX, sbFootY + 5);
+        try {
+          const logoH = 10.5; // mm
+          const logoW = logoH * (376 / 100);
+          doc.addImage(DEFAULT_AGENCY_LOGO_WHITE, 'PNG', padX, sbFootY + 2.2, logoW, logoH);
+        } catch {
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(8.5);
+          doc.setTextColor(255, 255, 255);
+          doc.text('TERRAVALL', padX, sbFootY + 6);
+        }
 
+        doc.setFont(fontMain, 'bold');
         doc.setFontSize(15);
-        doc.text(agencyPhone || '983 34 21 32', padX, sbFootY + 13);
+        doc.setTextColor(255, 255, 255);
+        doc.text(agencyPhone || '983 34 21 32', padX, sbFootY + 20);
 
         // 3. Columna Derecha: Plano en Marco Redondeado
         const planAreaX = sidebarW;
