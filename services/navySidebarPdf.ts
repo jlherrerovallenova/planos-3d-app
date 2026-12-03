@@ -284,33 +284,41 @@ export async function exportNavySidebarBrochurePDF({
           doc.addImage(DEFAULT_BUILDING_SKETCH, 'JPEG', sketchX, sketchY, sketchW, sketchH);
         } catch {}
 
-        // 4. Pie de página inferior derecho
-        const footRightY = pageHeight - 9;
-        doc.setFont(fontMain, 'normal');
-        doc.setFontSize(5.5);
-        doc.setTextColor(148, 163, 184);
-        doc.text('Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y', boxX, footRightY);
-        doc.text('pueden variar durante la ejecución de obra.', boxX, footRightY + 3.2);
-
+        // 4. Pie de página inferior derecho (texto en una línea + logo ampliado)
         const rightEdgeX = pageWidth - planPad;
-        const promH = 6.2; // mm
+        const promH = 9.6; // mm (ampliado)
         const promW = promH * (1024 / 210);
         const promLogoX = rightEdgeX - promW;
-        const promLogoY = footRightY - 1.8;
+        const promLogoY = pageHeight - 11.4;
+        const footerCenterY = promLogoY + promH / 2;
 
         doc.setFont(fontMain, 'bold');
-        doc.setFontSize(5.5);
+        doc.setFontSize(6.5);
         doc.setTextColor(100, 116, 139);
-        doc.text('PROMUEVE', promLogoX - 2.5, footRightY + 1.8, { align: 'right' });
+        doc.text('PROMUEVE', promLogoX - 2.5, footerCenterY, { align: 'right', baseline: 'middle' });
+        const promLabelW = doc.getTextWidth('PROMUEVE');
 
         try {
           doc.addImage(DEFAULT_PROMUEVE_LOGO, 'PNG', promLogoX, promLogoY, promW, promH);
         } catch {
           doc.setFont(fontMain, 'bold');
-          doc.setFontSize(6.5);
+          doc.setFontSize(8);
           doc.setTextColor(15, 35, 56);
-          doc.text('● LUBENS Proyecto S.L.', rightEdgeX, footRightY + 1.8, { align: 'right' });
+          doc.text('● LUBENS Proyecto S.L.', rightEdgeX, footerCenterY, { align: 'right', baseline: 'middle' });
         }
+
+        const legalText =
+          'Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.';
+        const maxLegalW = Math.max(60, promLogoX - 2.5 - promLabelW - 4 - boxX);
+        doc.setFont(fontMain, 'normal');
+        doc.setTextColor(148, 163, 184);
+        let legalFontSize = 5.0;
+        while (legalFontSize > 3.4) {
+          doc.setFontSize(legalFontSize);
+          if (doc.getTextWidth(legalText) <= maxLegalW) break;
+          legalFontSize -= 0.2;
+        }
+        doc.text(legalText, boxX, footerCenterY, { baseline: 'middle' });
 
         const sanitizedName = filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf';
         doc.save(sanitizedName);

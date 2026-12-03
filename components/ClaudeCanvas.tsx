@@ -592,16 +592,16 @@ export function ClaudeCanvas({
                         </div>
 
                         {/* Pie Legal Derecho */}
-                        <div className="pt-4 flex justify-between items-center text-[10px] text-slate-400 gap-4">
-                          <p className="max-w-[420px] leading-tight">
+                        <div className="pt-4 flex justify-between items-center text-slate-400 gap-3">
+                          <p className="text-[clamp(6.5px,0.7vw,8px)] leading-none whitespace-nowrap">
                             Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.
                           </p>
                           <div className="flex items-center gap-2.5 shrink-0">
-                            <span className="font-bold text-slate-500 text-[10px] uppercase tracking-wider">PROMUEVE</span>
+                            <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider">PROMUEVE</span>
                             <img
                               src={DEFAULT_PROMUEVE_LOGO}
                               alt="LUBENS Proyecto S.L."
-                              className="h-7 w-auto object-contain select-none pointer-events-none"
+                              className="h-10 w-auto object-contain select-none pointer-events-none"
                             />
                           </div>
                         </div>

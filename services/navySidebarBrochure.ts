@@ -332,42 +332,59 @@ export function drawNavySidebarBrochureCanvas(
     ctx.restore();
   }
 
-  // 4. Pie de Página Inferior Derecho (Notas Legales + Promueve)
-  const footerRightY = height - 90 * scale;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = '400 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillText('Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y', boxX, footerRightY);
-  ctx.fillText('pueden variar durante la ejecución de obra.', boxX, footerRightY + 28 * scale);
-
-  // PROMUEVE + Logo transparente LUBENS Proyecto S.L. alineado a la derecha
+  // 4. Pie de Página Inferior Derecho (Notas Legales en una línea + Promueve ampliado)
   const rightEdgeX = boxX + boxW;
+  const promH = 96 * scale;
+  const logoY = height - 118 * scale;
+  const footerCenterY = logoY + promH / 2;
+
+  let promueveBlockLeftX = width - boxMarginX - 580 * scale;
+
   if (promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0) {
     const promAspect = (promueveLogoImg.naturalWidth || 1024) / (promueveLogoImg.naturalHeight || 210);
-    const promH = 62 * scale;
     const promW = promH * promAspect;
     const logoX = rightEdgeX - promW;
-    const logoY = footerRightY - 6 * scale;
     ctx.drawImage(promueveLogoImg, logoX, logoY, promW, promH);
 
-    ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
+    ctx.font = '700 ' + Math.round(21 * scale) + 'px "Poppins", sans-serif';
     ctx.letterSpacing = '1px';
     ctx.fillStyle = '#64748B';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PROMUEVE', logoX - 18 * scale, logoY + promH / 2);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
+    ctx.fillText('PROMUEVE', logoX - 20 * scale, footerCenterY);
+    const labelW = ctx.measureText('PROMUEVE').width;
+    promueveBlockLeftX = logoX - 20 * scale - labelW;
+    ctx.letterSpacing = '0px';
   } else {
-    const promueveX = width - boxMarginX - 420 * scale;
-    ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
+    const promueveX = width - boxMarginX - 480 * scale;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.font = '700 ' + Math.round(21 * scale) + 'px "Poppins", sans-serif';
     ctx.letterSpacing = '1px';
     ctx.fillStyle = '#64748B';
-    ctx.fillText('PROMUEVE', promueveX, footerRightY + 4 * scale);
+    ctx.fillText('PROMUEVE', promueveX, footerCenterY);
 
-    ctx.font = '900 ' + Math.round(20 * scale) + 'px "Poppins", sans-serif';
+    ctx.font = '900 ' + Math.round(26 * scale) + 'px "Poppins", sans-serif';
     ctx.fillStyle = '#0F2338';
-    ctx.fillText('● LUBENS Proyecto S.L.', promueveX + 130 * scale, footerRightY + 4 * scale);
+    ctx.letterSpacing = '0px';
+    ctx.fillText('● LUBENS Proyecto S.L.', promueveX + 150 * scale, footerCenterY);
+    promueveBlockLeftX = promueveX;
   }
+
+  // Nota legal en una sola línea ajustada al ancho disponible
+  const legalText =
+    'Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.';
+  const maxLegalW = Math.max(400 * scale, promueveBlockLeftX - boxX - 40 * scale);
+  let legalFontPx = 16 * scale;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#94A3B8';
+  ctx.letterSpacing = '0px';
+  while (legalFontPx > 10 * scale) {
+    ctx.font = '400 ' + Math.round(legalFontPx) + 'px "Poppins", sans-serif';
+    if (ctx.measureText(legalText).width <= maxLegalW) break;
+    legalFontPx -= 0.5 * scale;
+  }
+  ctx.fillText(legalText, boxX, footerCenterY);
+  ctx.textBaseline = 'top';
 }
