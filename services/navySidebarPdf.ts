@@ -117,49 +117,27 @@ export async function exportNavySidebarBrochurePDF({
 
         curY += effectiveRooms.length * rHeight + 5.5;
 
-        // Superficie Útil Total (Tarjeta limpia sin bordes ni líneas)
+        // Cuadro de superficies totales (2 líneas uniformes en texto blanco)
         const cardX = padX - 2.5;
         const cardW = sidebarW - padX * 2 + 5;
-        const cardH = 31;
+        const cardH = 16.5;
         doc.setFillColor(24, 46, 70);
         doc.roundedRect(cardX, curY, cardW, cardH, 3, 3, 'F');
 
-        const innerX = cardX + 4;
-        const innerRight = cardX + cardW - 4;
-
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(6.5);
-        doc.setTextColor(147, 197, 253);
-        doc.text('SUPERFICIE ÚTIL TOTAL', innerX, curY + 6);
-
+        const innerX = cardX + 3.5;
+        const innerRight = cardX + cardW - 3.5;
         const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
         const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
-        const grandStr = grandTotal.toFixed(2).replace('.', ',');
 
         doc.setFont(fontMain, 'bold');
-        doc.setFontSize(24);
+        doc.setFontSize(7.5);
         doc.setTextColor(255, 255, 255);
-        doc.text(grandStr, innerX, curY + 16.5);
 
-        const numW = doc.getTextWidth(grandStr);
-        doc.setFontSize(11);
-        doc.setTextColor(147, 197, 253);
-        doc.text('m²', innerX + numW + 1.8, curY + 16.5);
+        doc.text('SUPERFICIE ÚTIL INTERIOR:', innerX, curY + 6.5);
+        doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 6.5, { align: 'right' });
 
-        // Píldora inferior Útil interior
-        const subY = curY + 20.5;
-        doc.setFillColor(10, 25, 41);
-        doc.roundedRect(cardX + 3, subY, cardW - 6, 7.5, 2, 2, 'F');
-
-        doc.setFont(fontMain, 'normal');
-        doc.setFontSize(8);
-        doc.setTextColor(203, 213, 225);
-        doc.text('Útil interior', innerX + 1.5, subY + 5);
-
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(8.5);
-        doc.setTextColor(255, 255, 255);
-        doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight - 1.5, subY + 5, { align: 'right' });
+        doc.text('SUPERFICIE ÚTIL TOTAL:', innerX, curY + 12.2);
+        doc.text(`${grandTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 12.2, { align: 'right' });
 
         // Pie de Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
         const sbFootY = pageHeight - 29;

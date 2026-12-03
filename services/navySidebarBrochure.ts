@@ -126,57 +126,35 @@ export function drawNavySidebarBrochureCanvas(
 
   curY += effectiveRooms.length * rowHeight + 36 * scale;
 
-  // 2.6 Superficie Útil Total (Tarjeta limpia sin bordes ni líneas)
+  // 2.6 Cuadro de superficies totales (2 líneas uniformes en texto blanco)
   const cardX = padLeft - 18 * scale;
   const cardW = (padRight - padLeft) + 36 * scale;
-  const cardH = 278 * scale;
+  const cardH = 148 * scale;
   ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
   ctx.beginPath();
   ctx.roundRect(cardX, curY, cardW, cardH, 24 * scale);
   ctx.fill();
 
-  const cardInnerPadX = padLeft + 10 * scale;
-  const cardInnerRight = padRight - 10 * scale;
-  let cardY = curY + 28 * scale;
+  const cardInnerPadX = padLeft + 6 * scale;
+  const cardInnerRight = padRight - 6 * scale;
+  const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
+  const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
 
-  ctx.textAlign = 'left';
-  ctx.font = '700 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '2px';
-  ctx.fillStyle = '#93C5FD';
-  ctx.fillText('SUPERFICIE ÚTIL TOTAL', cardInnerPadX, cardY);
-
-  cardY += 36 * scale;
-  ctx.font = '800 ' + Math.round(80 * scale) + 'px "Poppins", sans-serif';
+  ctx.font = '700 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
-  const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
-  const numStr = grandTotal.toFixed(2).replace('.', ',');
-  ctx.fillText(numStr, cardInnerPadX, cardY);
 
-  // m² alineado visualmente junto a la base del número grande
-  const numWidth = ctx.measureText(numStr).width;
-  ctx.font = '700 ' + Math.round(36 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#93C5FD';
-  ctx.fillText('m²', cardInnerPadX + numWidth + 14 * scale, cardY + 34 * scale);
-
-  // Píldora inferior para Útil interior
-  const subPillY = curY + cardH - 84 * scale;
-  const subPillH = 58 * scale;
-  ctx.fillStyle = 'rgba(10, 25, 41, 0.70)';
-  ctx.beginPath();
-  ctx.roundRect(cardX + 18 * scale, subPillY, cardW - 36 * scale, subPillH, 16 * scale);
-  ctx.fill();
-
+  const row1Y = curY + 34 * scale;
   ctx.textAlign = 'left';
-  ctx.font = '500 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#CBD5E1';
-  ctx.fillText('Útil interior', cardInnerPadX + 12 * scale, subPillY + 15 * scale);
-
-  const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
+  ctx.fillText('SUPERFICIE ÚTIL INTERIOR:', cardInnerPadX, row1Y);
   ctx.textAlign = 'right';
-  ctx.font = '700 ' + Math.round(24 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight - 12 * scale, subPillY + 14 * scale);
+  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row1Y);
+
+  const row2Y = curY + 86 * scale;
+  ctx.textAlign = 'left';
+  ctx.fillText('SUPERFICIE ÚTIL TOTAL:', cardInnerPadX, row2Y);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${grandTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row2Y);
 
   ctx.textAlign = 'left';
 
