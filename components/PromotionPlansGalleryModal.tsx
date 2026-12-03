@@ -1,12 +1,15 @@
-import React, { useState, useEffect } from 'react';
-import { Promotion, PromotionPlan } from '../types';
+import React, { useState, useEffect, useRef } from 'react';
+import { Promotion, PromotionPlan, PlanOrientation } from '../types';
 import {
   getPromotions,
   getPlansByPromotion,
   deletePlan,
-  fetchPlanFileAsObject
+  fetchPlanFileAsObject,
+  updatePlanLocationAndOrientation,
+  fetchLocationPlanDataUrl
 } from '../services/promotionService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
+import { PLAN_ORIENTATIONS, getOrientationInfo, convertLocationPlanBlobToDataUrl } from '../services/orientationHelper';
 
 interface PromotionPlansGalleryModalProps {
   isOpen: boolean;
@@ -14,6 +17,7 @@ interface PromotionPlansGalleryModalProps {
   onSelectPlan: (file: File, planInfo: PromotionPlan, promotionName: string) => void;
   onOpenBatchUpload: () => void;
   onOpenBatchFurnish?: (plans: PromotionPlan[]) => void;
+  onPlanUpdated?: (updatedPlan: PromotionPlan) => void;
   activePromotionId?: string;
 }
 
@@ -23,6 +27,7 @@ export function PromotionPlansGalleryModal({
   onSelectPlan,
   onOpenBatchUpload,
   onOpenBatchFurnish,
+  onPlanUpdated,
   activePromotionId
 }: PromotionPlansGalleryModalProps) {
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -36,6 +41,23 @@ export function PromotionPlansGalleryModal({
   const [onlyFurnishedFilter, setOnlyFurnishedFilter] = useState<boolean>(false);
   const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false);
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
+
+  // Estado del editor individual de Ubicación (PDF planta con sombra) + Orientación
+  const [editingPlan, setEditingPlan] = useState<PromotionPlan | null>(null);
+  const [editOrientation, setEditOrientation] = useState<PlanOrientation | ''>('');
+  const [editLocationFile, setEditLocationFile] = useState<File | null>(null);
+  const [editReusePlan, setEditReusePlan] = useState<{
+    filename: string;
+    filePath: string;
+    storageUrl: string;
+    mimeType: string;
+  } | null>(null);
+  const [editClearLocation, setEditClearLocation] = useState<boolean>(false);
+  const [editPreviewDataUrl, setEditPreviewDataUrl] = useState<string | null>(null);
+  const [isLoadingEditPreview, setIsLoadingEditPreview] = useState<boolean>(false);
+  const [isSavingLocationMeta, setIsSavingLocationMeta] = useState<boolean>(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const locationFileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (isOpen && isSupabaseConfigured) {
@@ -151,6 +173,116 @@ export function PromotionPlansGalleryModal({
       alert(`Error al eliminar plano: ${err.message || 'Error'}`);
     }
   };
+
+  const handleOpenLocationEditor = async (e: React.MouseEvent, plan: PromotionPlan) => {
+    e.stopPropagation();
+    setEditingPlan(plan);
+    setEditOrientation((plan.orientation as PlanOrientation) || '');
+    setEditLocationFile(null);
+    setEditReusePlan(null);
+    setEditClearLocation(false);
+    setEditPreviewDataUrl(null);
+    setEditError(null);
+
+    if (plan.location_plan_storage_url || plan.location_plan_file_path) {
+      setIsLoadingEditPreview(true);
+      try {
+        const previewUrl = await fetchLocationPlanDataUrl(plan);
+        setEditPreviewDataUrl(previewUrl);
+      } catch (err: any) {
+        console.warn('No se pudo previsualizar plano de ubicación actual:', err);
+      } finally {
+        setIsLoadingEditPreview(false);
+      }
+    }
+  };
+
+  const handleLocationFileChosen = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setEditLocationFile(file);
+    setEditReusePlan(null);
+    setEditClearLocation(false);
+    setEditError(null);
+    setIsLoadingEditPreview(true);
+    try {
+      const dataUrl = await convertLocationPlanBlobToDataUrl(file, file.type, file.name);
+      setEditPreviewDataUrl(dataUrl);
+    } catch (err: any) {
+      setEditError(`No se pudo previsualizar el archivo: ${err.message || 'Formato no soportado'}`);
+    } finally {
+      setIsLoadingEditPreview(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSelectExistingLocationPlan = async (ref: {
+    filename: string;
+    filePath: string;
+    storageUrl: string;
+    mimeType: string;
+  }) => {
+    setEditLocationFile(null);
+    setEditReusePlan(ref);
+    setEditClearLocation(false);
+    setEditError(null);
+    setIsLoadingEditPreview(true);
+    try {
+      const previewUrl = await fetchLocationPlanDataUrl({
+        location_plan_filename: ref.filename,
+        location_plan_file_path: ref.filePath,
+        location_plan_storage_url: ref.storageUrl,
+        location_plan_mime_type: ref.mimeType
+      });
+      setEditPreviewDataUrl(previewUrl);
+    } catch {
+      setEditPreviewDataUrl(null);
+    } finally {
+      setIsLoadingEditPreview(false);
+    }
+  };
+
+  const handleSaveLocationAndOrientation = async () => {
+    if (!editingPlan) return;
+    setIsSavingLocationMeta(true);
+    setEditError(null);
+    try {
+      const updated = await updatePlanLocationAndOrientation({
+        planId: editingPlan.id,
+        promotionId: editingPlan.promotion_id,
+        orientation: editOrientation || null,
+        locationFile: editLocationFile,
+        reuseLocationPlan: editReusePlan,
+        clearLocationPlan: editClearLocation
+      });
+      setPlans(prev => prev.map(p => (p.id === updated.id ? { ...p, ...updated } : p)));
+      if (onPlanUpdated) {
+        onPlanUpdated(updated);
+      }
+      setEditingPlan(null);
+    } catch (err: any) {
+      setEditError(err.message || 'Error al guardar orientación y ubicación.');
+    } finally {
+      setIsSavingLocationMeta(false);
+    }
+  };
+
+  // Lista única de planos de ubicación ya subidos en esta promoción para reutilización rápida
+  const reusableLocationPlans = Array.from(
+    new Map(
+      plans
+        .filter(p => p.location_plan_file_path && p.location_plan_storage_url)
+        .map(p => [
+          p.location_plan_file_path!,
+          {
+            filename: p.location_plan_filename || 'ubicacion.pdf',
+            filePath: p.location_plan_file_path!,
+            storageUrl: p.location_plan_storage_url!,
+            mimeType: p.location_plan_mime_type || 'application/pdf'
+          }
+        ])
+    ).values()
+  );
 
   // Filtrado
   const portalsList = Array.from(new Set(plans.map(p => p.portal))).filter(Boolean);
@@ -499,6 +631,22 @@ export function PromotionPlansGalleryModal({
                               : 'Amueblado'}
                           </span>
                         )}
+                        {plan.orientation && (
+                          <span
+                            className="px-2 py-0.5 rounded-md bg-[#0F2338] text-[10px] font-bold text-white shadow-2xs"
+                            title={`Orientación: ${getOrientationInfo(plan.orientation)?.label || plan.orientation}`}
+                          >
+                            {getOrientationInfo(plan.orientation)?.shortLabel || plan.orientation}
+                          </span>
+                        )}
+                        {plan.location_plan_storage_url && (
+                          <span
+                            className="px-2 py-0.5 rounded-md bg-teal-600 text-[10px] font-bold text-white shadow-2xs"
+                            title={`Ubicación asociada: ${plan.location_plan_filename || 'PDF'}`}
+                          >
+                            Planta ✓
+                          </span>
+                        )}
                       </div>
 
                       {/* Botón borrar (solo si no está en modo selección) */}
@@ -538,10 +686,26 @@ export function PromotionPlansGalleryModal({
                         </div>
                       </div>
 
-                      <div className="mt-3 pt-2 border-t border-stone-100 flex items-center justify-between text-[10px] text-slate-500">
-                        <span>
-                          {plan.file_size ? `${(plan.file_size / 1024).toFixed(0)} KB` : ''}
-                        </span>
+                      <div className="mt-3 pt-2 border-t border-stone-100 flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                        {!isSelectionMode ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleOpenLocationEditor(e, plan)}
+                            className={`px-2 py-1 rounded-md font-bold transition flex items-center gap-1 cursor-pointer border ${
+                              plan.location_plan_storage_url || plan.orientation
+                                ? 'bg-sky-50 text-[#0F2338] border-sky-200 hover:bg-sky-100'
+                                : 'bg-stone-50 text-slate-600 border-stone-200 hover:bg-stone-100 hover:text-[#0F2338]'
+                            }`}
+                            title="Asociar plano con sombra y orientación"
+                          >
+                            <span className="material-symbols-outlined text-[13px]">explore</span>
+                            <span>{plan.location_plan_storage_url || plan.orientation ? 'Editar ubic.' : '+ Ubicación'}</span>
+                          </button>
+                        ) : (
+                          <span>
+                            {plan.file_size ? `${(plan.file_size / 1024).toFixed(0)} KB` : ''}
+                          </span>
+                        )}
                         <span className={`font-bold transition-transform flex items-center gap-1 ${
                           isSelectionMode
                             ? isSelected ? 'text-amber-600' : 'text-slate-400'
@@ -569,6 +733,216 @@ export function PromotionPlansGalleryModal({
             Cerrar
           </button>
         </div>
+
+        {/* Sub-modal para asociar Plano de Planta con Sombra (PDF) y Orientación */}
+        {editingPlan && (
+          <div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4"
+            onClick={() => !isSavingLocationMeta && setEditingPlan(null)}
+          >
+            <div
+              className="bg-white rounded-2xl shadow-2xl border border-stone-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="px-6 py-4 bg-[#0F2338] text-white flex items-center justify-between">
+                <div>
+                  <h3 className="text-base font-bold">Ubicación en Planta y Orientación</h3>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    {editingPlan.portal} {editingPlan.unit_identifier ? `· ${editingPlan.unit_identifier}` : ''} · {editingPlan.original_filename}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSavingLocationMeta}
+                  onClick={() => setEditingPlan(null)}
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[20px]">close</span>
+                </button>
+              </div>
+
+              <div className="p-6 overflow-y-auto space-y-5">
+                {editError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium">
+                    {editError}
+                  </div>
+                )}
+
+                {/* Selector de Orientación */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      1. Orientación de la vivienda
+                    </label>
+                    {editOrientation && (
+                      <button
+                        type="button"
+                        onClick={() => setEditOrientation('')}
+                        className="text-[11px] font-semibold text-slate-400 hover:text-rose-600 cursor-pointer"
+                      >
+                        Limpiar
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-4 gap-2">
+                    {PLAN_ORIENTATIONS.map((ori) => {
+                      const active = editOrientation === ori.value;
+                      return (
+                        <button
+                          key={ori.value}
+                          type="button"
+                          onClick={() => setEditOrientation(ori.value)}
+                          className={`px-3 py-2 rounded-xl border text-xs font-bold transition flex items-center justify-between cursor-pointer ${
+                            active
+                              ? 'bg-[#0F2338] text-white border-[#0F2338] shadow-sm'
+                              : 'bg-white text-slate-700 border-stone-200 hover:border-[#0F2338]/50 hover:bg-stone-50'
+                          }`}
+                        >
+                          <span>{ori.label}</span>
+                          <span className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded ${
+                            active ? 'bg-white/15 text-white' : 'bg-stone-100 text-slate-500'
+                          }`}>
+                            {ori.shortLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Subida / Asociación de PDF de Planta con Sombra */}
+                <div className="space-y-3 pt-2 border-t border-stone-200">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                      2. Plano de planta con sombra de la vivienda (PDF o Imagen)
+                    </label>
+                    {(editPreviewDataUrl || editingPlan.location_plan_storage_url) && !editClearLocation && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditLocationFile(null);
+                          setEditReusePlan(null);
+                          setEditClearLocation(true);
+                          setEditPreviewDataUrl(null);
+                        }}
+                        className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                      >
+                        Quitar plano asociado
+                      </button>
+                    )}
+                  </div>
+
+                  <input
+                    ref={locationFileInputRef}
+                    type="file"
+                    accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+                    onChange={handleLocationFileChosen}
+                    className="hidden"
+                  />
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+                    <button
+                      type="button"
+                      onClick={() => locationFileInputRef.current?.click()}
+                      className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-stone-300 hover:border-[#0F2338] hover:bg-sky-50/40 transition text-center gap-2 cursor-pointer"
+                    >
+                      <span className="material-symbols-outlined text-[32px] text-[#0F2338]">upload_file</span>
+                      <div className="text-xs font-bold text-slate-800">
+                        {editLocationFile
+                          ? `Archivo seleccionado: ${editLocationFile.name}`
+                          : 'Subir PDF o imagen de ubicación'}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Acepta tus PDF con la vivienda sombreada (página 1)
+                      </div>
+                    </button>
+
+                    <div className="rounded-xl border border-stone-200 bg-stone-50 flex items-center justify-center p-3 min-h-[140px] relative overflow-hidden">
+                      {isLoadingEditPreview ? (
+                        <div className="flex flex-col items-center gap-1.5 text-slate-500 text-xs">
+                          <span className="material-symbols-outlined animate-spin text-[22px]">progress_activity</span>
+                          <span>Procesando vista previa del PDF...</span>
+                        </div>
+                      ) : editPreviewDataUrl ? (
+                        <img
+                          src={editPreviewDataUrl}
+                          alt="Vista previa plano con sombra"
+                          className="max-h-[150px] max-w-full object-contain mix-blend-multiply"
+                        />
+                      ) : (
+                        <span className="text-xs text-slate-400 text-center px-4">
+                          Sin plano de ubicación asociado todavía
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Reutilizar PDF ya subido a otro plano de la promoción */}
+                  {reusableLocationPlans.length > 0 && (
+                    <div className="pt-1">
+                      <span className="text-[11px] font-semibold text-slate-500 block mb-1.5">
+                        O reutilizar un PDF ya subido en esta promoción:
+                      </span>
+                      <div className="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                        {reusableLocationPlans.map((ref) => {
+                          const isCurrent =
+                            !editLocationFile &&
+                            !editClearLocation &&
+                            ((editReusePlan && editReusePlan.filePath === ref.filePath) ||
+                              (!editReusePlan && editingPlan.location_plan_file_path === ref.filePath));
+                          return (
+                            <button
+                              key={ref.filePath}
+                              type="button"
+                              onClick={() => handleSelectExistingLocationPlan(ref)}
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition truncate max-w-[230px] cursor-pointer ${
+                                isCurrent
+                                  ? 'bg-teal-600 text-white border-teal-600'
+                                  : 'bg-white text-slate-700 border-stone-200 hover:border-teal-500'
+                              }`}
+                              title={ref.filename}
+                            >
+                              {ref.filename}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="px-6 py-4 bg-stone-50 border-t border-stone-200 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={isSavingLocationMeta}
+                  onClick={() => setEditingPlan(null)}
+                  className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-stone-200/70 transition cursor-pointer"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  disabled={isSavingLocationMeta}
+                  onClick={handleSaveLocationAndOrientation}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[#0F2338] hover:bg-[#1a3656] text-white shadow-sm transition flex items-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  {isSavingLocationMeta ? (
+                    <>
+                      <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
+                      <span>Guardando...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="material-symbols-outlined text-[16px]">save</span>
+                      <span>Guardar en Supabase</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

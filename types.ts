@@ -195,6 +195,16 @@ export interface FurnitureItem {
 
 export type BrochureTemplate = 'lubens_arroyo_white' | 'lubens_navy_sidebar';
 
+export type PlanOrientation =
+  | 'NORTE'
+  | 'NORESTE'
+  | 'ESTE'
+  | 'SURESTE'
+  | 'SUR'
+  | 'SUROESTE'
+  | 'OESTE'
+  | 'NOROESTE';
+
 export interface RenderConfig {
   // 1. General
   cameraAngle: CameraAngle;
@@ -227,6 +237,7 @@ export interface RenderConfig {
   commercialAgencyLogo?: string;         // Logo de la comercializadora con etiqueta COMERCIALIZA (base64 o URL)
   agencyPhone?: string;                  // Teléfono de contacto de la comercializadora (por defecto "983 34 21 32")
   unitIdentifier?: string;               // Identificador de la vivienda (PORTAL - PISO - LETRA)
+  orientation?: PlanOrientation;         // Orientación de la vivienda (NORTE, SUR, ESTE, OESTE, NORESTE, NOROESTE, SURESTE, SUROESTE)
   customTotalUsefulArea?: number;        // Superficie útil total personalizada / manual (si no se define, se calcula sumando las estancias)
   brochureTemplate?: BrochureTemplate;   // Plantilla de diseño de la ficha comercial ('lubens_arroyo_white' o 'lubens_navy_sidebar')
   brochurePlanScale?: number;            // Escala / tamaño del plano dentro de la ficha (0.8 a 1.6, por defecto 1.25)
@@ -298,6 +309,11 @@ export interface PromotionPlan {
   file_size?: number;
   num_pages?: number;
   useful_area?: number;
+  orientation?: PlanOrientation | null;
+  location_plan_filename?: string | null;
+  location_plan_file_path?: string | null;
+  location_plan_storage_url?: string | null;
+  location_plan_mime_type?: string | null;
   metadata?: Record<string, any>;
   created_at?: string;
 }

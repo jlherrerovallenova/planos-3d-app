@@ -46,7 +46,16 @@ import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryMo
 import { BatchFurnishModal, BatchRenderResultItem } from './components/BatchFurnishModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
-import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject, fetchRenderBlob, getPlanById } from './services/promotionService';
+import {
+  saveRenderToPlan,
+  savePlanRoomsAndConfig,
+  fetchPlanFileAsObject,
+  fetchRenderBlob,
+  getPlanById,
+  fetchLocationPlanDataUrl,
+  updatePlanLocationAndOrientation
+} from './services/promotionService';
+import { convertLocationPlanBlobToDataUrl } from './services/orientationHelper';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF, exportBatchFurnishedZip, BatchRenderImageItem } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -278,6 +287,8 @@ function App() {
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
   const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>>([]);
+  const [locationPlanSrc, setLocationPlanSrc] = useState<string | null>(null);
+  const [isLoadingLocationPlan, setIsLoadingLocationPlan] = useState<boolean>(false);
   const [cloudRefreshTrigger, setCloudRefreshTrigger] = useState<number>(0);
   const planSelectionSeqRef = useRef<number>(0);
   const [totalFurnishedCount, setTotalFurnishedCount] = useState<number>(0);
@@ -907,12 +918,34 @@ function App() {
       ...prev,
       ...rawMetaConfig,
       unitIdentifier: `${freshPlan.portal}${freshPlan.unit_identifier ? ` - ${freshPlan.unit_identifier}` : ''} (${freshPlan.typology})`,
+      orientation: freshPlan.orientation || rawMetaConfig.orientation || undefined,
       roomMarkers: freshMarkers,
       customTotalUsefulArea:
         typeof rawMetaConfig.customTotalUsefulArea === 'number'
           ? rawMetaConfig.customTotalUsefulArea
           : undefined
     }));
+
+    // Cargar plano de planta con sombra asociado si existe
+    setLocationPlanSrc(null);
+    const loadLocationPlanTask = async () => {
+      if (!freshPlan.location_plan_storage_url && !freshPlan.location_plan_file_path) {
+        return;
+      }
+      setIsLoadingLocationPlan(true);
+      try {
+        const locUrl = await fetchLocationPlanDataUrl(freshPlan);
+        if (planSelectionSeqRef.current === seq) {
+          setLocationPlanSrc(locUrl);
+        }
+      } catch (locErr) {
+        console.warn('No se pudo cargar el plano de ubicación con sombra:', locErr);
+      } finally {
+        if (planSelectionSeqRef.current === seq) {
+          setIsLoadingLocationPlan(false);
+        }
+      }
+    };
 
     const savedRendersList = Array.isArray(savedMeta.renders) && savedMeta.renders.length > 0
       ? savedMeta.renders
@@ -959,6 +992,7 @@ function App() {
 
     await Promise.all([
       loadSavedRenderTask(),
+      loadLocationPlanTask(),
       processUploadedFile(file, freshMarkers, hasSavedRender, seq)
     ]);
   };
@@ -2566,6 +2600,57 @@ function App() {
               onChangeUnitIdentifier={(val) =>
                 setConfig((prev) => ({ ...prev, unitIdentifier: val }))
               }
+              orientation={config.orientation || ''}
+              onChangeOrientation={async (val) => {
+                setConfig((prev) => ({ ...prev, orientation: val }));
+                if (activePlanId && activePromotionId) {
+                  try {
+                    await updatePlanLocationAndOrientation({
+                      planId: activePlanId,
+                      promotionId: activePromotionId,
+                      orientation: val || null
+                    });
+                  } catch (err) {
+                    console.warn('No se pudo guardar orientación en Supabase:', err);
+                  }
+                }
+              }}
+              locationPlanSrc={locationPlanSrc}
+              isLoadingLocationPlan={isLoadingLocationPlan}
+              onUploadLocationPlan={async (locFile) => {
+                setIsLoadingLocationPlan(true);
+                try {
+                  const dataUrl = await convertLocationPlanBlobToDataUrl(locFile, locFile.type, locFile.name);
+                  setLocationPlanSrc(dataUrl);
+                  if (activePlanId && activePromotionId) {
+                    await updatePlanLocationAndOrientation({
+                      planId: activePlanId,
+                      promotionId: activePromotionId,
+                      locationFile: locFile
+                    });
+                    setCloudSaveMessage('Plano de ubicación guardado en Supabase');
+                    setTimeout(() => setCloudSaveMessage(null), 3000);
+                  }
+                } catch (err: any) {
+                  alert(`Error al procesar/guardar plano de ubicación: ${err.message || 'Error'}`);
+                } finally {
+                  setIsLoadingLocationPlan(false);
+                }
+              }}
+              onClearLocationPlan={async () => {
+                setLocationPlanSrc(null);
+                if (activePlanId && activePromotionId) {
+                  try {
+                    await updatePlanLocationAndOrientation({
+                      planId: activePlanId,
+                      promotionId: activePromotionId,
+                      clearLocationPlan: true
+                    });
+                  } catch (err) {
+                    console.warn('Error al limpiar plano de ubicación en Supabase:', err);
+                  }
+                }
+              }}
               brochureTemplate={config.brochureTemplate || 'lubens_navy_sidebar'}
               brochurePlanScale={config.brochurePlanScale || 1.25}
               onChangeBrochurePlanScale={(val) => setConfig((prev) => ({ ...prev, brochurePlanScale: val }))}
@@ -2583,6 +2668,8 @@ function App() {
                   imageSrc: `data:${activeImg.mimeType};base64,${activeImg.base64}`,
                   projectTitle,
                   unitIdentifier: config.unitIdentifier,
+                  orientation: config.orientation,
+                  locationPlanSrc,
                   markers: config.roomMarkers || [],
                   customTotalUsefulArea: config.customTotalUsefulArea,
                   planScale: config.brochurePlanScale || 1.25,
@@ -2602,9 +2689,11 @@ function App() {
                   imageSrc: `data:${activeImg.mimeType};base64,${activeImg.base64}`,
                   projectTitle,
                   unitIdentifier: config.unitIdentifier,
+                  orientation: config.orientation,
+                  locationPlanSrc,
                   markers: config.roomMarkers || [],
                   customTotalUsefulArea: config.customTotalUsefulArea,
-            planScale: config.brochurePlanScale || 1.25,
+                  planScale: config.brochurePlanScale || 1.25,
                   brochureTemplate: config.brochureTemplate || 'lubens_navy_sidebar',
                   markerBadgeColor: config.markerBadgeColor,
                   promotionLogo: config.promotionLogo,
@@ -2707,6 +2796,8 @@ function App() {
             onSelectVersion={handleRestoreVersion}
             projectTitle={projectTitle}
             unitIdentifier={config.unitIdentifier || 'Portal 9 · Letra A'}
+            orientation={config.orientation}
+            locationPlanSrc={locationPlanSrc}
             brochureTemplate={config.brochureTemplate || 'lubens_navy_sidebar'}
             furnitureItems={furnitureItems}
             selectedFurnitureId={selectedFurnitureId}
@@ -2794,6 +2885,24 @@ function App() {
         onClose={() => setIsGalleryOpen(false)}
         activePromotionId={activePromotionId}
         onSelectPlan={handleSelectPlanFromSupabase}
+        onPlanUpdated={async (updatedPlan) => {
+          if (updatedPlan.id === activePlanId) {
+            setConfig((prev) => ({
+              ...prev,
+              orientation: updatedPlan.orientation || undefined
+            }));
+            if (updatedPlan.location_plan_storage_url || updatedPlan.location_plan_file_path) {
+              try {
+                const locUrl = await fetchLocationPlanDataUrl(updatedPlan);
+                setLocationPlanSrc(locUrl);
+              } catch {
+                setLocationPlanSrc(null);
+              }
+            } else {
+              setLocationPlanSrc(null);
+            }
+          }
+        }}
         onOpenBatchUpload={() => {
           setIsGalleryOpen(false);
           setIsBatchUploadOpen(true);

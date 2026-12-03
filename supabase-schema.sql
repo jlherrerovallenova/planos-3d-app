@@ -33,6 +33,16 @@ CREATE TABLE IF NOT EXISTS public.plans (
     file_size BIGINT,
     num_pages INTEGER DEFAULT 1,
     useful_area NUMERIC(6,2),
+    orientation TEXT CHECK (
+        orientation IS NULL OR orientation IN (
+            'NORTE', 'SUR', 'ESTE', 'OESTE',
+            'NORESTE', 'NOROESTE', 'SURESTE', 'SUROESTE'
+        )
+    ),
+    location_plan_filename TEXT,
+    location_plan_file_path TEXT,
+    location_plan_storage_url TEXT,
+    location_plan_mime_type TEXT,
     metadata JSONB DEFAULT '{}'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -41,6 +51,7 @@ CREATE TABLE IF NOT EXISTS public.plans (
 CREATE INDEX IF NOT EXISTS idx_plans_promotion_id ON public.plans(promotion_id);
 CREATE INDEX IF NOT EXISTS idx_plans_portal ON public.plans(portal);
 CREATE INDEX IF NOT EXISTS idx_plans_typology ON public.plans(typology);
+CREATE INDEX IF NOT EXISTS idx_plans_orientation ON public.plans(orientation);
 
 -- 4. Habilitar Row Level Security (RLS)
 ALTER TABLE public.promotions ENABLE ROW LEVEL SECURITY;

@@ -1,4 +1,5 @@
 import { parseNavyBrochureTitles } from './navyTitleHelper';
+import { getOrientationInfo } from './orientationHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
 import { DEFAULT_PROMOTION_LOGO_NAVY } from './defaultPromotionLogo';
@@ -7,9 +8,22 @@ import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 
+function loadOptionalPdfImage(src?: string | null): Promise<HTMLImageElement | null> {
+  if (!src) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const el = new Image();
+    el.crossOrigin = 'anonymous';
+    el.onload = () => resolve(el);
+    el.onerror = () => resolve(null);
+    el.src = src;
+  });
+}
+
 export async function exportNavySidebarBrochurePDF({
   imageSrc,
   unitIdentifier = 'Portal 9 · Letra A',
+  orientation,
+  locationPlanSrc,
   markers = [],
   customTotalUsefulArea,
   agencyPhone = '983 34 21 32',
@@ -18,12 +32,15 @@ export async function exportNavySidebarBrochurePDF({
 }: {
   imageSrc: string;
   unitIdentifier?: string;
+  orientation?: string | null;
+  locationPlanSrc?: string | null;
   markers: any[];
   customTotalUsefulArea?: number;
   agencyPhone?: string | null;
   filename?: string;
   planScale?: number;
 }): Promise<boolean> {
+  const locImgEl = await loadOptionalPdfImage(locationPlanSrc);
   return new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
@@ -255,6 +272,76 @@ export async function exportNavySidebarBrochurePDF({
           doc.setTextColor(255, 255, 255);
           doc.text(String(idx + 1), pinX, pinY + 0.7, { align: 'center' });
         });
+
+        // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
+        const locRightX = pageWidth - 6;
+        const locTopY = 5.5;
+        let locBottomY = locTopY;
+        let locCenterX = locRightX - 18;
+
+        if (locationPlanSrc && locImgEl && (locImgEl.naturalWidth || locImgEl.width) > 0) {
+          try {
+            const locW = locImgEl.naturalWidth || locImgEl.width;
+            const locH = locImgEl.naturalHeight || locImgEl.height;
+            const locAspect = locW / locH;
+            const maxLocW = 49; // mm
+            const maxLocH = 29; // mm
+
+            let drawLocW = maxLocW;
+            let drawLocH = drawLocW / locAspect;
+            if (drawLocH > maxLocH) {
+              drawLocH = maxLocH;
+              drawLocW = drawLocH * locAspect;
+            }
+            const locX = locRightX - drawLocW;
+            const locY = locTopY;
+            const isLocPng = locationPlanSrc.startsWith('data:image/png') || !locationPlanSrc.startsWith('data:image/jpeg');
+            doc.addImage(locationPlanSrc, isLocPng ? 'PNG' : 'JPEG', locX, locY, drawLocW, drawLocH, undefined, 'FAST');
+
+            locBottomY = locY + drawLocH + 2.2;
+            locCenterX = locX + drawLocW / 2;
+          } catch {}
+        }
+
+        const oriInfo = getOrientationInfo(orientation);
+        if (oriInfo) {
+          const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
+          doc.setFont(fontMain, 'bold');
+          doc.setFontSize(6.2);
+          const textW = doc.getTextWidth(badgeText);
+          const compassR = 1.6;
+          const gap = 1.6;
+          const padX = 2.6;
+          const pillW = padX * 2 + compassR * 2 + gap + textW;
+          const pillH = 5.2;
+          const pillX = Math.min(locRightX - pillW, locCenterX - pillW / 2);
+          const pillY = locBottomY;
+
+          doc.setFillColor(243, 246, 250);
+          doc.setDrawColor(200, 210, 224);
+          doc.setLineWidth(0.25);
+          doc.roundedRect(pillX, pillY, pillW, pillH, pillH / 2, pillH / 2, 'FD');
+
+          const cx = pillX + padX + compassR;
+          const cy = pillY + pillH / 2;
+          doc.setDrawColor(15, 35, 56);
+          doc.setLineWidth(0.3);
+          doc.circle(cx, cy, compassR, 'S');
+
+          // Aguja de brújula apuntando a angleDeg (0° = arriba / Norte)
+          const rad = ((oriInfo.angleDeg - 90) * Math.PI) / 180;
+          const tipX = cx + Math.cos(rad) * (compassR * 0.85);
+          const tipY = cy + Math.sin(rad) * (compassR * 0.85);
+          const tailX = cx - Math.cos(rad) * (compassR * 0.65);
+          const tailY = cy - Math.sin(rad) * (compassR * 0.65);
+          doc.setLineWidth(0.45);
+          doc.line(tailX, tailY, tipX, tipY);
+          doc.setFillColor(15, 35, 56);
+          doc.circle(tipX, tipY, 0.35, 'F');
+
+          doc.setTextColor(15, 35, 56);
+          doc.text(badgeText, pillX + padX + compassR * 2 + gap, cy + 0.7, { align: 'left' });
+        }
 
         // 4. Pie de página inferior derecho (texto en una línea + logo ampliado)
         const rightEdgeX = pageWidth - planPad;

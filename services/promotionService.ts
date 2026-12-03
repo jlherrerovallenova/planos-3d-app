@@ -1,5 +1,6 @@
 import { supabase, BUCKET_NAME, isSupabaseConfigured } from './supabaseClient';
-import { Promotion, PromotionPlan, BatchUploadPlanItem } from '../types';
+import { Promotion, PromotionPlan, BatchUploadPlanItem, PlanOrientation } from '../types';
+import { convertLocationPlanBlobToDataUrl } from './orientationHelper';
 
 /**
  * Obtiene la lista completa de promociones ordenadas por fecha reciente.
@@ -483,15 +484,34 @@ export async function savePlanRoomsAndConfig(params: {
     updatedAt: new Date().toISOString()
   };
 
-  const { data: updatedRow, error: updateError } = await supabase
+  const updatePayload: Record<string, any> = {
+    metadata: newMeta,
+    ...(totalUseful > 0 ? { useful_area: Math.round(totalUseful * 100) / 100 } : {}),
+    ...(params.config && 'orientation' in params.config
+      ? { orientation: params.config.orientation || null }
+      : {})
+  };
+
+  let { data: updatedRow, error: updateError } = await supabase
     .from('plans')
-    .update({
-      metadata: newMeta,
-      ...(totalUseful > 0 ? { useful_area: Math.round(totalUseful * 100) / 100 } : {})
-    })
+    .update(updatePayload)
     .eq('id', params.planId)
     .select('id, metadata')
     .maybeSingle();
+
+  // Si la columna orientation aún no existe en Supabase (SQL pendiente), reintentar sin ella
+  if (updateError && 'orientation' in updatePayload && String(updateError.message || '').includes('orientation')) {
+    const fallbackPayload = { ...updatePayload };
+    delete fallbackPayload.orientation;
+    const retry = await supabase
+      .from('plans')
+      .update(fallbackPayload)
+      .eq('id', params.planId)
+      .select('id, metadata')
+      .maybeSingle();
+    updatedRow = retry.data;
+    updateError = retry.error;
+  }
 
   if (updateError) {
     console.error('Error al actualizar estancias en base de datos:', updateError);
@@ -501,4 +521,137 @@ export async function savePlanRoomsAndConfig(params: {
     throw new Error('No se pudieron guardar las estancias en Supabase (0 filas actualizadas). Verifica la política RLS de UPDATE en public.plans.');
   }
 }
+
+/**
+ * Actualiza la orientación y/o el plano de planta con sombra asociado a una vivienda.
+ */
+export async function updatePlanLocationAndOrientation(params: {
+  planId: string;
+  promotionId: string;
+  orientation?: PlanOrientation | null;
+  locationFile?: File | null;
+  reuseLocationPlan?: {
+    filename: string;
+    filePath: string;
+    storageUrl: string;
+    mimeType: string;
+  } | null;
+  clearLocationPlan?: boolean;
+}): Promise<PromotionPlan> {
+  if (!supabase) throw new Error('Supabase no está configurado');
+
+  const updates: Record<string, any> = {};
+
+  if (params.orientation !== undefined) {
+    updates.orientation = params.orientation || null;
+  }
+
+  if (params.clearLocationPlan) {
+    updates.location_plan_filename = null;
+    updates.location_plan_file_path = null;
+    updates.location_plan_storage_url = null;
+    updates.location_plan_mime_type = null;
+  } else if (params.locationFile) {
+    const sanitizedName = params.locationFile.name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9._-]/g, '_');
+    const filePath = `${params.promotionId}/location-plans/${Date.now()}_${sanitizedName}`;
+    const mimeType =
+      params.locationFile.type ||
+      (sanitizedName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/png');
+
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET_NAME)
+      .upload(filePath, params.locationFile, {
+        cacheControl: '3600',
+        upsert: true,
+        contentType: mimeType
+      });
+
+    if (uploadError) {
+      console.error('Error subiendo plano de ubicación a Storage:', uploadError);
+      throw uploadError;
+    }
+
+    const { data: urlData } = supabase.storage.from(BUCKET_NAME).getPublicUrl(filePath);
+
+    updates.location_plan_filename = params.locationFile.name;
+    updates.location_plan_file_path = filePath;
+    updates.location_plan_storage_url = urlData.publicUrl;
+    updates.location_plan_mime_type = mimeType;
+  } else if (params.reuseLocationPlan) {
+    updates.location_plan_filename = params.reuseLocationPlan.filename;
+    updates.location_plan_file_path = params.reuseLocationPlan.filePath;
+    updates.location_plan_storage_url = params.reuseLocationPlan.storageUrl;
+    updates.location_plan_mime_type = params.reuseLocationPlan.mimeType;
+  }
+
+  const { data: updatedPlan, error: updateError } = await supabase
+    .from('plans')
+    .update(updates)
+    .eq('id', params.planId)
+    .select('*')
+    .maybeSingle();
+
+  if (updateError) {
+    const msg = String(updateError.message || '');
+    if (msg.includes('column') && (msg.includes('orientation') || msg.includes('location_plan_'))) {
+      throw new Error(
+        'Faltan las columnas en Supabase. Ejecuta primero el SQL de migración (orientation y location_plan_*) en tu SQL Editor de Supabase.'
+      );
+    }
+    throw updateError;
+  }
+
+  if (!updatedPlan) {
+    throw new Error('Supabase no permitió actualizar la vivienda (0 filas modificadas). Revisa las políticas RLS.');
+  }
+
+  return updatedPlan;
+}
+
+/**
+ * Descarga el plano de ubicación con sombra (PDF o imagen) de una vivienda
+ * y lo convierte a un Data URL PNG recortado y listo para la ficha.
+ */
+export async function fetchLocationPlanDataUrl(plan: {
+  location_plan_file_path?: string | null;
+  location_plan_storage_url?: string | null;
+  location_plan_mime_type?: string | null;
+  location_plan_filename?: string | null;
+}): Promise<string | null> {
+  const filePath = plan.location_plan_file_path;
+  const storageUrl = plan.location_plan_storage_url;
+  if (!filePath && !storageUrl) return null;
+
+  let blob: Blob | null = null;
+  if (supabase && filePath) {
+    try {
+      const { data, error } = await supabase.storage.from(BUCKET_NAME).download(filePath);
+      if (!error && data) {
+        blob = data;
+      }
+    } catch (err) {
+      console.warn('Error descargando plano de ubicación desde storage, usando URL pública:', err);
+    }
+  }
+
+  if (!blob && storageUrl) {
+    const resp = await fetch(storageUrl);
+    if (!resp.ok) {
+      throw new Error(`No se pudo descargar el plano de ubicación (${resp.status})`);
+    }
+    blob = await resp.blob();
+  }
+
+  if (!blob) return null;
+
+  return convertLocationPlanBlobToDataUrl(
+    blob,
+    plan.location_plan_mime_type,
+    plan.location_plan_filename
+  );
+}
+
 

@@ -1,11 +1,18 @@
-import React from 'react';
-import { RoomMarker, BrochureTemplate } from '../../types';
+import React, { useRef } from 'react';
+import { RoomMarker, BrochureTemplate, PlanOrientation } from '../../types';
+import { PLAN_ORIENTATIONS } from '../../services/orientationHelper';
 
 interface TabFichaProps {
   projectTitle: string;
   onChangeProjectTitle: (val: string) => void;
   unitIdentifier: string;
   onChangeUnitIdentifier: (val: string) => void;
+  orientation?: PlanOrientation | '';
+  onChangeOrientation?: (val: PlanOrientation | undefined) => void;
+  locationPlanSrc?: string | null;
+  onUploadLocationPlan?: (file: File) => void;
+  onClearLocationPlan?: () => void;
+  isLoadingLocationPlan?: boolean;
   brochureTemplate?: BrochureTemplate;
   onChangeBrochureTemplate?: (val: BrochureTemplate) => void;
   brochurePlanScale?: number;
@@ -29,6 +36,12 @@ export function TabFicha({
   onChangeProjectTitle,
   unitIdentifier,
   onChangeUnitIdentifier,
+  orientation = '',
+  onChangeOrientation,
+  locationPlanSrc,
+  onUploadLocationPlan,
+  onClearLocationPlan,
+  isLoadingLocationPlan = false,
   brochureTemplate = 'lubens_navy_sidebar',
   onChangeBrochureTemplate,
   brochurePlanScale = 1.25,
@@ -46,6 +59,7 @@ export function TabFicha({
   onExportProjectZip,
   roomMarkers
 }: TabFichaProps) {
+  const locationFileRef = useRef<HTMLInputElement>(null);
   return (
     <div className="flex flex-col gap-5 p-5 overflow-y-auto max-h-full font-sans text-slate-800">
       {/* Encabezado */}
@@ -183,6 +197,85 @@ export function TabFicha({
             className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
             placeholder="Ej. Portal 9 · Letra A"
           />
+        </div>
+
+        <div>
+          <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+            Orientación de la vivienda
+          </span>
+          <select
+            value={orientation || ''}
+            onChange={(e) =>
+              onChangeOrientation &&
+              onChangeOrientation((e.target.value || undefined) as PlanOrientation | undefined)
+            }
+            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
+          >
+            <option value="">Sin especificar</option>
+            {PLAN_ORIENTATIONS.map((ori) => (
+              <option key={ori.value} value={ori.value}>
+                {ori.label} ({ori.shortLabel})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-[11px] font-semibold text-slate-500">
+              Plano con sombra de ubicación (PDF/Img)
+            </span>
+            {locationPlanSrc && onClearLocationPlan && (
+              <button
+                type="button"
+                onClick={onClearLocationPlan}
+                className="text-[10px] font-bold text-rose-600 hover:text-rose-700 cursor-pointer"
+              >
+                Quitar
+              </button>
+            )}
+          </div>
+          <input
+            ref={locationFileRef}
+            type="file"
+            accept=".pdf,application/pdf,image/png,image/jpeg,image/webp"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f && onUploadLocationPlan) onUploadLocationPlan(f);
+              e.target.value = '';
+            }}
+            className="hidden"
+          />
+          {isLoadingLocationPlan ? (
+            <div className="w-full py-3 px-3 rounded-xl border border-slate-200 bg-slate-50 text-[11px] text-slate-500 flex items-center justify-center gap-2">
+              <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
+              <span>Procesando plano de ubicación...</span>
+            </div>
+          ) : locationPlanSrc ? (
+            <div className="rounded-xl border border-slate-200 bg-white p-2 flex items-center gap-2.5">
+              <img
+                src={locationPlanSrc}
+                alt="Ubicación en planta"
+                className="h-12 w-16 object-contain bg-slate-50 rounded border border-slate-100 shrink-0"
+              />
+              <button
+                type="button"
+                onClick={() => locationFileRef.current?.click()}
+                className="flex-1 py-1.5 px-2.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-[11px] font-bold text-slate-700 transition cursor-pointer"
+              >
+                Cambiar PDF / Imagen
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => locationFileRef.current?.click()}
+              className="w-full py-2 px-3 rounded-xl border border-dashed border-slate-300 hover:border-blue-500 hover:bg-blue-50/40 text-[11px] font-semibold text-slate-600 flex items-center justify-center gap-1.5 transition cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[15px] text-blue-600">upload_file</span>
+              <span>Subir PDF con sombra de vivienda</span>
+            </button>
+          )}
         </div>
       </div>
 

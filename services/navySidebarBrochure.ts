@@ -5,6 +5,7 @@
  */
 import { categorizeRoomsForSchedule } from './roomSorter';
 import { parseNavyBrochureTitles } from './navyTitleHelper';
+import { getOrientationInfo } from './orientationHelper';
 
 export function drawNavySidebarBrochureCanvas(
   ctx: CanvasRenderingContext2D,
@@ -13,6 +14,8 @@ export function drawNavySidebarBrochureCanvas(
   img: HTMLImageElement,
   options: {
     unitIdentifier?: string;
+    orientation?: string | null;
+    locationPlanImg?: HTMLImageElement | null;
     markers: any[];
     customTotalUsefulArea?: number;
     promotionLogo?: string | null;
@@ -32,6 +35,8 @@ export function drawNavySidebarBrochureCanvas(
 
   const {
     unitIdentifier = 'Portal 9\nLetra A',
+    orientation,
+    locationPlanImg,
     markers = [],
     customTotalUsefulArea,
     promotionLogoImg,
@@ -296,6 +301,95 @@ export function drawNavySidebarBrochureCanvas(
     ctx.textBaseline = 'middle';
     ctx.fillText(String(idx + 1), pinX, pinY + 1 * scale);
   });
+
+  // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
+  const locRightX = width - 68 * scale;
+  const locTopY = 44 * scale;
+  let locBottomY = locTopY;
+  let locCenterX = locRightX - 180 * scale;
+
+  if (locationPlanImg && (locationPlanImg.naturalWidth || locationPlanImg.width) > 0) {
+    const locW = locationPlanImg.naturalWidth || locationPlanImg.width;
+    const locH = locationPlanImg.naturalHeight || locationPlanImg.height;
+    const locAspect = locW / locH;
+    const maxLocW = 580 * scale;
+    const maxLocH = 340 * scale;
+
+    let drawLocW = maxLocW;
+    let drawLocH = drawLocW / locAspect;
+    if (drawLocH > maxLocH) {
+      drawLocH = maxLocH;
+      drawLocW = drawLocH * locAspect;
+    }
+    const locX = locRightX - drawLocW;
+    const locY = locTopY;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.drawImage(locationPlanImg, locX, locY, drawLocW, drawLocH);
+    ctx.restore();
+
+    locBottomY = locY + drawLocH + 14 * scale;
+    locCenterX = locX + drawLocW / 2;
+  }
+
+  const oriInfo = getOrientationInfo(orientation);
+  if (oriInfo) {
+    const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
+    ctx.font = '700 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
+    const textW = ctx.measureText(badgeText).width;
+    const compassR = 16 * scale;
+    const gap = 14 * scale;
+    const totalW = compassR * 2 + gap + textW;
+    const pillPadX = 24 * scale;
+    const pillW = totalW + pillPadX * 2;
+    const pillH = 52 * scale;
+    const pillX = Math.min(locRightX - pillW, locCenterX - pillW / 2);
+    const pillY = locBottomY;
+
+    ctx.fillStyle = '#F3F6FA';
+    ctx.strokeStyle = 'rgba(15, 35, 56, 0.16)';
+    ctx.lineWidth = 2 * scale;
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, pillH / 2);
+    ctx.fill();
+    ctx.stroke();
+
+    const cx = pillX + pillPadX + compassR;
+    const cy = pillY + pillH / 2;
+    ctx.strokeStyle = '#0F2338';
+    ctx.lineWidth = 2.4 * scale;
+    ctx.beginPath();
+    ctx.arc(cx, cy, compassR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate((oriInfo.angleDeg * Math.PI) / 180);
+    ctx.fillStyle = '#0F2338';
+    ctx.beginPath();
+    ctx.moveTo(0, -compassR * 0.8);
+    ctx.lineTo(compassR * 0.34, compassR * 0.1);
+    ctx.lineTo(0, -compassR * 0.12);
+    ctx.lineTo(-compassR * 0.34, compassR * 0.1);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.beginPath();
+    ctx.moveTo(0, compassR * 0.8);
+    ctx.lineTo(compassR * 0.34, -compassR * 0.05);
+    ctx.lineTo(0, compassR * 0.15);
+    ctx.lineTo(-compassR * 0.34, -compassR * 0.05);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    ctx.fillStyle = '#0F2338';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(badgeText, pillX + pillPadX + compassR * 2 + gap, cy + 1 * scale);
+  }
 
   // 4. Pie de Página Inferior Derecho (Notas Legales en una línea + Promueve ampliado)
   const rightEdgeX = boxX + boxW;

@@ -215,6 +215,8 @@ async function generateBrochureCanvas({
   agencyLogo = DEFAULT_AGENCY_LOGO,
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
+  orientation,
+  locationPlanSrc,
   customTotalUsefulArea,
   planScale = 1.25,
   brochureTemplate = 'lubens_navy_sidebar',
@@ -230,6 +232,8 @@ async function generateBrochureCanvas({
   agencyLogo?: string | null;
   agencyPhone?: string | null;
   unitIdentifier?: string;
+  orientation?: string | null;
+  locationPlanSrc?: string | null;
   customTotalUsefulArea?: number;
   planScale?: number;
   brochureTemplate?: BrochureTemplate;
@@ -263,14 +267,17 @@ async function generateBrochureCanvas({
               logoEl.onerror = () => resLogo(null);
               logoEl.src = src;
             });
-          const [agencyLogoImg, promotionLogoImg, promueveLogoImg, buildingSketchImg] = await Promise.all([
+          const [agencyLogoImg, promotionLogoImg, promueveLogoImg, buildingSketchImg, locationPlanImg] = await Promise.all([
             loadImg(DEFAULT_AGENCY_LOGO_WHITE),
             loadImg(DEFAULT_PROMOTION_LOGO_NAVY),
             loadImg(DEFAULT_PROMUEVE_LOGO),
-            loadImg(DEFAULT_BUILDING_SKETCH)
+            loadImg(DEFAULT_BUILDING_SKETCH),
+            locationPlanSrc ? loadImg(locationPlanSrc) : Promise.resolve(null)
           ]);
           drawNavySidebarBrochureCanvas(ctx, width, height, img, {
             unitIdentifier,
+            orientation,
+            locationPlanImg,
             markers: effectiveMarkers,
             customTotalUsefulArea,
             promotionLogo,
@@ -633,6 +640,8 @@ export async function exportCommercialBrochureImage({
   agencyLogo = DEFAULT_AGENCY_LOGO,
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
+  orientation,
+  locationPlanSrc,
   customTotalUsefulArea,
   planScale = 1.25,
   brochureTemplate = 'lubens_navy_sidebar',
@@ -648,6 +657,8 @@ export async function exportCommercialBrochureImage({
   agencyLogo?: string | null;
   agencyPhone?: string | null;
   unitIdentifier?: string;
+  orientation?: string | null;
+  locationPlanSrc?: string | null;
   customTotalUsefulArea?: number;
   planScale?: number;
   filename?: string;
@@ -662,6 +673,8 @@ export async function exportCommercialBrochureImage({
     agencyLogo,
     agencyPhone,
     unitIdentifier,
+    orientation,
+    locationPlanSrc,
     customTotalUsefulArea,
     planScale,
     brochureTemplate,
@@ -693,6 +706,8 @@ export async function exportCommercialBrochurePDF({
   agencyLogo = DEFAULT_AGENCY_LOGO,
   agencyPhone = '983 34 21 32',
   unitIdentifier = 'PORTAL 9 · LETRA A',
+  orientation,
+  locationPlanSrc,
   customTotalUsefulArea,
   planScale = 1.25,
   brochureTemplate = 'lubens_navy_sidebar',
@@ -708,6 +723,8 @@ export async function exportCommercialBrochurePDF({
   agencyLogo?: string | null;
   agencyPhone?: string | null;
   unitIdentifier?: string;
+  orientation?: string | null;
+  locationPlanSrc?: string | null;
   customTotalUsefulArea?: number;
   planScale?: number;
   filename?: string;
@@ -716,6 +733,8 @@ export async function exportCommercialBrochurePDF({
     return exportNavySidebarBrochurePDF({
       imageSrc,
       unitIdentifier,
+      orientation,
+      locationPlanSrc,
       markers,
       customTotalUsefulArea,
       planScale,

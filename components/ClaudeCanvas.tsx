@@ -1,4 +1,5 @@
 import { parseNavyBrochureTitles } from '../services/navyTitleHelper';
+import { getOrientationInfo } from '../services/orientationHelper';
 import React, { useState, useRef, useEffect } from 'react';
 import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate } from '../types';
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
@@ -39,6 +40,8 @@ interface ClaudeCanvasProps {
   // Datos del proyecto y cartela
   projectTitle: string;
   unitIdentifier: string;
+  orientation?: string | null;
+  locationPlanSrc?: string | null;
   brochureTemplate?: BrochureTemplate;
   brochurePlanScale?: number;
   // Mobiliario interactivo (Mover, Rotar, Eliminar)
@@ -85,6 +88,8 @@ export function ClaudeCanvas({
   onSelectVersion,
   projectTitle,
   unitIdentifier,
+  orientation,
+  locationPlanSrc,
   brochureTemplate = 'lubens_navy_sidebar',
   brochurePlanScale = 1.25,
   furnitureItems,
@@ -543,7 +548,7 @@ export function ClaudeCanvas({
                         </div>
                       </div>
 
-                      {/* Área Derecha: Logo Lubens centrado arriba + Perspectiva + Plano + Pie Legal */}
+                      {/* Área Derecha: Logo Lubens centrado arriba + Plano sombra esquina sup. derecha + Orientación + Plano + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
                         {/* Logotipo LUBENS — ARROYO — centrado arriba */}
                         <div className="w-full flex justify-center items-start pt-0.5 pb-2 shrink-0 z-10">
@@ -553,6 +558,40 @@ export function ClaudeCanvas({
                             className="h-14 w-auto object-contain select-none pointer-events-none"
                           />
                         </div>
+
+                        {/* Esquina superior derecha: Plano de planta con sombra + Orientación con brújula */}
+                        {(locationPlanSrc || orientation) && (() => {
+                          const oriInfo = getOrientationInfo(orientation);
+                          return (
+                            <div className="absolute top-4 right-6 z-20 flex flex-col items-center gap-1.5 pointer-events-none select-none max-w-[195px]">
+                              {locationPlanSrc && (
+                                <img
+                                  src={locationPlanSrc}
+                                  alt="Plano con sombra de ubicación"
+                                  className="max-w-[188px] max-h-[118px] w-auto h-auto object-contain mix-blend-multiply"
+                                />
+                              )}
+                              {oriInfo && (
+                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F2338]/5 border border-[#0F2338]/15">
+                                  <svg
+                                    viewBox="0 0 24 24"
+                                    className="w-4 h-4 shrink-0"
+                                    aria-hidden="true"
+                                  >
+                                    <circle cx="12" cy="12" r="9.5" fill="none" stroke="#0F2338" strokeWidth="1.5" />
+                                    <g transform={`rotate(${oriInfo.angleDeg} 12 12)`}>
+                                      <polygon points="12,3.5 14.4,12 12,10.5 9.6,12" fill="#0F2338" />
+                                      <polygon points="12,20.5 14.4,12 12,13.5 9.6,12" fill="#94A3B8" />
+                                    </g>
+                                  </svg>
+                                  <span className="text-[10px] font-bold tracking-wide text-[#0F2338] uppercase whitespace-nowrap">
+                                    Orientación: {oriInfo.label}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
                         <div className="bg-white rounded-2xl p-4 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div
