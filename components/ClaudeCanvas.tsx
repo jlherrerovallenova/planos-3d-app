@@ -518,6 +518,15 @@ export function ClaudeCanvas({
                           </div>
                         </div>
 
+                        {/* Perspectiva blanca del edificio centrada en el hueco de la franja azul */}
+                        <div className="flex-1 flex items-center justify-center py-3 min-h-0">
+                          <img
+                            src={DEFAULT_BUILDING_SKETCH}
+                            alt="Edificio Lubens Arroyo"
+                            className="w-full max-h-[155px] object-contain opacity-95 select-none pointer-events-none"
+                          />
+                        </div>
+
                         {/* Pie del Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul */}
                         <div className="shrink-0 flex flex-col items-center text-center w-full">
                           <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
@@ -544,12 +553,6 @@ export function ClaudeCanvas({
                             className="h-14 w-auto object-contain select-none pointer-events-none"
                           />
                         </div>
-                        {/* Perspectiva del edificio en esquina superior derecha (4 cm de ancho sobre A4 = 18.6% del panel derecho) */}
-                        <img
-                          src={DEFAULT_BUILDING_SKETCH}
-                          alt="Perspectiva edificio"
-                          className="w-[18.6%] h-auto absolute top-5 right-6 z-20 pointer-events-none select-none mix-blend-multiply"
-                        />
                         <div className="bg-white rounded-2xl p-4 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div

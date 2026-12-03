@@ -160,6 +160,27 @@ export function drawNavySidebarBrochureCanvas(
 
   // 2.7 Pie del Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
   const sidebarFooterY = height - 245 * scale;
+
+  // 2.6b Perspectiva blanca del edificio centrada entre el cuadro de superficies y Terravall
+  const cardBottomY = curY + cardH;
+  if (buildingSketchImg && (buildingSketchImg.naturalWidth || buildingSketchImg.width) > 0) {
+    const availTop = cardBottomY + 28 * scale;
+    const availBot = sidebarFooterY - 28 * scale;
+    const availH = availBot - availTop;
+    const maxSketchW = (padRight - padLeft) + 20 * scale;
+    const sketchAspect = (buildingSketchImg.naturalWidth || 1024) / (buildingSketchImg.naturalHeight || 571);
+    let sketchW = maxSketchW;
+    let sketchH = sketchW / sketchAspect;
+    if (sketchH > availH * 0.88) {
+      sketchH = availH * 0.88;
+      sketchW = sketchH * sketchAspect;
+    }
+    if (sketchH > 60 * scale) {
+      const sketchX = (sidebarWidth - sketchW) / 2;
+      const sketchY = availTop + (availH - sketchH) / 2;
+      ctx.drawImage(buildingSketchImg, sketchX, sketchY, sketchW, sketchH);
+    }
+  }
   const sidebarCenterX = sidebarWidth / 2;
 
   ctx.textAlign = 'center';
@@ -275,19 +296,6 @@ export function drawNavySidebarBrochureCanvas(
     ctx.textBaseline = 'middle';
     ctx.fillText(String(idx + 1), pinX, pinY + 1 * scale);
   });
-
-  // 3.2 Perspectiva del edificio en esquina superior derecha (4 cm = 40/297 del ancho A4)
-  if (buildingSketchImg && (buildingSketchImg.naturalWidth || buildingSketchImg.width) > 0) {
-    const sketchAspect = (buildingSketchImg.naturalWidth || 902) / (buildingSketchImg.naturalHeight || 530);
-    const sketchW = width * (40 / 297);
-    const sketchH = sketchW / sketchAspect;
-    const sketchX = boxX + boxW - sketchW;
-    const sketchY = 44 * scale;
-    ctx.save();
-    ctx.globalCompositeOperation = 'multiply';
-    ctx.drawImage(buildingSketchImg, sketchX, sketchY, sketchW, sketchH);
-    ctx.restore();
-  }
 
   // 4. Pie de Página Inferior Derecho (Notas Legales en una línea + Promueve ampliado)
   const rightEdgeX = boxX + boxW;

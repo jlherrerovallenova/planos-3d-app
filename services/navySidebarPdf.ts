@@ -141,6 +141,27 @@ export async function exportNavySidebarBrochurePDF({
 
         // Pie de Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
         const sbFootY = pageHeight - 29;
+
+        // Perspectiva blanca del edificio centrada en el hueco de la franja azul
+        try {
+          const cardBottomY = curY + cardH;
+          const availTop = cardBottomY + 4;
+          const availBot = sbFootY - 4;
+          const availH = availBot - availTop;
+          const maxSketchW = sidebarW - 14;
+          const sketchAspect = 1024 / 571;
+          let sketchW = maxSketchW;
+          let sketchH = sketchW / sketchAspect;
+          if (sketchH > availH * 0.88) {
+            sketchH = availH * 0.88;
+            sketchW = sketchH * sketchAspect;
+          }
+          if (sketchH > 10) {
+            const sketchX = (sidebarW - sketchW) / 2;
+            const sketchY = availTop + (availH - sketchH) / 2;
+            doc.addImage(DEFAULT_BUILDING_SKETCH, 'PNG', sketchX, sketchY, sketchW, sketchH);
+          }
+        } catch {}
         const sidebarCenterX = sidebarW / 2;
 
         doc.setFont(fontMain, 'bold');
@@ -234,15 +255,6 @@ export async function exportNavySidebarBrochurePDF({
           doc.setTextColor(255, 255, 255);
           doc.text(String(idx + 1), pinX, pinY + 0.7, { align: 'center' });
         });
-
-        // 3.2 Perspectiva del edificio en esquina superior derecha (exactamente 4 cm = 40 mm de ancho)
-        try {
-          const sketchW = 40; // mm (4 cm)
-          const sketchH = sketchW * (530 / 902);
-          const sketchX = pageWidth - planPad - sketchW;
-          const sketchY = planPad;
-          doc.addImage(DEFAULT_BUILDING_SKETCH, 'JPEG', sketchX, sketchY, sketchW, sketchH);
-        } catch {}
 
         // 4. Pie de página inferior derecho (texto en una línea + logo ampliado)
         const rightEdgeX = pageWidth - planPad;
