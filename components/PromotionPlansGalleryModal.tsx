@@ -46,6 +46,9 @@ export function PromotionPlansGalleryModal({
       setIsSelectionMode(false);
       setSelectedPlanIds(new Set());
       loadPromotions();
+      if (selectedPromoId) {
+        loadPlans(selectedPromoId);
+      }
     }
   }, [isOpen]);
 

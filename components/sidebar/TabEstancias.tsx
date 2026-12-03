@@ -263,7 +263,7 @@ export function TabEstancias({
         </div>
 
         <div className="flex items-center gap-1">
-          {onSaveToCloud && markers.length > 0 && (
+          {onSaveToCloud && (
             <button
               type="button"
               onClick={onSaveToCloud}

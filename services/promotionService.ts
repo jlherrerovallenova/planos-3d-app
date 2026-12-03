@@ -102,6 +102,39 @@ export async function getPlansByPromotion(promotionId: string): Promise<Promotio
 }
 
 /**
+ * Obtiene un plano actualizado por ID directamente desde Supabase (con su metadata más reciente).
+ */
+export async function getPlanById(planId: string): Promise<PromotionPlan | null> {
+  if (!supabase || !planId) return null;
+
+  const { data, error } = await supabase
+    .from('plans')
+    .select('*')
+    .eq('id', planId)
+    .maybeSingle();
+
+  if (error) {
+    console.warn('Error refrescando plano desde Supabase:', error);
+    return null;
+  }
+  return data || null;
+}
+
+function sanitizeConfigForMetadata(rawConfig: any): any {
+  if (!rawConfig || typeof rawConfig !== 'object') return {};
+  const cleaned = { ...rawConfig };
+  // Evitar duplicar roomMarkers dentro de config (la fuente única es metadata.roomMarkers)
+  delete cleaned.roomMarkers;
+  // Evitar almacenar enormes strings base64 de logotipos por defecto en cada fila JSONB
+  for (const logoKey of ['promotionLogo', 'promotorLogo', 'commercialAgencyLogo']) {
+    if (typeof cleaned[logoKey] === 'string' && cleaned[logoKey].startsWith('data:image/') && cleaned[logoKey].length > 2048) {
+      delete cleaned[logoKey];
+    }
+  }
+  return cleaned;
+}
+
+/**
  * Sube un archivo físico a Supabase Storage y devuelve la ruta y la URL pública.
  */
 async function uploadPlanToStorage(
@@ -367,13 +400,20 @@ export async function saveRenderToPlan({
 
   const existingMeta = currentPlan?.metadata || {};
   const previousRenders = Array.isArray(existingMeta.renders) ? existingMeta.renders : [];
-  
+  const sanitizedConfig = sanitizeConfigForMetadata(config || existingMeta.config || {});
+  const effectiveMarkers =
+    Array.isArray(roomMarkers) && roomMarkers.length > 0
+      ? roomMarkers
+      : Array.isArray(existingMeta.roomMarkers)
+      ? existingMeta.roomMarkers
+      : [];
+
   const newRenderEntry = {
     id: `render_${Date.now()}`,
     url: renderUrl,
     filePath: renderFilePath,
     createdAt: new Date().toISOString(),
-    config: config || existingMeta.config || {},
+    config: sanitizedConfig,
     style: config?.interiorStyle || 'Contemporáneo'
   };
 
@@ -383,19 +423,24 @@ export async function saveRenderToPlan({
     renderUrl, // Último render activo por defecto
     renderFilePath,
     renders: [newRenderEntry, ...previousRenders], // Historial de todos los renders guardados
-    roomMarkers: roomMarkers || existingMeta.roomMarkers || [],
-    config: config || existingMeta.config || {},
+    roomMarkers: effectiveMarkers,
+    config: sanitizedConfig,
     renderedAt: new Date().toISOString()
   };
 
-  const { error: updateError } = await supabase
+  const { data: updatedRow, error: updateError } = await supabase
     .from('plans')
     .update({ metadata: newMeta })
-    .eq('id', planId);
+    .eq('id', planId)
+    .select('id')
+    .maybeSingle();
 
   if (updateError) {
     console.error('Error actualizando metadatos del plano:', updateError);
     throw updateError;
+  }
+  if (!updatedRow) {
+    throw new Error('Supabase no permitió actualizar el plano (0 filas modificadas). Revisa las políticas RLS de UPDATE en la tabla plans.');
   }
 
   return { renderUrl };
@@ -424,21 +469,36 @@ export async function savePlanRoomsAndConfig(params: {
   }
 
   const existingMeta = currentPlan?.metadata || {};
+  const sanitizedConfig = sanitizeConfigForMetadata(params.config || existingMeta.config || {});
+  const cleanMarkers = Array.isArray(params.roomMarkers) ? params.roomMarkers : [];
+  const totalUseful = cleanMarkers.reduce(
+    (sum: number, m: any) => sum + (typeof m?.areaSqMeters === 'number' && !isNaN(m.areaSqMeters) ? m.areaSqMeters : 0),
+    0
+  );
+
   const newMeta = {
     ...existingMeta,
-    roomMarkers: params.roomMarkers,
-    config: params.config || existingMeta.config || {},
+    roomMarkers: cleanMarkers,
+    config: sanitizedConfig,
     updatedAt: new Date().toISOString()
   };
 
-  const { error: updateError } = await supabase
+  const { data: updatedRow, error: updateError } = await supabase
     .from('plans')
-    .update({ metadata: newMeta })
-    .eq('id', params.planId);
+    .update({
+      metadata: newMeta,
+      ...(totalUseful > 0 ? { useful_area: Math.round(totalUseful * 100) / 100 } : {})
+    })
+    .eq('id', params.planId)
+    .select('id, metadata')
+    .maybeSingle();
 
   if (updateError) {
     console.error('Error al actualizar estancias en base de datos:', updateError);
     throw updateError;
+  }
+  if (!updatedRow) {
+    throw new Error('No se pudieron guardar las estancias en Supabase (0 filas actualizadas). Verifica la política RLS de UPDATE en public.plans.');
   }
 }
 

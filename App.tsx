@@ -46,7 +46,7 @@ import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryMo
 import { BatchFurnishModal, BatchRenderResultItem } from './components/BatchFurnishModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
-import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject, fetchRenderBlob } from './services/promotionService';
+import { saveRenderToPlan, savePlanRoomsAndConfig, fetchPlanFileAsObject, fetchRenderBlob, getPlanById } from './services/promotionService';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF, exportBatchFurnishedZip, BatchRenderImageItem } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -278,6 +278,7 @@ function App() {
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
   const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>>([]);
+  const [cloudRefreshTrigger, setCloudRefreshTrigger] = useState<number>(0);
   const planSelectionSeqRef = useRef<number>(0);
   const [totalFurnishedCount, setTotalFurnishedCount] = useState<number>(0);
   // 4.6.2 Amueblamiento Masivo de Planos
@@ -881,43 +882,56 @@ function App() {
   ) => {
     const seq = expectedSeq !== undefined ? expectedSeq : ++planSelectionSeqRef.current;
 
-    setActivePromotionId(planInfo.promotion_id);
+    // Obtener la versión más reciente desde Supabase para nunca usar metadata en caché
+    const freshPlan = (await getPlanById(planInfo.id)) || planInfo;
+    if (planSelectionSeqRef.current !== seq) return;
+
+    setActivePromotionId(freshPlan.promotion_id);
     setActivePromotionName(promoName);
-    setActivePlanId(planInfo.id);
+    setActivePlanId(freshPlan.id);
     if (promoName) {
-      setProjectTitle(`${promoName} - ${planInfo.portal}`);
+      setProjectTitle(`${promoName} - ${freshPlan.portal}`);
     }
+
+    const savedMeta = freshPlan.metadata || {};
+    const rawMetaConfig = savedMeta.config && typeof savedMeta.config === 'object' ? { ...savedMeta.config } : {};
+    const legacyConfigMarkers = Array.isArray((rawMetaConfig as any).roomMarkers) ? (rawMetaConfig as any).roomMarkers : [];
+    delete (rawMetaConfig as any).roomMarkers;
+
+    const freshMarkers: RoomMarker[] =
+      Array.isArray(savedMeta.roomMarkers) && savedMeta.roomMarkers.length > 0
+        ? savedMeta.roomMarkers
+        : legacyConfigMarkers;
+
     setConfig((prev) => ({
       ...prev,
-      unitIdentifier: `${planInfo.portal}${planInfo.unit_identifier ? ` - ${planInfo.unit_identifier}` : ''} (${planInfo.typology})`
+      ...rawMetaConfig,
+      unitIdentifier: `${freshPlan.portal}${freshPlan.unit_identifier ? ` - ${freshPlan.unit_identifier}` : ''} (${freshPlan.typology})`,
+      roomMarkers: freshMarkers,
+      customTotalUsefulArea:
+        typeof rawMetaConfig.customTotalUsefulArea === 'number'
+          ? rawMetaConfig.customTotalUsefulArea
+          : undefined
     }));
 
-    const savedRendersList = Array.isArray(planInfo.metadata?.renders) && planInfo.metadata.renders.length > 0
-      ? planInfo.metadata.renders
-      : planInfo.metadata?.renderUrl
+    const savedRendersList = Array.isArray(savedMeta.renders) && savedMeta.renders.length > 0
+      ? savedMeta.renders
+      : savedMeta.renderUrl
       ? [{
           id: 'render_1',
-          url: planInfo.metadata.renderUrl,
-          filePath: planInfo.metadata.renderFilePath,
-          createdAt: planInfo.metadata.renderedAt || new Date().toISOString()
+          url: savedMeta.renderUrl,
+          filePath: savedMeta.renderFilePath,
+          createdAt: savedMeta.renderedAt || new Date().toISOString()
         }]
       : [];
     setActivePlanRenders(savedRendersList);
 
-    const effectiveRenderUrl: string | undefined = planInfo.metadata?.renderUrl || savedRendersList[0]?.url;
-    const effectiveRenderPath: string | undefined = planInfo.metadata?.renderFilePath || savedRendersList[0]?.filePath;
+    const effectiveRenderUrl: string | undefined = savedMeta.renderUrl || savedRendersList[0]?.url;
+    const effectiveRenderPath: string | undefined = savedMeta.renderFilePath || savedRendersList[0]?.filePath;
     const hasSavedRender = Boolean(effectiveRenderUrl);
 
-    if (planInfo.metadata?.roomMarkers && planInfo.metadata.roomMarkers.length > 0) {
-      setConfig((prev) => ({
-        ...prev,
-        roomMarkers: planInfo.metadata!.roomMarkers,
-        ...(planInfo.metadata?.config || {})
-      }));
-    }
-
     // Cargar en paralelo el plano fuente y (si existe) el render amueblado guardado,
-    // sin condiciones de carrera y preservando el render.
+    // sin condiciones de carrera y preservando el render y las estancias guardadas.
     const loadSavedRenderTask = async () => {
       if (!effectiveRenderUrl) {
         if (planSelectionSeqRef.current === seq) {
@@ -938,12 +952,6 @@ function App() {
           mimeType: blob.type || mimeType || 'image/png'
         });
         setCanvasViewMode('amueblado');
-        if (planInfo.metadata?.roomMarkers) {
-          setConfig((prev) => ({
-            ...prev,
-            roomMarkers: planInfo.metadata!.roomMarkers
-          }));
-        }
       } catch (renderLoadErr) {
         console.warn('No se pudo precargar el render existente:', renderLoadErr);
       }
@@ -951,7 +959,7 @@ function App() {
 
     await Promise.all([
       loadSavedRenderTask(),
-      processUploadedFile(file, planInfo.metadata?.roomMarkers, hasSavedRender, seq)
+      processUploadedFile(file, freshMarkers, hasSavedRender, seq)
     ]);
   };
 
@@ -1261,6 +1269,7 @@ function App() {
         roomMarkers: config.roomMarkers || [],
         config
       });
+      setCloudRefreshTrigger((t) => t + 1);
       setCloudSaveMessage('¡Estancias y superficies guardadas con éxito!');
       setTimeout(() => setCloudSaveMessage(null), 3000);
     } catch (saveErr: any) {
@@ -1301,6 +1310,7 @@ function App() {
         style: config.interiorStyle || 'Contemporáneo'
       };
       setActivePlanRenders((prev) => [newEntry, ...prev]);
+      setCloudRefreshTrigger((t) => t + 1);
       setCloudSaveMessage('¡Plano amueblado guardado con éxito en la promoción!');
       setTimeout(() => setCloudSaveMessage(null), 3500);
     } catch (saveErr: any) {
@@ -2411,6 +2421,7 @@ function App() {
             <TabAmueblados
               activePlanId={activePlanId}
               activePromotionId={activePromotionId}
+              refreshTrigger={cloudRefreshTrigger}
               onSelectPlan={async (plan, promoName) => {
                 const seq = ++planSelectionSeqRef.current;
                 try {
@@ -2478,6 +2489,8 @@ function App() {
               }
               pendingPinCoords={pendingPinCoords}
               onSetPendingPinCoords={setPendingPinCoords}
+              onSaveToCloud={activePlanId ? handleSaveRoomsToCloud : undefined}
+              isSavingToCloud={isSavingToCloud}
             />
           )}
 

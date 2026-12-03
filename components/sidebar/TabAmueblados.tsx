@@ -8,13 +8,15 @@ interface TabAmuebladosProps {
   activePlanId?: string;
   activePromotionId?: string;
   onOpenGallery: () => void;
+  refreshTrigger?: number;
 }
 
 export function TabAmueblados({
   onSelectPlan,
   activePlanId,
   activePromotionId,
-  onOpenGallery
+  onOpenGallery,
+  refreshTrigger = 0
 }: TabAmuebladosProps) {
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [selectedPromoId, setSelectedPromoId] = useState<string>(activePromotionId || '');
@@ -41,7 +43,7 @@ export function TabAmueblados({
     } else {
       setFurnishedPlans([]);
     }
-  }, [selectedPromoId]);
+  }, [selectedPromoId, refreshTrigger]);
 
   const loadPromotions = async () => {
     try {
