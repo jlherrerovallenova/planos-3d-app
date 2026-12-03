@@ -1,7 +1,7 @@
 import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
-import { DEFAULT_PROMOTION_LOGO_WHITE } from './defaultPromotionLogo';
+import { DEFAULT_PROMOTION_LOGO_NAVY } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
@@ -59,28 +59,9 @@ export async function exportNavySidebarBrochurePDF({
         doc.rect(0, 0, sidebarW, pageHeight, 'F');
 
         const padX = 11;
-        let curY = 12;
+        let curY = 17;
 
-        // Logo LUBENS ARROYO (PNG blanco oficial)
-        const promoH = 12.5; // mm
-        const promoW = promoH * (579 / 175);
-        let promoBottomY = curY;
-        try {
-          doc.addImage(DEFAULT_PROMOTION_LOGO_WHITE, 'PNG', padX, curY, promoW, promoH);
-          promoBottomY = curY + promoH;
-        } catch {
-          doc.setFont(fontMain, 'bold');
-          doc.setFontSize(14);
-          doc.setTextColor(255, 255, 255);
-          doc.text('L U B E N S', padX, curY + 2);
-          doc.setFont(fontMain, 'normal');
-          doc.setFontSize(6.5);
-          doc.setTextColor(148, 163, 184);
-          doc.text('—  A R R O Y O  —', padX + 1, curY + 7);
-          promoBottomY = curY + 9;
-        }
-
-        // Preparar estancias y centrar bloque central entre logo LUBENS ARROYO y logo TERRAVALL
+        // Preparar estancias
         const allRooms = [];
         if (schedule.interiorRooms) allRooms.push(...schedule.interiorRooms);
         if (schedule.exteriorRooms) allRooms.push(...schedule.exteriorRooms);
@@ -98,16 +79,8 @@ export async function exportNavySidebarBrochurePDF({
 
         const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);
         const rHeight = effectiveRooms.length > 10 ? 5.2 : 6.0;
-        const titleVisualH = (line2 ? 7.5 + 10.5 : 10.5) + 4.5; // +4.5mm por altura visual de línea 1 sobre baseline
-        const tableAndGapH = effectiveRooms.length * rHeight + 5.5;
-        const totalCardH = 31;
-        const middleBlockH = titleVisualH + tableAndGapH + totalCardH;
 
-        const terravallTopY = (pageHeight - 29) + 2.2;
-        const equalGap = Math.max(7, (terravallTopY - promoBottomY - middleBlockH) / 2);
-        curY = promoBottomY + equalGap + 4.5;
-
-        // Portal y Letra (Limpio y dimensionado correctamente)
+        // Portal y Letra arriba (en la zona donde estaba el logotipo, ambos en blanco)
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(18);
         doc.setTextColor(255, 255, 255);
@@ -115,9 +88,9 @@ export async function exportNavySidebarBrochurePDF({
 
         if (line2) {
           curY += 7.5;
-          doc.setTextColor(96, 165, 250); // Azul claro
+          doc.setTextColor(255, 255, 255);
           doc.text(line2, padX, curY);
-          curY += 10.5;
+          curY += 12;
         } else {
           curY += 10.5;
         }
@@ -213,14 +186,23 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(255, 255, 255);
         doc.text(agencyPhone || '983 34 21 32', sidebarCenterX, sbFootY + 20, { align: 'center' });
 
-        // 3. Columna Derecha: Plano en Marco Redondeado
+        // 3. Columna Derecha: Logo LUBENS ARROYO centrado arriba + Plano
         const planAreaX = sidebarW;
         const planAreaW = pageWidth - sidebarW;
         const planPad = 8;
+
+        try {
+          const topPromoH = 14; // mm
+          const topPromoW = topPromoH * (579 / 175);
+          const topPromoX = planAreaX + (planAreaW - topPromoW) / 2;
+          const topPromoY = 6.5;
+          doc.addImage(DEFAULT_PROMOTION_LOGO_NAVY, 'PNG', topPromoX, topPromoY, topPromoW, topPromoH);
+        } catch {}
+
         const boxX = planAreaX + planPad;
-        const boxY = planPad;
+        const boxY = 23;
         const boxW = planAreaW - planPad * 2;
-        const boxH = pageHeight - planPad * 2 - 14;
+        const boxH = pageHeight - boxY - 17;
 
         // Marco redondeado tenue con borde limpio
         doc.setFillColor(255, 255, 255); // #FFFFFF

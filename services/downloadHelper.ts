@@ -6,7 +6,7 @@
 import { jsPDF } from 'jspdf';
 import { sortRoomMarkers, categorizeRoomsForSchedule } from './roomSorter';
 import { autoTrimWhitespace } from './planCropper';
-import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_WHITE } from './defaultPromotionLogo';
+import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_NAVY } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
@@ -265,7 +265,7 @@ async function generateBrochureCanvas({
             });
           const [agencyLogoImg, promotionLogoImg, promueveLogoImg, buildingSketchImg] = await Promise.all([
             loadImg(DEFAULT_AGENCY_LOGO_WHITE),
-            loadImg(DEFAULT_PROMOTION_LOGO_WHITE),
+            loadImg(DEFAULT_PROMOTION_LOGO_NAVY),
             loadImg(DEFAULT_PROMUEVE_LOGO),
             loadImg(DEFAULT_BUILDING_SKETCH)
           ]);

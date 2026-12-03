@@ -59,31 +59,7 @@ export function drawNavySidebarBrochureCanvas(
   const padRight = sidebarWidth - 75 * scale;
   let curY = 78 * scale;
 
-  // 2.1 Logo LUBENS — ARROYO — (PNG blanco oficial)
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  let promoBottomY = curY;
-  if (promotionLogoImg && (promotionLogoImg.naturalWidth || promotionLogoImg.width) > 0) {
-    const promoAspect = (promotionLogoImg.naturalWidth || 579) / (promotionLogoImg.naturalHeight || 175);
-    const promoH = 124 * scale;
-    const promoW = Math.min(padRight - padLeft, promoH * promoAspect);
-    const drawnH = promoW / promoAspect;
-    ctx.drawImage(promotionLogoImg, padLeft, curY, promoW, drawnH);
-    promoBottomY = curY + drawnH;
-  } else {
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 ' + Math.round(44 * scale) + 'px "Poppins", sans-serif';
-    ctx.letterSpacing = '10px';
-    ctx.fillText('L U B E N S', padLeft, curY);
-    curY += 56 * scale;
-    ctx.font = '500 ' + Math.round(18 * scale) + 'px "Poppins", sans-serif';
-    ctx.letterSpacing = '8px';
-    ctx.fillStyle = '#94A3B8';
-    ctx.fillText('— ARROYO —', padLeft + 6 * scale, curY);
-    promoBottomY = curY + 26 * scale;
-  }
-
-  // Preparar lista de estancias y dimensiones del bloque central para centrarlo exactamente entre LUBENS y TERRAVALL
+  // Preparar lista de estancias
   const allRooms = [];
   if (schedule.interiorRooms) allRooms.push(...schedule.interiorRooms);
   if (schedule.exteriorRooms) allRooms.push(...schedule.exteriorRooms);
@@ -101,16 +77,10 @@ export function drawNavySidebarBrochureCanvas(
 
   const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);
   const rowHeight = effectiveRooms.length > 10 ? 38 * scale : 44 * scale;
-  const titleToTableH = mainLine2 ? (76 + 110) * scale : 96 * scale;
-  const tableAndGapH = effectiveRooms.length * rowHeight + 36 * scale;
-  const totalCardH = 278 * scale;
-  const middleBlockH = titleToTableH + tableAndGapH + totalCardH;
 
-  const terravallLogoTopY = (height - 245 * scale) + 34 * scale;
-  const equalVerticalGap = Math.max(48 * scale, (terravallLogoTopY - promoBottomY - middleBlockH) / 2);
-  curY = promoBottomY + equalVerticalGap;
-
-  // 2.3 Título del Portal y Letra
+  // 2.1 Título del Portal y Letra arriba (zona superior izquierda, ambos en blanco)
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
   ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
@@ -120,11 +90,11 @@ export function drawNavySidebarBrochureCanvas(
 
   if (mainLine2) {
     ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
-    ctx.fillStyle = '#60A5FA'; // Azul celeste claro para Letra
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillText(mainLine2, padLeft, curY);
-    curY += 110 * scale;
+    curY += 120 * scale;
   } else {
-    curY += 20 * scale;
+    curY += 40 * scale;
   }
 
   // 2.5 Tabla de Estancias (Tipografía ampliada y contraste limpio)
@@ -238,19 +208,28 @@ export function drawNavySidebarBrochureCanvas(
   ctx.fillText(agencyPhone, sidebarCenterX, sidebarFooterY + 154 * scale);
   ctx.textAlign = 'left';
 
-  // 3. Columna Derecha: Plano en Marco Redondeado
+  // 3. Columna Derecha: Logo LUBENS ARROYO centrado arriba + Perspectiva + Plano
   const planAreaX = sidebarWidth;
   const planAreaW = width - sidebarWidth;
   const bottomFooterH = 140 * scale; // Espacio inferior para notas y PROMUEVE
   const planAreaH = height - bottomFooterH;
 
-  // Cuadro contenedor del plano con fondo tenue tenue y bordes redondeados (100% fiel a la plantilla)
+  // Logo LUBENS — ARROYO — en azul marino centrado en la zona superior derecha
+  if (promotionLogoImg && (promotionLogoImg.naturalWidth || promotionLogoImg.width) > 0) {
+    const promoAspect = (promotionLogoImg.naturalWidth || 579) / (promotionLogoImg.naturalHeight || 175);
+    const topPromoH = 148 * scale;
+    const topPromoW = topPromoH * promoAspect;
+    const topPromoX = planAreaX + (planAreaW - topPromoW) / 2;
+    const topPromoY = 54 * scale;
+    ctx.drawImage(promotionLogoImg, topPromoX, topPromoY, topPromoW, topPromoH);
+  }
+
+  // Cuadro contenedor del plano debajo del logo superior
   const boxMarginX = 60 * scale;
-  const boxMarginY = 50 * scale;
   const boxX = planAreaX + boxMarginX;
-  const boxY = boxMarginY;
+  const boxY = 232 * scale;
   const boxW = planAreaW - boxMarginX * 2;
-  const boxH = planAreaH - boxMarginY * 2;
+  const boxH = planAreaH - boxY - 30 * scale;
 
   // Fondo sutil redondeado para enmarcar el plano
   ctx.fillStyle = '#FFFFFF';

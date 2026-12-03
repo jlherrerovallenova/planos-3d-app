@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate } from '../types';
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
 import { categorizeRoomsForSchedule } from '../services/roomSorter';
-import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_WHITE } from '../services/defaultPromotionLogo';
+import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_NAVY } from '../services/defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from '../services/defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from '../services/defaultBuildingSketch';
@@ -481,21 +481,12 @@ export function ClaudeCanvas({
                     <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl overflow-hidden font-poppins flex select-none my-4">
                       {/* Sidebar Azul Marino */}
                       <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
-                        {/* Marca Lubens Arroyo (Logo PNG blanco) */}
-                        <div className="shrink-0">
-                          <img
-                            src={DEFAULT_PROMOTION_LOGO_WHITE}
-                            alt="LUBENS — ARROYO —"
-                            className="h-12 w-auto object-contain object-left select-none pointer-events-none"
-                          />
-                        </div>
-
-                        {/* Bloque central equilibrado a igual distancia de LUBENS y TERRAVALL */}
-                        <div className="pt-2">
+                        {/* Bloque superior: Portal / Letra (ambos en blanco) + Estancias + Superficie */}
+                        <div>
                           <div className="text-4xl font-extrabold text-white leading-tight">
                             {pLine1}
                           </div>
-                          <div className="text-4xl font-extrabold text-blue-400 leading-tight mb-6">
+                          <div className="text-4xl font-extrabold text-white leading-tight mb-6">
                             {pLine2}
                           </div>
 
@@ -550,15 +541,23 @@ export function ClaudeCanvas({
                         </div>
                       </div>
 
-                      {/* Área Derecha: Plano en Marco Redondeado + Pie Legal */}
+                      {/* Área Derecha: Logo Lubens centrado arriba + Perspectiva + Plano + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
+                        {/* Logotipo LUBENS — ARROYO — centrado arriba */}
+                        <div className="w-full flex justify-center items-start pt-0.5 pb-2 shrink-0 z-10">
+                          <img
+                            src={DEFAULT_PROMOTION_LOGO_NAVY}
+                            alt="LUBENS — ARROYO —"
+                            className="h-14 w-auto object-contain select-none pointer-events-none"
+                          />
+                        </div>
                         {/* Perspectiva del edificio en esquina superior derecha (4 cm de ancho sobre A4 = 18.6% del panel derecho) */}
                         <img
                           src={DEFAULT_BUILDING_SKETCH}
                           alt="Perspectiva edificio"
                           className="w-[18.6%] h-auto absolute top-5 right-6 z-20 pointer-events-none select-none mix-blend-multiply"
                         />
-                        <div className="bg-white rounded-2xl p-6 flex items-center justify-center relative flex-1 overflow-hidden">
+                        <div className="bg-white rounded-2xl p-4 flex items-center justify-center relative flex-1 overflow-hidden">
                           {activeImage ? (
                             <div
                               className="relative flex items-center justify-center transition-transform duration-200 w-full h-full"
