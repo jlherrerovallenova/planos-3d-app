@@ -563,12 +563,12 @@ export function ClaudeCanvas({
                         {(locationPlanSrc || orientation) && (() => {
                           const oriInfo = getOrientationInfo(orientation);
                           return (
-                            <div className="absolute top-4 right-6 z-20 flex flex-col items-center gap-1.5 pointer-events-none select-none max-w-[195px]">
+                            <div className="absolute top-8 right-6 z-20 flex flex-col items-center gap-2 pointer-events-none select-none max-w-[235px]">
                               {locationPlanSrc && (
                                 <img
                                   src={locationPlanSrc}
                                   alt="Plano con sombra de ubicación"
-                                  className="max-w-[188px] max-h-[118px] w-auto h-auto object-contain mix-blend-multiply"
+                                  className="max-w-[226px] max-h-[144px] w-auto h-auto object-contain mix-blend-multiply"
                                 />
                               )}
                               {oriInfo && (
