@@ -227,17 +227,17 @@ export async function exportNavySidebarBrochurePDF({
         };
 
         doc.setFont(fontMain, 'bold');
-        doc.setFontSize(7.5);
+        doc.setFontSize(10.5);
         doc.setTextColor(15, 35, 56);
-        drawCenteredSpacedPdf('FASE 1', rightCenterX, 23.2, 0.7);
+        drawCenteredSpacedPdf('FASE 1', rightCenterX, 23.8, 0.7);
 
         doc.setFont(fontMain, 'normal');
         doc.setFontSize(6.3);
         doc.setTextColor(71, 85, 105);
-        drawCenteredSpacedPdf('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 26.8, 0.45);
+        drawCenteredSpacedPdf('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 27.6, 0.45);
 
         const boxX = planAreaX + planPad;
-        const boxY = 29.5;
+        const boxY = 30.2;
         const boxW = planAreaW - planPad * 2;
         const boxH = pageHeight - boxY - 17;
 

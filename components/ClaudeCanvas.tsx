@@ -558,7 +558,7 @@ export function ClaudeCanvas({
                             className="h-14 w-auto object-contain select-none pointer-events-none"
                           />
                           <div className="mt-2 space-y-0.5 leading-tight flex flex-col items-center">
-                            <div className="text-[11px] font-bold tracking-[0.22em] pl-[0.22em] text-[#0F2338] uppercase text-center">
+                            <div className="text-[14px] font-bold tracking-[0.22em] pl-[0.22em] text-[#0F2338] uppercase text-center">
                               FASE 1
                             </div>
                             <div className="text-[10px] font-semibold tracking-[0.14em] pl-[0.14em] text-slate-600 uppercase text-center">
