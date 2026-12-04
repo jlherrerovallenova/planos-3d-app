@@ -516,15 +516,31 @@ export function ClaudeCanvas({
                             ))}
                           </div>
 
-                          {/* Cuadro de superficies totales (números +2pt respecto a la etiqueta) */}
-                          <div className="mt-5 -mx-1 px-4 py-3.5 rounded-2xl bg-white/[0.06] space-y-2 font-poppins">
-                            <div className="flex justify-between items-baseline gap-2 font-bold text-white leading-snug whitespace-nowrap">
-                              <span className="text-[11px]">SUPERFICIE ÚTIL INTERIOR:</span>
-                              <span className="text-[13px] tabular-nums">{interiorTotal.toFixed(2).replace('.', ',')} m²</span>
+                          {/* Bloque de superficies totales (sin recuadro, estilo Manrope con separadores) */}
+                          <div className="mt-4 pt-3.5 border-t border-white/15 font-manrope">
+                            <div className="flex justify-between items-center gap-2">
+                              <div className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#93B4D8] leading-[1.35]">
+                                <div>SUPERFICIE</div>
+                                <div>ÚTIL INTERIOR</div>
+                              </div>
+                              <div className="text-[15.5px] font-semibold text-slate-100 tabular-nums whitespace-nowrap">
+                                {interiorTotal.toFixed(2).replace('.', ',')} m²
+                              </div>
                             </div>
-                            <div className="flex justify-between items-baseline gap-2 font-bold text-white leading-snug whitespace-nowrap">
-                              <span className="text-[11px]">SUPERFICIE ÚTIL TOTAL:</span>
-                              <span className="text-[13px] tabular-nums">{grandTotal.toFixed(2).replace('.', ',')} m²</span>
+
+                            <div className="border-b border-dotted border-white/20 my-3" />
+
+                            <div className="flex justify-between items-center gap-2">
+                              <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white leading-[1.35]">
+                                <div>SUPERFICIE</div>
+                                <div>ÚTIL TOTAL</div>
+                              </div>
+                              <div className="text-white font-bold tabular-nums whitespace-nowrap flex items-baseline gap-1 leading-none">
+                                <span className="text-[28px] tracking-tight">
+                                  {grandTotal.toFixed(2).replace('.', ',')}
+                                </span>
+                                <span className="text-[15px] font-semibold">m²</span>
+                              </div>
                             </div>
                           </div>
                         </div>

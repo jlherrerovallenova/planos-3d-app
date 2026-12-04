@@ -172,39 +172,67 @@ export function drawNavySidebarBrochureCanvas(
   ctx.textBaseline = 'top';
   curY += effectiveRooms.length * rowHeight + 28 * scale;
 
-  // 2.6 Cuadro de superficies totales (2 líneas uniformes en texto blanco)
-  const cardX = padLeft - 18 * scale;
-  const cardW = (padRight - padLeft) + 36 * scale;
-  const cardH = 148 * scale;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-  ctx.beginPath();
-  ctx.roundRect(cardX, curY, cardW, cardH, 24 * scale);
-  ctx.fill();
-
-  const cardInnerPadX = padLeft + 6 * scale;
-  const cardInnerRight = padRight - 6 * scale;
+  // 2.6 Bloque de superficies totales (sin recuadro, estilo Manrope con separadores)
+  const cardH = 228 * scale;
   const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
   const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
 
+  // Línea superior sólida sutil
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1.8 * scale;
+  ctx.beginPath();
+  ctx.moveTo(padLeft, curY);
+  ctx.lineTo(padRight, curY);
+  ctx.stroke();
+
+  // Fila 1: SUPERFICIE / ÚTIL INTERIOR + valor
+  ctx.textBaseline = 'top';
+  ctx.textAlign = 'left';
+  ctx.font = '500 ' + Math.round(24 * scale) + 'px "Manrope", "Poppins", sans-serif';
+  ctx.letterSpacing = Math.round(3.2 * scale) + 'px';
+  ctx.fillStyle = '#93B4D8';
+  ctx.fillText('SUPERFICIE', padLeft, curY + 28 * scale);
+  ctx.fillText('ÚTIL INTERIOR', padLeft, curY + 60 * scale);
   ctx.letterSpacing = '0px';
-  ctx.fillStyle = '#FFFFFF';
+
+  ctx.textAlign = 'right';
   ctx.textBaseline = 'middle';
+  ctx.font = '600 ' + Math.round(38 * scale) + 'px "Manrope", "Poppins", sans-serif';
+  ctx.fillStyle = '#F1F5F9';
+  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, padRight, curY + 60 * scale);
 
-  const row1MidY = curY + 48 * scale;
-  ctx.textAlign = 'left';
-  ctx.font = '700 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillText('SUPERFICIE ÚTIL INTERIOR:', cardInnerPadX, row1MidY);
-  ctx.textAlign = 'right';
-  ctx.font = '700 ' + Math.round(29 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row1MidY);
+  // Línea intermedia punteada sutil
+  const midDivY = curY + 114 * scale;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 2.0 * scale;
+  ctx.setLineDash([2 * scale, 6 * scale]);
+  ctx.beginPath();
+  ctx.moveTo(padLeft, midDivY);
+  ctx.lineTo(padRight, midDivY);
+  ctx.stroke();
+  ctx.restore();
 
-  const row2MidY = curY + 100 * scale;
+  // Fila 2: SUPERFICIE / ÚTIL TOTAL + número grande y m² menor
+  ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
-  ctx.font = '700 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillText('SUPERFICIE ÚTIL TOTAL:', cardInnerPadX, row2MidY);
+  ctx.font = '700 ' + Math.round(24 * scale) + 'px "Manrope", "Poppins", sans-serif';
+  ctx.letterSpacing = Math.round(3.2 * scale) + 'px';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('SUPERFICIE', padLeft, curY + 140 * scale);
+  ctx.fillText('ÚTIL TOTAL', padLeft, curY + 172 * scale);
+  ctx.letterSpacing = '0px';
+
+  const row2BaseY = curY + 198 * scale;
+  ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'right';
-  ctx.font = '700 ' + Math.round(29 * scale) + 'px "Poppins", sans-serif';
-  ctx.fillText(`${grandTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row2MidY);
+  ctx.font = '600 ' + Math.round(38 * scale) + 'px "Manrope", "Poppins", sans-serif';
+  ctx.fillStyle = '#FFFFFF';
+  const unitW = ctx.measureText(' m²').width;
+  ctx.fillText(' m²', padRight, row2BaseY);
+
+  ctx.font = '700 ' + Math.round(74 * scale) + 'px "Manrope", "Poppins", sans-serif';
+  ctx.fillText(grandTotal.toFixed(2).replace('.', ','), padRight - unitW - 4 * scale, row2BaseY);
 
   ctx.textBaseline = 'top';
   ctx.textAlign = 'left';

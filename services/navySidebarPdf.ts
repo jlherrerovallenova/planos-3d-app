@@ -177,30 +177,55 @@ export async function exportNavySidebarBrochurePDF({
 
         curY += effectiveRooms.length * rHeight + 3.5;
 
-        // Cuadro de superficies totales (2 líneas uniformes en texto blanco)
-        const cardX = padX - 2.5;
-        const cardW = sidebarW - padX * 2 + 5;
-        const cardH = 16.5;
-        doc.setFillColor(24, 46, 70);
-        doc.roundedRect(cardX, curY, cardW, cardH, 3, 3, 'F');
-
-        const innerX = cardX + 3.5;
-        const innerRight = cardX + cardW - 3.5;
+        // Bloque de superficies totales (sin recuadro, estilo Manrope con separadores)
+        const cardH = 22.5;
+        const innerRight = sidebarW - padX;
         const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
         const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
 
-        doc.setFont(fontMain, 'bold');
+        // Línea superior sólida sutil
+        doc.setDrawColor(48, 70, 94);
+        doc.setLineWidth(0.25);
+        doc.line(padX, curY, innerRight, curY);
+
+        // Fila 1: SUPERFICIE / ÚTIL INTERIOR + valor
+        doc.setFont(fontManrope, 'normal');
+        doc.setFontSize(6.6);
+        doc.setTextColor(147, 180, 216);
+        doc.text('SUPERFICIE', padX, curY + 4.8, { charSpace: 0.4 });
+        doc.text('ÚTIL INTERIOR', padX, curY + 8.3, { charSpace: 0.4 });
+
+        doc.setFont(fontManrope, 'bold');
+        doc.setFontSize(10.2);
+        doc.setTextColor(241, 245, 249);
+        doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 7.2, { align: 'right' });
+
+        // Línea intermedia punteada sutil
+        const midDivY = curY + 11.4;
+        doc.setDrawColor(72, 92, 114);
+        doc.setLineWidth(0.22);
+        doc.setLineDashPattern([0.3, 0.7], 0);
+        doc.line(padX, midDivY, innerRight, midDivY);
+        doc.setLineDashPattern([], 0);
+
+        // Fila 2: SUPERFICIE / ÚTIL TOTAL + número grande y m²
+        doc.setFont(fontManrope, 'bold');
+        doc.setFontSize(6.6);
         doc.setTextColor(255, 255, 255);
+        doc.text('SUPERFICIE', padX, curY + 16.0, { charSpace: 0.4 });
+        doc.text('ÚTIL TOTAL', padX, curY + 19.5, { charSpace: 0.4 });
 
-        doc.setFontSize(7.5);
-        doc.text('SUPERFICIE ÚTIL INTERIOR:', innerX, curY + 6.5);
-        doc.setFontSize(9.5);
-        doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 6.5, { align: 'right' });
+        const row2BaseY = curY + 19.8;
+        doc.setFont(fontManrope, 'normal');
+        doc.setFontSize(10.5);
+        doc.setTextColor(255, 255, 255);
+        const unitStr = ' m²';
+        const unitW = doc.getTextWidth(unitStr);
+        doc.text(unitStr, innerRight, row2BaseY, { align: 'right' });
 
-        doc.setFontSize(7.5);
-        doc.text('SUPERFICIE ÚTIL TOTAL:', innerX, curY + 12.2);
-        doc.setFontSize(9.5);
-        doc.text(`${grandTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 12.2, { align: 'right' });
+        doc.setFont(fontManrope, 'bold');
+        doc.setFontSize(19.5);
+        doc.text(grandTotal.toFixed(2).replace('.', ','), innerRight - unitW - 0.3, row2BaseY, { align: 'right' });
 
         // Pie de Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
         const sbFootY = pageHeight - 29;
