@@ -655,15 +655,6 @@ export function ClaudeCanvas({
                           )}
                         </div>
 
-                        {/* Esquina inferior derecha: Certificación Energética A */}
-                        <div className="absolute bottom-[68px] right-6 z-20 pointer-events-none select-none">
-                          <img
-                            src={DEFAULT_ENERGY_RATING_LOGO}
-                            alt="Certificación Energética A"
-                            className="h-20 w-auto object-contain"
-                          />
-                        </div>
-
                         {/* Pie Legal Derecho */}
                         <div className="pt-3 flex justify-between items-center text-slate-400 gap-4 shrink-0">
                           <p className="flex-1 min-w-0 text-[clamp(6px,0.62vw,7.5px)] leading-snug text-justify">
@@ -671,11 +662,18 @@ export function ClaudeCanvas({
                           </p>
                           <div className="flex items-center gap-2.5 shrink-0">
                             <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider">PROMUEVE</span>
-                            <img
-                              src={DEFAULT_PROMUEVE_LOGO}
-                              alt="LUBENS Proyecto S.L."
-                              className="h-10 w-auto object-contain select-none pointer-events-none"
-                            />
+                            <div className="relative shrink-0">
+                              <img
+                                src={DEFAULT_ENERGY_RATING_LOGO}
+                                alt="Certificación Energética A"
+                                className="absolute bottom-full left-[48.4%] -translate-x-1/2 mb-2.5 h-20 w-auto max-w-none object-contain pointer-events-none select-none z-20"
+                              />
+                              <img
+                                src={DEFAULT_PROMUEVE_LOGO}
+                                alt="LUBENS Proyecto S.L."
+                                className="h-10 w-auto object-contain select-none pointer-events-none"
+                              />
+                            </div>
                           </div>
                         </div>
                       </div>

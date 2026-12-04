@@ -489,31 +489,36 @@ export function drawNavySidebarBrochureCanvas(
   const logoY = height - 118 * scale;
   const footerCenterY = logoY + promH / 2;
 
+  const hasPromueveImg = Boolean(promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0);
+  const promAspect = hasPromueveImg
+    ? (promueveLogoImg!.naturalWidth || 1024) / (promueveLogoImg!.naturalHeight || 210)
+    : 1024 / 210;
+  const promW = promH * promAspect;
+  const promLogoX = rightEdgeX - promW;
+
   if (energyRatingLogoImg && (energyRatingLogoImg.naturalWidth || energyRatingLogoImg.width) > 0) {
     const enAspect = (energyRatingLogoImg.naturalWidth || 984) / (energyRatingLogoImg.naturalHeight || 636);
     const enH = 225 * scale;
     const enW = enH * enAspect;
-    const enX = rightEdgeX - enW;
+    // Centrado sobre el centro visual del logo LUBENS Proyecto S.L. (496/1024 = 0.4844)
+    const enX = hasPromueveImg ? promLogoX + promW * 0.4844 - enW / 2 : rightEdgeX - enW;
     const enY = logoY - enH - 28 * scale;
     ctx.drawImage(energyRatingLogoImg, enX, enY, enW, enH);
   }
 
   let promueveBlockLeftX = width - boxMarginX - 580 * scale;
 
-  if (promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0) {
-    const promAspect = (promueveLogoImg.naturalWidth || 1024) / (promueveLogoImg.naturalHeight || 210);
-    const promW = promH * promAspect;
-    const logoX = rightEdgeX - promW;
-    ctx.drawImage(promueveLogoImg, logoX, logoY, promW, promH);
+  if (hasPromueveImg) {
+    ctx.drawImage(promueveLogoImg!, promLogoX, logoY, promW, promH);
 
     ctx.font = '700 ' + Math.round(21 * scale) + 'px "Poppins", sans-serif';
     ctx.letterSpacing = '1px';
     ctx.fillStyle = '#64748B';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PROMUEVE', logoX - 20 * scale, footerCenterY);
+    ctx.fillText('PROMUEVE', promLogoX - 20 * scale, footerCenterY);
     const labelW = ctx.measureText('PROMUEVE').width;
-    promueveBlockLeftX = logoX - 20 * scale - labelW;
+    promueveBlockLeftX = promLogoX - 20 * scale - labelW;
     ctx.letterSpacing = '0px';
   } else {
     const promueveX = width - boxMarginX - 480 * scale;

@@ -443,7 +443,8 @@ export async function exportNavySidebarBrochurePDF({
         try {
           const enH = 19.5; // mm
           const enW = enH * (984 / 636);
-          const enX = rightEdgeX - enW;
+          // Centrado exactamente sobre el centro visual del logo LUBENS Proyecto S.L. (496/1024 = 0.4844)
+          const enX = promLogoX + promW * 0.4844 - enW / 2;
           const enY = promLogoY - enH - 3.0;
           doc.addImage(DEFAULT_ENERGY_RATING_LOGO, 'PNG', enX, enY, enW, enH);
         } catch {}
