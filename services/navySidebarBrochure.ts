@@ -224,19 +224,35 @@ export function drawNavySidebarBrochureCanvas(
   const planAreaH = height - bottomFooterH;
 
   // Logo LUBENS — ARROYO — en azul marino centrado en la zona superior derecha
+  const rightCenterX = planAreaX + planAreaW / 2;
   if (promotionLogoImg && (promotionLogoImg.naturalWidth || promotionLogoImg.width) > 0) {
     const promoAspect = (promotionLogoImg.naturalWidth || 579) / (promotionLogoImg.naturalHeight || 175);
     const topPromoH = 148 * scale;
     const topPromoW = topPromoH * promoAspect;
-    const topPromoX = planAreaX + (planAreaW - topPromoW) / 2;
+    const topPromoX = rightCenterX - topPromoW / 2;
     const topPromoY = 54 * scale;
     ctx.drawImage(promotionLogoImg, topPromoX, topPromoY, topPromoW, topPromoH);
   }
 
-  // Cuadro contenedor del plano debajo del logo superior
+  // Subtítulo centrado en dos líneas debajo de LUBENS ARROYO
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 ' + Math.round(28 * scale) + 'px "Poppins", sans-serif';
+  ctx.letterSpacing = '4px';
+  ctx.fillStyle = '#0F2338';
+  ctx.fillText('FASE 1', rightCenterX, 218 * scale);
+
+  ctx.font = '600 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
+  ctx.letterSpacing = '2.5px';
+  ctx.fillStyle = '#475569';
+  ctx.fillText('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 254 * scale);
+  ctx.letterSpacing = '0px';
+  ctx.textAlign = 'left';
+
+  // Cuadro contenedor del plano debajo del logo y subtítulo superior
   const boxMarginX = 60 * scale;
   const boxX = planAreaX + boxMarginX;
-  const boxY = 232 * scale;
+  const boxY = 296 * scale;
   const boxW = planAreaW - boxMarginX * 2;
   const boxH = planAreaH - boxY - 30 * scale;
 

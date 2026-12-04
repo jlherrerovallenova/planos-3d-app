@@ -210,16 +210,28 @@ export async function exportNavySidebarBrochurePDF({
         const planAreaW = pageWidth - sidebarW;
         const planPad = 8;
 
+        const rightCenterX = planAreaX + planAreaW / 2;
         try {
           const topPromoH = 14; // mm
           const topPromoW = topPromoH * (579 / 175);
-          const topPromoX = planAreaX + (planAreaW - topPromoW) / 2;
+          const topPromoX = rightCenterX - topPromoW / 2;
           const topPromoY = 6.5;
           doc.addImage(DEFAULT_PROMOTION_LOGO_NAVY, 'PNG', topPromoX, topPromoY, topPromoW, topPromoH);
         } catch {}
 
+        // Subtítulo centrado en dos líneas debajo de LUBENS ARROYO
+        doc.setFont(fontMain, 'bold');
+        doc.setFontSize(7.5);
+        doc.setTextColor(15, 35, 56);
+        doc.text('FASE 1', rightCenterX, 23.2, { align: 'center', charSpace: 0.7 });
+
+        doc.setFont(fontMain, 'normal');
+        doc.setFontSize(6.3);
+        doc.setTextColor(71, 85, 105);
+        doc.text('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 26.8, { align: 'center', charSpace: 0.45 });
+
         const boxX = planAreaX + planPad;
-        const boxY = 23;
+        const boxY = 29.5;
         const boxW = planAreaW - planPad * 2;
         const boxH = pageHeight - boxY - 17;
 

@@ -550,13 +550,21 @@ export function ClaudeCanvas({
 
                       {/* Área Derecha: Logo Lubens centrado arriba + Plano sombra esquina sup. derecha + Orientación + Plano + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
-                        {/* Logotipo LUBENS — ARROYO — centrado arriba */}
-                        <div className="w-full flex justify-center items-start pt-0.5 pb-2 shrink-0 z-10">
+                        {/* Logotipo LUBENS — ARROYO — centrado arriba + Fase 1 / Dirección */}
+                        <div className="w-full flex flex-col items-center justify-start pt-0.5 pb-1 shrink-0 z-10 text-center">
                           <img
                             src={DEFAULT_PROMOTION_LOGO_NAVY}
                             alt="LUBENS — ARROYO —"
                             className="h-14 w-auto object-contain select-none pointer-events-none"
                           />
+                          <div className="mt-2 space-y-0.5 leading-tight">
+                            <div className="text-[11px] font-bold tracking-[0.22em] text-[#0F2338] uppercase">
+                              FASE 1
+                            </div>
+                            <div className="text-[10px] font-semibold tracking-[0.14em] text-slate-600 uppercase">
+                              CALLE SEVERO OCHOA - TORRES QUEVEDO
+                            </div>
+                          </div>
                         </div>
 
                         {/* Esquina superior derecha: Plano de planta con sombra + Orientación con brújula */}
