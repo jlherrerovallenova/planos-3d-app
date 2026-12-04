@@ -278,7 +278,7 @@ export async function exportNavySidebarBrochurePDF({
 
         // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
         const locRightX = pageWidth - 6;
-        const locTopY = 9.5;
+        const locTopY = 7.5;
         let locBottomY = locTopY;
         let locCenterX = locRightX - 18;
 
@@ -287,8 +287,8 @@ export async function exportNavySidebarBrochurePDF({
             const locW = locImgEl.naturalWidth || locImgEl.width;
             const locH = locImgEl.naturalHeight || locImgEl.height;
             const locAspect = locW / locH;
-            const maxLocW = 59; // mm
-            const maxLocH = 35; // mm
+            const maxLocW = 64; // mm
+            const maxLocH = 41; // mm
 
             let drawLocW = maxLocW;
             let drawLocH = drawLocW / locAspect;

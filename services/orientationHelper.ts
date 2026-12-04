@@ -121,14 +121,70 @@ export async function trimWhiteMarginsDataUrl(dataUrl: string): Promise<string> 
   });
 }
 
+/** Rotación horaria por defecto para alinear la planta con el Norte real (captura satélite) */
+export const DEFAULT_LOCATION_PLAN_ROTATION_DEG = 45;
+
+/**
+ * Gira un Data URL el ángulo especificado (en grados en sentido horario)
+ * preservando resolución y recortando los márgenes blancos sobrantes.
+ */
+export async function rotateImageDataUrl(dataUrl: string, angleDeg: number): Promise<string> {
+  if (!angleDeg || angleDeg % 360 === 0) return dataUrl;
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          resolve(dataUrl);
+          return;
+        }
+
+        const rad = (angleDeg * Math.PI) / 180;
+        const absCos = Math.abs(Math.cos(rad));
+        const absSin = Math.abs(Math.sin(rad));
+        const outW = Math.ceil(w * absCos + h * absSin);
+        const outH = Math.ceil(w * absSin + h * absCos);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outW;
+        canvas.height = outH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(0, 0, outW, outH);
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.translate(outW / 2, outH / 2);
+        ctx.rotate(rad);
+        ctx.drawImage(img, -w / 2, -h / 2, w, h);
+
+        resolve(canvas.toDataURL('image/png', 1.0));
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 /**
  * Convierte un Blob (PDF o imagen PNG/JPG) del plano de ubicación con sombra
- * en un Data URL PNG limpio y recortado listo para vista previa, PNG y PDF.
+ * en un Data URL PNG limpio, girado al Norte real (+45°) y recortado.
  */
 export async function convertLocationPlanBlobToDataUrl(
   blob: Blob,
   mimeType?: string | null,
-  filename?: string | null
+  filename?: string | null,
+  rotationDeg: number = DEFAULT_LOCATION_PLAN_ROTATION_DEG
 ): Promise<string> {
   const effectiveMime = (mimeType || blob.type || '').toLowerCase();
   const isPdf = effectiveMime.includes('pdf') || (filename || '').toLowerCase().endsWith('.pdf');
@@ -136,7 +192,7 @@ export async function convertLocationPlanBlobToDataUrl(
   let rawDataUrl: string;
   if (isPdf) {
     const buffer = await blob.arrayBuffer();
-    // Escala óptima para que en un recuadro de ~5cm (aprox. 600px a 300 DPI) se vea totalmente nítido
+    // Escala óptima para que en un recuadro de ~5-6cm (aprox. 700px a 300 DPI) se vea totalmente nítido
     const res = await convertPdfToImage(buffer, 1, 2.2);
     rawDataUrl = res.dataUrl;
   } else {
@@ -148,5 +204,10 @@ export async function convertLocationPlanBlobToDataUrl(
     });
   }
 
-  return trimWhiteMarginsDataUrl(rawDataUrl);
+  const trimmed = await trimWhiteMarginsDataUrl(rawDataUrl);
+  if (!rotationDeg || rotationDeg % 360 === 0) {
+    return trimmed;
+  }
+  const rotated = await rotateImageDataUrl(trimmed, rotationDeg);
+  return trimWhiteMarginsDataUrl(rotated);
 }

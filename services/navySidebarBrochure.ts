@@ -309,7 +309,7 @@ export function drawNavySidebarBrochureCanvas(
 
   // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
   const locRightX = width - 68 * scale;
-  const locTopY = 92 * scale;
+  const locTopY = 72 * scale;
   let locBottomY = locTopY;
   let locCenterX = locRightX - 180 * scale;
 
@@ -317,8 +317,8 @@ export function drawNavySidebarBrochureCanvas(
     const locW = locationPlanImg.naturalWidth || locationPlanImg.width;
     const locH = locationPlanImg.naturalHeight || locationPlanImg.height;
     const locAspect = locW / locH;
-    const maxLocW = 696 * scale;
-    const maxLocH = 408 * scale;
+    const maxLocW = 760 * scale;
+    const maxLocH = 485 * scale;
 
     let drawLocW = maxLocW;
     let drawLocH = drawLocW / locAspect;
