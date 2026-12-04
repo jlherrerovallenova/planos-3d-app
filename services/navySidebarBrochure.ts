@@ -453,20 +453,46 @@ export function drawNavySidebarBrochureCanvas(
     promueveBlockLeftX = promueveX;
   }
 
-  // Nota legal en una sola línea ajustada al ancho disponible
+  // Nota legal ajustada en múltiples líneas dentro del ancho disponible sin solapar PROMUEVE
   const legalText =
-    'Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.';
-  const maxLegalW = Math.max(400 * scale, promueveBlockLeftX - boxX - 40 * scale);
-  let legalFontPx = 16 * scale;
+    'Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.';
+  const maxLegalW = Math.max(400 * scale, promueveBlockLeftX - boxX - 48 * scale);
+
+  const wrapCanvasLines = (text: string, maxW: number): string[] => {
+    const words = text.split(' ');
+    const lines: string[] = [];
+    let current = '';
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxW) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
+
+  let legalFontPx = 15.5 * scale;
+  let legalLines: string[] = [];
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#94A3B8';
   ctx.letterSpacing = '0px';
-  while (legalFontPx > 10 * scale) {
+
+  while (legalFontPx >= 11 * scale) {
     ctx.font = '400 ' + Math.round(legalFontPx) + 'px "Poppins", sans-serif';
-    if (ctx.measureText(legalText).width <= maxLegalW) break;
-    legalFontPx -= 0.5 * scale;
+    legalLines = wrapCanvasLines(legalText, maxLegalW);
+    if (legalLines.length <= 3) break;
+    legalFontPx -= 0.75 * scale;
   }
-  ctx.fillText(legalText, boxX, footerCenterY);
+
+  const legalLineH = legalFontPx * 1.28;
+  const legalStartY = footerCenterY - ((legalLines.length - 1) * legalLineH) / 2;
+  legalLines.forEach((line, idx) => {
+    ctx.fillText(line, boxX, legalStartY + idx * legalLineH);
+  });
   ctx.textBaseline = 'top';
 }

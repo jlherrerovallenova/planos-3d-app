@@ -634,9 +634,9 @@ export function ClaudeCanvas({
                         </div>
 
                         {/* Pie Legal Derecho */}
-                        <div className="pt-4 flex justify-between items-center text-slate-400 gap-3">
-                          <p className="text-[clamp(6.5px,0.7vw,8px)] leading-none whitespace-nowrap">
-                            Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.
+                        <div className="pt-3 flex justify-between items-center text-slate-400 gap-4 shrink-0">
+                          <p className="flex-1 min-w-0 text-[clamp(6px,0.62vw,7.5px)] leading-snug text-left">
+                            Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.
                           </p>
                           <div className="flex items-center gap-2.5 shrink-0">
                             <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider">PROMUEVE</span>

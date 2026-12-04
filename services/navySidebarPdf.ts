@@ -388,17 +388,25 @@ export async function exportNavySidebarBrochurePDF({
         }
 
         const legalText =
-          'Plano orientativo, sin escala. Documento comercial no vinculante; las superficies son útiles estimadas y pueden variar durante la ejecución de obra.';
-        const maxLegalW = Math.max(60, promLogoX - 2.5 - promLabelW - 4 - boxX);
+          'Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.';
+        const maxLegalW = Math.max(60, promLogoX - 2.5 - promLabelW - 5 - boxX);
         doc.setFont(fontMain, 'normal');
         doc.setTextColor(148, 163, 184);
-        let legalFontSize = 5.0;
-        while (legalFontSize > 3.4) {
+
+        let legalFontSize = 4.6;
+        let legalLines: string[] = [];
+        while (legalFontSize >= 3.4) {
           doc.setFontSize(legalFontSize);
-          if (doc.getTextWidth(legalText) <= maxLegalW) break;
+          legalLines = doc.splitTextToSize(legalText, maxLegalW);
+          if (legalLines.length <= 3) break;
           legalFontSize -= 0.2;
         }
-        doc.text(legalText, boxX, footerCenterY, { baseline: 'middle' });
+
+        const legalLineH = legalFontSize * 0.45; // mm entre líneas
+        const legalStartY = footerCenterY - ((legalLines.length - 1) * legalLineH) / 2;
+        legalLines.forEach((line: string, idx: number) => {
+          doc.text(line, boxX, legalStartY + idx * legalLineH, { baseline: 'middle' });
+        });
 
         const sanitizedName = filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf';
         doc.save(sanitizedName);
