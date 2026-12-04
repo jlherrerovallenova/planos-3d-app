@@ -113,7 +113,7 @@ export function drawNavySidebarBrochureCanvas(
   ctx.lineTo(padRight, curY);
   ctx.stroke();
 
-  curY += 32 * scale;
+  curY += 150 * scale; // Desplazar el conjunto estancias + superficies 1 cm hacia abajo
 
   // 2.5 Tabla de Estancias (Manrope 500, número en círculo fino y puntos guía)
   effectiveRooms.forEach((room: any, idx: number) => {

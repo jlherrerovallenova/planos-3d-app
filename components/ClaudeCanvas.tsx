@@ -499,7 +499,7 @@ export function ClaudeCanvas({
                           <div className="border-b border-white/15 my-4" />
 
                           {/* Tabla de estancias en Manrope peso 500 con círculos y puntos guía */}
-                          <div className="space-y-2 pt-0.5">
+                          <div className="space-y-2 pt-9">
                             {effectiveRooms.map((room, idx) => (
                               <div key={room.id || idx} className="flex items-center gap-2.5 py-0.5">
                                 <span className="w-[21px] h-[21px] rounded-full border border-white/40 flex items-center justify-center text-[10.5px] font-medium text-white/90 shrink-0 tabular-nums leading-none">

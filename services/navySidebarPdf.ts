@@ -126,7 +126,7 @@ export async function exportNavySidebarBrochurePDF({
         doc.setLineWidth(0.25);
         doc.line(padX, curY, sidebarW - padX, curY);
 
-        curY += 5.8;
+        curY += 15.8; // Desplazar el conjunto estancias + superficies 1 cm hacia abajo
 
         // Tabla de Estancias (Manrope peso 500, número en círculo fino y puntos guía)
         effectiveRooms.forEach((r: any, idx: number) => {
