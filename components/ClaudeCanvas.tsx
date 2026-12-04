@@ -579,7 +579,7 @@ export function ClaudeCanvas({
                             alt="LUBENS — ARROYO —"
                             className="h-14 w-auto object-contain select-none pointer-events-none"
                           />
-                          <div className="mt-2 space-y-0.5 leading-tight flex flex-col items-center">
+                          <div className="mt-3.5 space-y-1.5 leading-tight flex flex-col items-center">
                             <div className="text-[14px] font-bold tracking-[0.22em] pl-[0.22em] text-[#0F2338] uppercase text-center">
                               FASE 1
                             </div>

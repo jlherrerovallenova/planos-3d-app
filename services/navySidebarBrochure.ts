@@ -310,20 +310,20 @@ export function drawNavySidebarBrochureCanvas(
   ctx.font = '700 ' + Math.round(40 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = ls1 + 'px';
   ctx.fillStyle = '#0F2338';
-  ctx.fillText('FASE 1', rightCenterX + ls1 / 2, 214 * scale);
+  ctx.fillText('FASE 1', rightCenterX + ls1 / 2, 238 * scale);
 
   const ls2 = Math.round(4.5 * scale);
   ctx.font = '600 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = ls2 + 'px';
   ctx.fillStyle = '#475569';
-  ctx.fillText('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX + ls2 / 2, 264 * scale);
+  ctx.fillText('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX + ls2 / 2, 292 * scale);
   ctx.letterSpacing = '0px';
   ctx.textAlign = 'left';
 
   // Cuadro contenedor del plano debajo del logo y subtítulo superior
   const boxMarginX = 60 * scale;
   const boxX = planAreaX + boxMarginX;
-  const boxY = 308 * scale;
+  const boxY = 342 * scale;
   const boxW = planAreaW - boxMarginX * 2;
   const boxH = planAreaH - boxY - 30 * scale;
 
