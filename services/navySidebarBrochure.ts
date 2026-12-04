@@ -237,15 +237,17 @@ export function drawNavySidebarBrochureCanvas(
   // Subtítulo centrado en dos líneas debajo de LUBENS ARROYO
   ctx.textAlign = 'center';
   ctx.textBaseline = 'top';
+  const ls1 = Math.round(7 * scale);
   ctx.font = '700 ' + Math.round(28 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '4px';
+  ctx.letterSpacing = ls1 + 'px';
   ctx.fillStyle = '#0F2338';
-  ctx.fillText('FASE 1', rightCenterX, 218 * scale);
+  ctx.fillText('FASE 1', rightCenterX + ls1 / 2, 218 * scale);
 
+  const ls2 = Math.round(4.5 * scale);
   ctx.font = '600 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
-  ctx.letterSpacing = '2.5px';
+  ctx.letterSpacing = ls2 + 'px';
   ctx.fillStyle = '#475569';
-  ctx.fillText('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 254 * scale);
+  ctx.fillText('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX + ls2 / 2, 254 * scale);
   ctx.letterSpacing = '0px';
   ctx.textAlign = 'left';
 

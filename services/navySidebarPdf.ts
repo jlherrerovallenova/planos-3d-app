@@ -220,15 +220,21 @@ export async function exportNavySidebarBrochurePDF({
         } catch {}
 
         // Subtítulo centrado en dos líneas debajo de LUBENS ARROYO
+        // Nota: jsPDF ignora charSpace al usar align:'center'; calculamos X manualmente para centrado exacto.
+        const drawCenteredSpacedPdf = (label: string, cx: number, y: number, csMm: number) => {
+          const totalW = doc.getTextWidth(label) + Math.max(0, label.length - 1) * csMm;
+          doc.text(label, cx - totalW / 2, y, { charSpace: csMm });
+        };
+
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(7.5);
         doc.setTextColor(15, 35, 56);
-        doc.text('FASE 1', rightCenterX, 23.2, { align: 'center', charSpace: 0.7 });
+        drawCenteredSpacedPdf('FASE 1', rightCenterX, 23.2, 0.7);
 
         doc.setFont(fontMain, 'normal');
         doc.setFontSize(6.3);
         doc.setTextColor(71, 85, 105);
-        doc.text('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 26.8, { align: 'center', charSpace: 0.45 });
+        drawCenteredSpacedPdf('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 26.8, 0.45);
 
         const boxX = planAreaX + planPad;
         const boxY = 29.5;
