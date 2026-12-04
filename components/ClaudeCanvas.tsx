@@ -8,6 +8,7 @@ import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_NAVY } from '../services
 import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from '../services/defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from '../services/defaultBuildingSketch';
+import { DEFAULT_ENERGY_RATING_LOGO } from '../services/defaultEnergyRatingLogo';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
 
 export type CanvasViewMode = 'plano' | 'amueblado' | 'comparar' | 'ficha';
@@ -631,6 +632,15 @@ export function ClaudeCanvas({
                           ) : (
                             <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>
                           )}
+                        </div>
+
+                        {/* Esquina inferior derecha: Certificación Energética A */}
+                        <div className="absolute bottom-[68px] right-6 z-20 pointer-events-none select-none">
+                          <img
+                            src={DEFAULT_ENERGY_RATING_LOGO}
+                            alt="Certificación Energética A"
+                            className="h-20 w-auto object-contain"
+                          />
                         </div>
 
                         {/* Pie Legal Derecho */}

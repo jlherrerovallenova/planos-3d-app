@@ -23,6 +23,7 @@ export function drawNavySidebarBrochureCanvas(
     promotorLogo?: string | null;
     promueveLogoImg?: HTMLImageElement | null;
     buildingSketchImg?: HTMLImageElement | null;
+    energyRatingLogoImg?: HTMLImageElement | null;
     agencyLogo?: string | null;
     agencyLogoImg?: HTMLImageElement | null;
     agencyPhone?: string | null;
@@ -42,6 +43,7 @@ export function drawNavySidebarBrochureCanvas(
     promotionLogoImg,
     promueveLogoImg,
     buildingSketchImg,
+    energyRatingLogoImg,
     agencyLogoImg,
     agencyPhone = '983 34 21 32',
     markerBadgeColor = '#2563EB',
@@ -414,11 +416,20 @@ export function drawNavySidebarBrochureCanvas(
     ctx.fillText(badgeText, pillX + pillPadX + compassR * 2 + gap, cy + 1 * scale);
   }
 
-  // 4. Pie de Página Inferior Derecho (Notas Legales en una línea + Promueve ampliado)
+  // 4. Pie de Página Inferior Derecho (Certificación Energética A + Notas Legales + Promueve)
   const rightEdgeX = boxX + boxW;
   const promH = 96 * scale;
   const logoY = height - 118 * scale;
   const footerCenterY = logoY + promH / 2;
+
+  if (energyRatingLogoImg && (energyRatingLogoImg.naturalWidth || energyRatingLogoImg.width) > 0) {
+    const enAspect = (energyRatingLogoImg.naturalWidth || 984) / (energyRatingLogoImg.naturalHeight || 636);
+    const enH = 225 * scale;
+    const enW = enH * enAspect;
+    const enX = rightEdgeX - enW;
+    const enY = logoY - enH - 28 * scale;
+    ctx.drawImage(energyRatingLogoImg, enX, enY, enW, enH);
+  }
 
   let promueveBlockLeftX = width - boxMarginX - 580 * scale;
 

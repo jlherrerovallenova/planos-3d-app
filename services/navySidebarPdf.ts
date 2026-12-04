@@ -6,6 +6,7 @@ import { DEFAULT_PROMOTION_LOGO_NAVY } from './defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO_WHITE } from './defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
+import { DEFAULT_ENERGY_RATING_LOGO } from './defaultEnergyRatingLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 
 function loadOptionalPdfImage(src?: string | null): Promise<HTMLImageElement | null> {
@@ -364,13 +365,21 @@ export async function exportNavySidebarBrochurePDF({
           doc.text(badgeText, pillX + padX + compassR * 2 + gap, cy + 0.7, { align: 'left' });
         }
 
-        // 4. Pie de página inferior derecho (texto en una línea + logo ampliado)
+        // 4. Pie de página inferior derecho (Certificación Energética A + notas + PROMUEVE)
         const rightEdgeX = pageWidth - planPad;
         const promH = 9.6; // mm (ampliado)
         const promW = promH * (1024 / 210);
         const promLogoX = rightEdgeX - promW;
         const promLogoY = pageHeight - 11.4;
         const footerCenterY = promLogoY + promH / 2;
+
+        try {
+          const enH = 19.5; // mm
+          const enW = enH * (984 / 636);
+          const enX = rightEdgeX - enW;
+          const enY = promLogoY - enH - 3.0;
+          doc.addImage(DEFAULT_ENERGY_RATING_LOGO, 'PNG', enX, enY, enW, enH);
+        } catch {}
 
         doc.setFont(fontMain, 'bold');
         doc.setFontSize(6.5);
