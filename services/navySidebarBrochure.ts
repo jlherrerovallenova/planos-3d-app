@@ -83,55 +83,94 @@ export function drawNavySidebarBrochureCanvas(
   ];
 
   const { line1: mainLine1, line2: mainLine2 } = parseNavyBrochureTitles(unitIdentifier);
-  const rowHeight = effectiveRooms.length > 10 ? 38 * scale : 44 * scale;
+  const rowHeight = effectiveRooms.length > 10 ? 46 * scale : 52 * scale;
 
-  // 2.1 Título del Portal y Letra arriba (zona superior izquierda, ambos en blanco)
+  // 2.1 Título PORTAL 9 (mayúsculas azul claro) y Letra A (grande blanco) en Manrope
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
+  ctx.font = '600 ' + Math.round(31 * scale) + 'px "Manrope", "Poppins", sans-serif';
+  ctx.letterSpacing = Math.round(6.5 * scale) + 'px';
+  ctx.fillStyle = '#93B4D8';
+  ctx.fillText(mainLine1.toUpperCase(), padLeft, curY);
   ctx.letterSpacing = '0px';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(mainLine1, padLeft, curY);
 
-  curY += 76 * scale;
+  curY += 40 * scale;
 
   if (mainLine2) {
-    ctx.font = '800 ' + Math.round(68 * scale) + 'px "Poppins", sans-serif';
+    ctx.font = '700 ' + Math.round(92 * scale) + 'px "Manrope", "Poppins", sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(mainLine2, padLeft, curY);
-    curY += 120 * scale;
+    curY += 108 * scale;
   } else {
-    curY += 40 * scale;
+    curY += 20 * scale;
   }
 
-  // 2.5 Tabla de Estancias (Tipografía ampliada y contraste limpio)
+  // Línea divisoria sutil bajo PORTAL 9 / Letra A
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1.8 * scale;
+  ctx.beginPath();
+  ctx.moveTo(padLeft, curY);
+  ctx.lineTo(padRight, curY);
+  ctx.stroke();
 
+  curY += 32 * scale;
+
+  // 2.5 Tabla de Estancias (Manrope 500, número en círculo fino y puntos guía)
   effectiveRooms.forEach((room: any, idx: number) => {
-    const rowY = curY + idx * rowHeight;
+    const rowMidY = curY + idx * rowHeight + rowHeight * 0.42;
 
-    // Número
+    // Círculo fino con número centrado
+    const circleR = 19.5 * scale;
+    const circleCX = padLeft + circleR;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
+    ctx.lineWidth = 2.0 * scale;
+    ctx.beginPath();
+    ctx.arc(circleCX, rowMidY, circleR, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 ' + Math.round(21 * scale) + 'px "Manrope", "Poppins", sans-serif';
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillText(String(idx + 1), circleCX, rowMidY + 1 * scale);
+
+    // Nombre de estancia (Manrope peso 500)
+    const nameX = padLeft + circleR * 2 + 22 * scale;
     ctx.textAlign = 'left';
-    ctx.font = '600 ' + Math.round(21 * scale) + 'px "Poppins", sans-serif';
-    ctx.fillStyle = '#94A3B8';
-    ctx.fillText(String(idx + 1), padLeft, rowY + 2 * scale);
-
-    // Nombre de estancia
-    ctx.font = '500 ' + Math.round(24 * scale) + 'px "Poppins", sans-serif';
+    ctx.font = '500 ' + Math.round(26 * scale) + 'px "Manrope", "Poppins", sans-serif';
     ctx.fillStyle = '#F1F5F9';
     const roomName = room.name || `Estancia ${idx + 1}`;
-    ctx.fillText(roomName, padLeft + 44 * scale, rowY);
+    const nameW = ctx.measureText(roomName).width;
+    ctx.fillText(roomName, nameX, rowMidY);
 
-    // Superficie
+    // Superficie a la derecha
     ctx.textAlign = 'right';
-    ctx.font = '700 ' + Math.round(25 * scale) + 'px "Poppins", sans-serif';
+    ctx.font = '700 ' + Math.round(26 * scale) + 'px "Manrope", "Poppins", sans-serif';
     ctx.fillStyle = '#FFFFFF';
     const areaVal = room.areaSqMeters
       ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²`
       : '— m²';
-    ctx.fillText(areaVal, padRight, rowY);
+    const areaW = ctx.measureText(areaVal).width;
+    ctx.fillText(areaVal, padRight, rowMidY);
+
+    // Línea de puntos guía entre el nombre y la superficie
+    const dotsStartX = nameX + nameW + 18 * scale;
+    const dotsEndX = padRight - areaW - 18 * scale;
+    if (dotsEndX > dotsStartX + 12 * scale) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+      ctx.lineWidth = 2.0 * scale;
+      ctx.setLineDash([2 * scale, 6 * scale]);
+      ctx.beginPath();
+      ctx.moveTo(dotsStartX, rowMidY + 6 * scale);
+      ctx.lineTo(dotsEndX, rowMidY + 6 * scale);
+      ctx.stroke();
+      ctx.restore();
+    }
   });
 
-  curY += effectiveRooms.length * rowHeight + 36 * scale;
+  ctx.textBaseline = 'top';
+  curY += effectiveRooms.length * rowHeight + 28 * scale;
 
   // 2.6 Cuadro de superficies totales (2 líneas uniformes en texto blanco)
   const cardX = padLeft - 18 * scale;

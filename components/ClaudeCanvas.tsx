@@ -487,24 +487,29 @@ export function ClaudeCanvas({
                     <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl overflow-hidden font-poppins flex select-none my-4">
                       {/* Sidebar Azul Marino */}
                       <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
-                        {/* Bloque superior: Portal / Letra (ambos en blanco) + Estancias + Superficie */}
-                        <div>
-                          <div className="text-4xl font-extrabold text-white leading-tight">
+                        {/* Bloque superior: PORTAL 9 + Letra A + separador + Estancias (Manrope 500) + Superficie */}
+                        <div className="font-manrope">
+                          <div className="text-[11.5px] font-semibold uppercase tracking-[0.22em] text-[#93B4D8] leading-tight">
                             {pLine1}
                           </div>
-                          <div className="text-4xl font-extrabold text-white leading-tight mb-6">
+                          <div className="text-[35px] font-bold text-white leading-none tracking-tight mt-1">
                             {pLine2}
                           </div>
 
-                          {/* Tabla de estancias */}
-                          <div className="space-y-1.5 pt-1">
+                          <div className="border-b border-white/15 my-4" />
+
+                          {/* Tabla de estancias en Manrope peso 500 con círculos y puntos guía */}
+                          <div className="space-y-2 pt-0.5">
                             {effectiveRooms.map((room, idx) => (
-                              <div key={room.id || idx} className="flex justify-between items-baseline gap-2 py-0.5">
-                                <div className="flex items-baseline gap-2 min-w-0">
-                                  <span className="text-[12px] font-semibold text-slate-400/80 w-4 shrink-0 text-right tabular-nums">{idx + 1}</span>
-                                  <span className="text-[13.5px] font-medium text-slate-100 leading-snug truncate">{room.name}</span>
-                                </div>
-                                <span className="text-[14px] font-bold text-white tabular-nums shrink-0">
+                              <div key={room.id || idx} className="flex items-center gap-2.5 py-0.5">
+                                <span className="w-[21px] h-[21px] rounded-full border border-white/40 flex items-center justify-center text-[10.5px] font-medium text-white/90 shrink-0 tabular-nums leading-none">
+                                  {idx + 1}
+                                </span>
+                                <span className="text-[13px] font-medium text-slate-100 leading-snug shrink-0 max-w-[148px] truncate">
+                                  {room.name}
+                                </span>
+                                <span className="flex-1 min-w-[10px] border-b border-dotted border-white/25 translate-y-[2px]" />
+                                <span className="text-[13px] font-bold text-white tabular-nums shrink-0">
                                   {room.areaSqMeters ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²'}
                                 </span>
                               </div>

@@ -8,6 +8,7 @@ import { DEFAULT_PROMUEVE_LOGO } from './defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from './defaultBuildingSketch';
 import { DEFAULT_ENERGY_RATING_LOGO } from './defaultEnergyRatingLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
+import { MANROPE_MEDIUM_BASE64, MANROPE_BOLD_BASE64 } from './manropeFonts';
 
 function loadOptionalPdfImage(src?: string | null): Promise<HTMLImageElement | null> {
   if (!src) return Promise.resolve(null);
@@ -61,9 +62,14 @@ export async function exportNavySidebarBrochurePDF({
           doc.addFont('Poppins-Regular.ttf', 'Poppins', 'normal');
           doc.addFileToVFS('Poppins-Bold.ttf', POPPINS_BOLD_BASE64);
           doc.addFont('Poppins-Bold.ttf', 'Poppins', 'bold');
+          doc.addFileToVFS('Manrope-Medium.ttf', MANROPE_MEDIUM_BASE64);
+          doc.addFont('Manrope-Medium.ttf', 'Manrope', 'normal');
+          doc.addFileToVFS('Manrope-Bold.ttf', MANROPE_BOLD_BASE64);
+          doc.addFont('Manrope-Bold.ttf', 'Manrope', 'bold');
         } catch (fontErr) {}
 
         const fontMain = 'Poppins';
+        const fontManrope = 'Manrope';
         const pageWidth = 297;
         const pageHeight = 210;
 
@@ -96,44 +102,80 @@ export async function exportNavySidebarBrochurePDF({
         ];
 
         const { line1, line2 } = parseNavyBrochureTitles(unitIdentifier);
-        const rHeight = effectiveRooms.length > 10 ? 5.2 : 6.0;
+        const rHeight = effectiveRooms.length > 10 ? 5.9 : 6.7;
 
-        // Portal y Letra arriba (en la zona donde estaba el logotipo, ambos en blanco)
-        doc.setFont(fontMain, 'bold');
-        doc.setFontSize(18);
-        doc.setTextColor(255, 255, 255);
-        doc.text(line1, padX, curY);
+        // PORTAL 9 (mayúsculas azul claro) + Letra A (grande blanco) en Manrope
+        doc.setFont(fontManrope, 'bold');
+        doc.setFontSize(8.2);
+        doc.setTextColor(147, 180, 216);
+        doc.text(line1.toUpperCase(), padX, curY - 3, { charSpace: 0.6 });
 
         if (line2) {
-          curY += 7.5;
+          curY += 5.8;
+          doc.setFont(fontManrope, 'bold');
+          doc.setFontSize(22.5);
           doc.setTextColor(255, 255, 255);
           doc.text(line2, padX, curY);
-          curY += 12;
+          curY += 4.2;
         } else {
-          curY += 10.5;
+          curY += 3.5;
         }
 
-        // Tabla de Estancias (Tipografía ampliada para máxima legibilidad)
+        // Línea divisoria sutil bajo PORTAL 9 / Letra A
+        doc.setDrawColor(48, 70, 94);
+        doc.setLineWidth(0.25);
+        doc.line(padX, curY, sidebarW - padX, curY);
+
+        curY += 5.8;
+
+        // Tabla de Estancias (Manrope peso 500, número en círculo fino y puntos guía)
         effectiveRooms.forEach((r: any, idx: number) => {
           const y = curY + idx * rHeight;
-          doc.setFont(fontMain, 'bold');
-          doc.setFontSize(7.2);
-          doc.setTextColor(148, 163, 184);
-          doc.text(String(idx + 1), padX, y);
+          const midY = y - 0.9;
+          const circleR = 2.05;
+          const circleCX = padX + circleR;
 
-          doc.setFont(fontMain, 'normal');
-          doc.setFontSize(8.2);
+          // Círculo fino con número
+          doc.setDrawColor(130, 150, 172);
+          doc.setLineWidth(0.25);
+          doc.circle(circleCX, midY, circleR, 'S');
+
+          doc.setFont(fontManrope, 'normal');
+          doc.setFontSize(6.6);
+          doc.setTextColor(235, 240, 246);
+          doc.text(String(idx + 1), circleCX, midY + 0.05, { align: 'center', baseline: 'middle' });
+
+          // Nombre de estancia (Manrope 500 = 'normal' registrado con Manrope-Medium.ttf)
+          const nameX = padX + circleR * 2 + 2.4;
+          doc.setFont(fontManrope, 'normal');
+          doc.setFontSize(8.4);
           doc.setTextColor(241, 245, 249);
-          doc.text(r.name, padX + 5, y);
+          const roomName = r.name || `Estancia ${idx + 1}`;
+          doc.text(roomName, nameX, y);
+          const nameW = doc.getTextWidth(roomName);
 
+          // Superficie
           const areaTxt = r.areaSqMeters ? `${r.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²';
-          doc.setFont(fontMain, 'bold');
-          doc.setFontSize(8.5);
+          doc.setFont(fontManrope, 'bold');
+          doc.setFontSize(8.4);
           doc.setTextColor(255, 255, 255);
-          doc.text(areaTxt, sidebarW - 11, y, { align: 'right' });
+          const areaXRight = sidebarW - padX;
+          doc.text(areaTxt, areaXRight, y, { align: 'right' });
+          const areaW = doc.getTextWidth(areaTxt);
+
+          // Puntos guía entre nombre y superficie
+          const dotsStartX = nameX + nameW + 1.8;
+          const dotsEndX = areaXRight - areaW - 1.8;
+          if (dotsEndX > dotsStartX + 1.5) {
+            doc.setDrawColor(72, 92, 114);
+            doc.setLineWidth(0.22);
+            doc.setLineDashPattern([0.3, 0.7], 0);
+            doc.line(dotsStartX, y - 0.1, dotsEndX, y - 0.1);
+            doc.setLineDashPattern([], 0);
+          }
         });
 
-        curY += effectiveRooms.length * rHeight + 5.5;
+        curY += effectiveRooms.length * rHeight + 3.5;
 
         // Cuadro de superficies totales (2 líneas uniformes en texto blanco)
         const cardX = padX - 2.5;

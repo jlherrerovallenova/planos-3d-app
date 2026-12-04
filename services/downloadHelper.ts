@@ -268,6 +268,15 @@ async function generateBrochureCanvas({
               logoEl.onerror = () => resLogo(null);
               logoEl.src = src;
             });
+          if (document.fonts && typeof document.fonts.load === 'function') {
+            try {
+              await Promise.all([
+                document.fonts.load('500 26px "Manrope"'),
+                document.fonts.load('600 31px "Manrope"'),
+                document.fonts.load('700 92px "Manrope"')
+              ]);
+            } catch {}
+          }
           const [agencyLogoImg, promotionLogoImg, promueveLogoImg, buildingSketchImg, energyRatingLogoImg, locationPlanImg] = await Promise.all([
             loadImg(DEFAULT_AGENCY_LOGO_WHITE),
             loadImg(DEFAULT_PROMOTION_LOGO_NAVY),
