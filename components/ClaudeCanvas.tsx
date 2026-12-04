@@ -510,15 +510,15 @@ export function ClaudeCanvas({
                             ))}
                           </div>
 
-                          {/* Cuadro de superficies totales (mismo tamaño, fuente y texto blanco) */}
+                          {/* Cuadro de superficies totales (números +2pt respecto a la etiqueta) */}
                           <div className="mt-5 -mx-1 px-4 py-3.5 rounded-2xl bg-white/[0.06] space-y-2 font-poppins">
-                            <div className="flex justify-between items-center gap-2 text-[11px] font-bold text-white leading-snug whitespace-nowrap">
-                              <span>SUPERFICIE ÚTIL INTERIOR:</span>
-                              <span className="tabular-nums">{interiorTotal.toFixed(2).replace('.', ',')} m²</span>
+                            <div className="flex justify-between items-baseline gap-2 font-bold text-white leading-snug whitespace-nowrap">
+                              <span className="text-[11px]">SUPERFICIE ÚTIL INTERIOR:</span>
+                              <span className="text-[13px] tabular-nums">{interiorTotal.toFixed(2).replace('.', ',')} m²</span>
                             </div>
-                            <div className="flex justify-between items-center gap-2 text-[11px] font-bold text-white leading-snug whitespace-nowrap">
-                              <span>SUPERFICIE ÚTIL TOTAL:</span>
-                              <span className="tabular-nums">{grandTotal.toFixed(2).replace('.', ',')} m²</span>
+                            <div className="flex justify-between items-baseline gap-2 font-bold text-white leading-snug whitespace-nowrap">
+                              <span className="text-[11px]">SUPERFICIE ÚTIL TOTAL:</span>
+                              <span className="text-[13px] tabular-nums">{grandTotal.toFixed(2).replace('.', ',')} m²</span>
                             </div>
                           </div>
                         </div>

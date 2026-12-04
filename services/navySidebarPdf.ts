@@ -147,13 +147,16 @@ export async function exportNavySidebarBrochurePDF({
         const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
 
         doc.setFont(fontMain, 'bold');
-        doc.setFontSize(7.5);
         doc.setTextColor(255, 255, 255);
 
+        doc.setFontSize(7.5);
         doc.text('SUPERFICIE ÚTIL INTERIOR:', innerX, curY + 6.5);
+        doc.setFontSize(9.5);
         doc.text(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 6.5, { align: 'right' });
 
+        doc.setFontSize(7.5);
         doc.text('SUPERFICIE ÚTIL TOTAL:', innerX, curY + 12.2);
+        doc.setFontSize(9.5);
         doc.text(`${grandTotal.toFixed(2).replace('.', ',')} m²`, innerRight, curY + 12.2, { align: 'right' });
 
         // Pie de Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul

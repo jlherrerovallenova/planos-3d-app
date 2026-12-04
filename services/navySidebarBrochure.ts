@@ -145,22 +145,27 @@ export function drawNavySidebarBrochureCanvas(
   const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
   const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
 
-  ctx.font = '700 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
   ctx.letterSpacing = '0px';
   ctx.fillStyle = '#FFFFFF';
+  ctx.textBaseline = 'middle';
 
-  const row1Y = curY + 34 * scale;
+  const row1MidY = curY + 48 * scale;
   ctx.textAlign = 'left';
-  ctx.fillText('SUPERFICIE ÚTIL INTERIOR:', cardInnerPadX, row1Y);
+  ctx.font = '700 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillText('SUPERFICIE ÚTIL INTERIOR:', cardInnerPadX, row1MidY);
   ctx.textAlign = 'right';
-  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row1Y);
+  ctx.font = '700 ' + Math.round(29 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillText(`${interiorTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row1MidY);
 
-  const row2Y = curY + 86 * scale;
+  const row2MidY = curY + 100 * scale;
   ctx.textAlign = 'left';
-  ctx.fillText('SUPERFICIE ÚTIL TOTAL:', cardInnerPadX, row2Y);
+  ctx.font = '700 ' + Math.round(23 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillText('SUPERFICIE ÚTIL TOTAL:', cardInnerPadX, row2MidY);
   ctx.textAlign = 'right';
-  ctx.fillText(`${grandTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row2Y);
+  ctx.font = '700 ' + Math.round(29 * scale) + 'px "Poppins", sans-serif';
+  ctx.fillText(`${grandTotal.toFixed(2).replace('.', ',')} m²`, cardInnerRight, row2MidY);
 
+  ctx.textBaseline = 'top';
   ctx.textAlign = 'left';
 
   // 2.7 Pie del Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul
