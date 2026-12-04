@@ -405,7 +405,23 @@ export async function exportNavySidebarBrochurePDF({
         const legalLineH = legalFontSize * 0.45; // mm entre líneas
         const legalStartY = footerCenterY - ((legalLines.length - 1) * legalLineH) / 2;
         legalLines.forEach((line: string, idx: number) => {
-          doc.text(line, boxX, legalStartY + idx * legalLineH, { baseline: 'middle' });
+          const yPos = legalStartY + idx * legalLineH;
+          const isLastLine = idx === legalLines.length - 1;
+          const words = line.trim().split(/\s+/);
+
+          if (!isLastLine && words.length > 1) {
+            const wordsW = words.reduce((acc, w) => acc + doc.getTextWidth(w), 0);
+            const gapW = (maxLegalW - wordsW) / (words.length - 1);
+            if (gapW >= 0 && gapW <= maxLegalW * 0.25) {
+              let curX = boxX;
+              words.forEach((w) => {
+                doc.text(w, curX, yPos, { baseline: 'middle' });
+                curX += doc.getTextWidth(w) + gapW;
+              });
+              return;
+            }
+          }
+          doc.text(line, boxX, yPos, { baseline: 'middle' });
         });
 
         const sanitizedName = filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf';

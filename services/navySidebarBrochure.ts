@@ -492,7 +492,23 @@ export function drawNavySidebarBrochureCanvas(
   const legalLineH = legalFontPx * 1.28;
   const legalStartY = footerCenterY - ((legalLines.length - 1) * legalLineH) / 2;
   legalLines.forEach((line, idx) => {
-    ctx.fillText(line, boxX, legalStartY + idx * legalLineH);
+    const yPos = legalStartY + idx * legalLineH;
+    const isLastLine = idx === legalLines.length - 1;
+    const words = line.trim().split(/\s+/);
+
+    if (!isLastLine && words.length > 1) {
+      const wordsW = words.reduce((acc, w) => acc + ctx.measureText(w).width, 0);
+      const gapW = (maxLegalW - wordsW) / (words.length - 1);
+      if (gapW >= 0 && gapW <= maxLegalW * 0.25) {
+        let curX = boxX;
+        words.forEach((w) => {
+          ctx.fillText(w, curX, yPos);
+          curX += ctx.measureText(w).width + gapW;
+        });
+        return;
+      }
+    }
+    ctx.fillText(line, boxX, yPos);
   });
   ctx.textBaseline = 'top';
 }

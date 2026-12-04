@@ -635,7 +635,7 @@ export function ClaudeCanvas({
 
                         {/* Pie Legal Derecho */}
                         <div className="pt-3 flex justify-between items-center text-slate-400 gap-4 shrink-0">
-                          <p className="flex-1 min-w-0 text-[clamp(6px,0.62vw,7.5px)] leading-snug text-left">
+                          <p className="flex-1 min-w-0 text-[clamp(6px,0.62vw,7.5px)] leading-snug text-justify">
                             Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.
                           </p>
                           <div className="flex items-center gap-2.5 shrink-0">
