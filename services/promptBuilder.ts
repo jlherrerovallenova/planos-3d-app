@@ -156,10 +156,12 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
 4. ABSOLUTE PROHIBITION of drawing triangular coat hangers, hanger hooks, diagonal loops, triangles, arrowheads, or complex geometries. DO NOT draw triangular hangers. ONLY draw simple, clean, equidistant straight perpendicular lines across or along the hanging bar to represent hung garments.`;
 
     // DIRECTIVA CRÍTICA: PROHIBICIÓN TOTAL DE INVENTAR ESPACIOS EN EL FONDO EXTERIOR
-  const strictExteriorVoidDirective = `ABSOLUTE EXTERIOR VOID MANDATE:
-1. The exterior facade walls of the apartment shown in the reference blueprint define the absolute boundary of the home.
-2. The entire canvas area OUTSIDE these perimeter facade walls must be completely blank, solid, neutral pure white (#FFFFFF) background with zero drawings.
-3. ABSOLUTELY DO NOT invent wraparound terraces, side balconies, exterior decks, gardens, patio chairs, outdoor tables, or exterior furniture in the margins outside the apartment walls.`;
+  const strictExteriorVoidDirective = `ABSOLUTE EXTERIOR VOID & PURE WHITE BACKGROUND MANDATE (FONDO BLANCO PURO #FFFFFF OBLIGATORIO EN TODOS LOS ESTILOS SIN EXCEPCIÓN):
+1. The exterior facade walls (and drawn terrace railing, if any) of the apartment shown in the reference blueprint define the absolute boundary of the home.
+2. The ENTIRE canvas area OUTSIDE these perimeter facade walls MUST ALWAYS be 100% solid, flat, uniform PURE CHALK WHITE (#FFFFFF / RGB 255,255,255) background with zero drawings and zero tinting.
+3. ABSOLUTE PROHIBITION OF NON-WHITE BACKGROUNDS: NEVER render off-white, cream, ivory, beige, alabaster, sand, warm paper, light grey, medium grey, dark grey, charcoal, colored studio backdrops, sky, grass, ground planes, gradients, vignettes, or cast drop shadows onto the outer canvas background — regardless of the chosen interior style, color palette, or lighting preset.
+4. The selected interior style and color palette apply STRICTLY AND EXCLUSIVELY INSIDE the apartment perimeter walls, NEVER to the outer canvas background.
+5. ABSOLUTELY DO NOT invent wraparound terraces, side balconies, exterior decks, gardens, patio chairs, outdoor tables, or exterior furniture in the margins outside the apartment walls.`;
 
   const hasMarkers = Boolean(config.roomMarkers && config.roomMarkers.length > 0);
   const hasTerraceMarker = hasMarkers && config.roomMarkers!.some(
@@ -209,7 +211,8 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 6. TERRACE: Warm sand-colored porcelain tiles (#B8ACA0) or clean horizontal slatted exterior wood decking.
 7. CAD DOORS: Thin clean 90-degree radial door swing arcs flush with partition openings.
 8. WARDROBES & CLOTHES HANGERS (ARMARIOS Y PERCHAS): Built-in wardrobes must show a single longitudinal hanging rail with hanging clothes represented STRICTLY AS SIMPLE STRAIGHT PARALLEL TICK LINES (| | | | | |). NEVER draw triangular coat hangers, loops, hooks, or distorted shapes. They must look like clean, simple CAD straight lines only.
-9. PRESENTATION: Clean, professional commercial property brochure vector floor plan (as seen in Edificio NIRA and NUBA Gardens dossiers).` : '';
+9. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) outside the apartment perimeter walls (zero tint, zero grey, zero cream).
+10. PRESENTATION: Clean, professional commercial property brochure vector floor plan (as seen in Edificio NIRA and NUBA Gardens dossiers).` : '';
 
   // DIRECTIVAS ESTRICTAS PARA ESTILOS PROMOTORES PRYCONSA Y METROVACESA
   const isPryconsaStyle = config.interiorStyle === 'estilo_pryconsa' || config.colorPalette === 'pryconsa_roble_teja';
@@ -219,7 +222,8 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 3. BATHROOMS: Medium neutral cement-grey ceramic tiles (#8E9298) with solid clean white sanitary fixtures and bathtub/shower tray.
 4. TERRACE: Warm dusky terracotta/brick tile grid or reddish-wood outdoor decking (#B88D88).
 5. WARDROBES: Built-in closets with a single central longitudinal bar and hanging clothes represented STRICTLY AS SIMPLE STRAIGHT PARALLEL LINES (| | | | | |), zero triangles, zero hooks.
-6. FURNITURE: Minimalist crisp white 2D vector silhouettes with thin dark outlines.` : '';
+6. FURNITURE: Minimalist crisp white 2D vector silhouettes with thin dark outlines.
+7. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) everywhere outside the perimeter walls (never cream, beige, grey, or warm paper).` : '';
 
   const isMetrovacesaStyle = config.interiorStyle === 'estilo_metrovacesa' || config.colorPalette === 'metrovacesa_azul_pastel';
   const metrovacesaBrochureDirective = isMetrovacesaStyle ? `CRITICAL MANDATE — ESTILO METROVACESA COMMERCIAL BROCHURE GRAPHICS (ESTILO METROVACESA ALYSSA / MESENA 80):
@@ -228,7 +232,8 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 3. WET ZONES SIGNATURE ACCENT TONE (SELLO DISTINTIVO METROVACESA): In closed kitchens (only if fully separated by walls from the salon), laundry/tendedero, and ALL bathrooms, render floor in soft pastel periwinkle blue (#D0D7EC / #CBD4EE). CRITICAL EXCEPTION: If the kitchen is open-plan or integrated into the living room (salón-cocina), it MUST have the EXACT SAME alabaster floor as the living room, with NO blue wash dividing the open living space.
 4. FURNITURE: Pristine white 2D vector shapes with thin crisp dark contour lines.
 5. DOORS: Thin 2D CAD radial 90-degree arc swing lines.
-6. WARDROBES: Simple straight parallel lines for clothes hanging rail, strictly no triangular hangers.` : '';
+6. WARDROBES: Simple straight parallel lines for clothes hanging rail, strictly no triangular hangers.
+7. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) everywhere outside the apartment perimeter walls — the light alabaster (#F4F5F7) applies ONLY to interior dry-zone floors, NEVER to the outer canvas background.` : '';
 
   const hasSpecificBrochureStyle = isVectorialStyle || isPryconsaStyle || isMetrovacesaStyle;
   const strictStyleConsistencyMandate = 'CRITICAL ARCHITECTURAL CONSISTENCY & BRANDING ANCHOR: Exactly replicate the established style palette, line weights, wall fill color, and material finishes across all floor plans of this project. Absolute zero stylistic drift, zero creative reinterpretation, and zero material substitutions between floor plans.';
@@ -250,7 +255,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       strictNoTextInRoomsDirective,
       roomsIdentificationClause,
       commercialWardrobes2dDirective,
-      !hasSpecificBrochureStyle ? `Interior style: ${selectedStyle.label}.` : '',
+      !hasSpecificBrochureStyle ? `Interior style (applied ONLY inside the apartment rooms): ${selectedStyle.label}.` : '',
       !hasSpecificBrochureStyle ? `Walls: ${selectedInteriorWall.promptKeyword} on interior walls, ${selectedExteriorWall.promptKeyword} on perimeter exterior walls.` : '',
       !hasSpecificBrochureStyle ? `Flooring living & bedrooms: ${selectedLivingFloor.label}.` : '',
       !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
@@ -263,10 +268,10 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       strictExteriorVoidDirective,
       `Windows: ${selectedWindowType.promptKeyword} in ${selectedWindowFinish.promptKeyword}.`,
       `Doors & wardrobes: ${selectedDoor.promptKeyword}.`,
-      !hasSpecificBrochureStyle ? `Color scheme: ${selectedPalette.promptKeyword}.` : '',
+      !hasSpecificBrochureStyle ? `Color scheme (applied strictly inside the apartment interior only, NEVER on the outer white background): ${selectedPalette.promptKeyword}.` : '',
       cleanedExtraDetails ? `Extra notes: ${cleanedExtraDetails}.` : '',
       strictNoTablesDirective,
-      `High-end architectural presentation graphics with clean, pristine, unbroken floor surfaces and top-view furniture.`
+      `High-end architectural presentation graphics with clean, pristine, unbroken floor surfaces, top-view furniture, and a 100% pure solid white (#FFFFFF / RGB 255,255,255) outer background outside the perimeter walls.`
     ].filter(Boolean).join(' ');
   }
   // Vista 3D Dollhouse
@@ -312,7 +317,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     roomsIdentificationClause,
     `Walls cut cleanly at 1.2m height showing interior rooms, furniture, and daylight.`,
     `Interior walls color: ${selectedInteriorWall.promptKeyword}. Exterior facade walls color: ${selectedExteriorWall.promptKeyword}.`,
-    `Interior style: ${selectedStyle.promptKeyword}.`,
+    `Interior style (applied STRICTLY inside the apartment rooms only, NEVER on the outer background): ${selectedStyle.promptKeyword}.`,
     `Living room & bedrooms flooring: ${selectedLivingFloor.label}.`,
     `Kitchen flooring: ${kitchenFloorPrompt}.`,
     `Kitchen countertop work surfaces: ${selectedCountertop.promptKeyword}.`,
@@ -320,14 +325,15 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.`,
     `${showerTrayRule}`,
     `Terrace flooring: ${selectedTerraceFloor.promptKeyword}.`,
+    strictExteriorVoidDirective,
     `Windows: ${selectedWindowType.promptKeyword} with ${selectedWindowFinish.promptKeyword}.`,
     `Doors: ${selectedDoor.promptKeyword}.`,
     config.cameraAngle === 'cenital_90' ? `Built-in wardrobes (armarios empotrados): top-down open cut showing central longitudinal hanging rod with simple straight parallel lines representing hung clothes flush with walls (no triangular hangers).` : '',
-    `Color palette: ${selectedPalette.promptKeyword}.`,
-    `Lighting: warm soft natural daylight streaming through exterior windows with gentle ambient occlusion.`,
+    `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.`,
+    `Lighting: warm soft natural daylight streaming through exterior windows with gentle interior ambient occlusion, keeping the outer surrounding canvas background strictly pure #FFFFFF white.`,
     cleanedExtraDetails ? `Client details: ${cleanedExtraDetails}.` : '',
     strictNoTablesDirective,
-    `Unreal Engine 5 archviz render quality, crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`
+    `Unreal Engine 5 archviz render quality isolated cleanly as a cutout on a 100% pure solid white (#FFFFFF / RGB 255,255,255) background (strictly NO studio grey floor, NO tinted backdrop, NO outer ground plane, NO sky, NO exterior cast shadows outside the perimeter walls), crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`
   ].filter(Boolean).join(' ');
 }
 
@@ -458,7 +464,7 @@ export function buildTargetedCorrectionPrompt(
     `Seamlessly integrate the requested change into the interior style (${config.interiorStyle || 'contemporary'}) with high archviz realism.`,
     `KITCHEN STANDARD: In all kitchens, strictly ensure ONLY the ceramic cooktop (vitrocerámica) and the sink (fregadero) are visible, and the rest is strictly bare, clean countertop with zero other appliances, zero refrigerators, and zero clutter.`,
     `SURFACE FINISHES: All room floors are seamless, continuous, pristine surfaces with furniture only. No typography or printed labels anywhere on the floor surfaces.`,
-    `CAMERA & CANVAS OCCUPANCY: Ensure the entire floor plan fits comfortably within the frame with generous, clean white margins around all perimeter walls, ensuring no walls, rooms, or furniture touch or spill outside the image borders.`,
+    `CAMERA & CANVAS OCCUPANCY: Ensure the entire floor plan fits comfortably within the frame with generous, 100% pure solid white (#FFFFFF / RGB 255,255,255) margins around all perimeter walls (zero off-white, cream, grey, or colored outer background), ensuring no walls, rooms, or furniture touch or spill outside the image borders.`,
     `MANDATORY ZERO-CROPPING RULE: Never crop or cut off any room, bed, desk, or perimeter wall.`,
     `Photorealistic archviz quality, crisp geometry, clean textures, Unreal Engine 5 rendering fidelity.`
   ]
@@ -486,7 +492,7 @@ export function buildBatchAnchoredPrompt(basePrompt: string, hasStyleReferenceIm
     `DUAL-IMAGE BATCH STYLE LOCK (ANCLAJE VISUAL OBLIGATORIO PARA PROMOCIÓN UNIFICADA):`,
     `- IMAGE 1 (FIRST IMAGE): The target architectural floor plan blueprint to render. 100% of the walls, partitions, structural geometry, doors, windows, room boundaries, terrace shapes, and room count MUST come EXCLUSIVELY from IMAGE 1 with exact 1:1 structural trace.`,
     `- IMAGE 2 (SECOND IMAGE): The APPROVED GRAPHIC STYLE MASTER REFERENCE for this real estate promotion. DO NOT copy any room shape, wall position, or apartment layout from IMAGE 2.`,
-    `- STRICT VISUAL REPLICATION OF IMAGE 2: You MUST replicate 100% IDENTICALLY the visual graphic language of IMAGE 2 onto IMAGE 1's geometry: exact wall fill color and line thickness, exact wood/flooring color tone and plank scale/direction, exact bathroom tile color and texture, exact pure white shower tray contrast, exact kitchen counter rendering, exact furniture illustration style (2D flat vector vs 3D depth, line weight, shading, palette, sofa/bed/table styling), lighting, and pure white margins.`,
+    `- STRICT VISUAL REPLICATION OF IMAGE 2: You MUST replicate 100% IDENTICALLY the visual graphic language of IMAGE 2 onto IMAGE 1's geometry: exact wall fill color and line thickness, exact wood/flooring color tone and plank scale/direction, exact bathroom tile color and texture, exact pure white shower tray contrast, exact kitchen counter rendering, exact furniture illustration style (2D flat vector vs 3D depth, line weight, shading, palette, sofa/bed/table styling), lighting, and 100% pure solid white (#FFFFFF / RGB 255,255,255) exterior margins outside the perimeter walls.`,
     `- Both IMAGE 2 and your output for IMAGE 1 MUST look as if they were drafted on the exact same page of the exact same real estate sales brochure with zero stylistic drift.`,
     basePrompt.trim()
   ].join(' ');

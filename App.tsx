@@ -70,6 +70,7 @@ import {
   autoTrimWhitespace,
   ensurePlanSafetyPadding
 } from './services/planCropper';
+import { normalizeRenderBackgroundToWhite } from './services/backgroundNormalizer';
 
 /**
  * Realiza llamadas a Gemini con reintentos progresivos y retroceso exponencial (Backoff).
@@ -117,7 +118,7 @@ function getValidGeminiApiKey(): string {
 }
 
 const ARCHITECTURAL_SYSTEM_INSTRUCTION =
-  'You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING MANDATE: The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous white margins around all edges. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor.';
+  'You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING & PURE WHITE BACKGROUND MANDATE (ALL STYLES WITHOUT EXCEPTION): The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous margins, and the ENTIRE exterior background outside the apartment perimeter walls MUST ALWAYS be 100% solid pure white (#FFFFFF / RGB 255,255,255) — NEVER off-white, cream, beige, alabaster, grey, dark, or studio-tinted, regardless of interior style, palette, or 2D/3D camera angle. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor.';
 
 const DETERMINISTIC_RENDER_MODELS = [
   'gemini-3.1-flash-image',
@@ -980,10 +981,12 @@ function App() {
         const dataUrl = await readBlobAsDataUrl(blob);
         if (planSelectionSeqRef.current !== seq) return;
         const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
-        setRenderedResult({
-          base64: cleanBase64,
-          mimeType: blob.type || mimeType || 'image/png'
-        });
+        const normalized = await normalizeRenderBackgroundToWhite(
+          cleanBase64,
+          blob.type || mimeType || 'image/png'
+        );
+        if (planSelectionSeqRef.current !== seq) return;
+        setRenderedResult(normalized);
         setCanvasViewMode('amueblado');
       } catch (renderLoadErr) {
         console.warn('No se pudo precargar el render existente:', renderLoadErr);
@@ -1006,10 +1009,12 @@ function App() {
       const dataUrl = await readBlobAsDataUrl(blob);
       if (planSelectionSeqRef.current !== seq) return;
       const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
-      setRenderedResult({
-        base64: cleanBase64,
-        mimeType: blob.type || mimeType || 'image/png'
-      });
+      const normalized = await normalizeRenderBackgroundToWhite(
+        cleanBase64,
+        blob.type || mimeType || 'image/png'
+      );
+      if (planSelectionSeqRef.current !== seq) return;
+      setRenderedResult(normalized);
       setCanvasViewMode('amueblado');
     } catch (err) {
       console.warn('Error cargando render seleccionado:', err);
@@ -1196,10 +1201,10 @@ function App() {
                 );
                 if (imgPart?.inlineData?.data) {
                   const cln = cleanBase64Data(imgPart.inlineData.data);
-                  generatedRender = {
-                    base64: cln.cleanBase64,
-                    mimeType: imgPart.inlineData.mimeType || cln.mimeType || 'image/jpeg'
-                  };
+                  generatedRender = await normalizeRenderBackgroundToWhite(
+                    cln.cleanBase64,
+                    imgPart.inlineData.mimeType || cln.mimeType || 'image/jpeg'
+                  );
                   if (!lockedBatchModel) {
                     lockedBatchModel = model;
                   }
@@ -1657,15 +1662,16 @@ function App() {
 
         if (genRes && genRes.base64) {
           const { cleanBase64, mimeType } = cleanBase64Data(genRes.base64);
-          const finalBase64 = cleanBase64;
-          const finalMime = genRes.mimeType || mimeType;
-          const result = { base64: finalBase64, mimeType: finalMime };
+          const result = await normalizeRenderBackgroundToWhite(
+            cleanBase64,
+            genRes.mimeType || mimeType
+          );
           setRenderedResult(result);
 
           const historyItem: RenderHistoryItem = {
             id: `render_${Date.now()}`,
             mediaId: genRes.mediaId || '',
-            base64: cleanBase64,
+            base64: result.base64,
             mimeType: result.mimeType,
             prompt: currentPrompt,
             config: { ...config },
@@ -1786,7 +1792,10 @@ function App() {
       }
 
       if (generatedImage) {
-        const finalRender = generatedImage;
+        const finalRender = await normalizeRenderBackgroundToWhite(
+          generatedImage.base64,
+          generatedImage.mimeType
+        );
         setRenderedResult(finalRender);
 
         const historyItem: RenderHistoryItem = {
@@ -1918,16 +1927,17 @@ function App() {
 
         if (genRes && genRes.base64) {
           const { cleanBase64, mimeType } = cleanBase64Data(genRes.base64);
-          const finalBase64 = cleanBase64;
-          const finalMime = genRes.mimeType || mimeType;
-          const result = { base64: finalBase64, mimeType: finalMime };
+          const result = await normalizeRenderBackgroundToWhite(
+            cleanBase64,
+            genRes.mimeType || mimeType
+          );
           setRenderedResult(result);
           setCurrentVersionNumber(nextVersion);
 
           const historyItem: RenderHistoryItem = {
             id: `render_${Date.now()}`,
             mediaId: genRes.mediaId || '',
-            base64: cleanBase64,
+            base64: result.base64,
             mimeType: result.mimeType,
             prompt: targetedPrompt,
             config: { ...config, roomMarkers: updatedMarkers },
@@ -2008,7 +2018,7 @@ function App() {
           const response = await fetchGeminiWithBackoff(endpoint, {
             systemInstruction: {
               parts: [{
-                text: 'You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING MANDATE: The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous white margins around all edges. OPEN KITCHEN MANDATE: If the kitchen is open-plan with the living room, it MUST have the exact same flooring as the living room.'
+                text: ARCHITECTURAL_SYSTEM_INSTRUCTION
               }]
             },
             contents: [{ parts }],
@@ -2044,7 +2054,10 @@ function App() {
       }
 
       if (generatedImage) {
-        const finalRender = generatedImage;
+        const finalRender = await normalizeRenderBackgroundToWhite(
+          generatedImage.base64,
+          generatedImage.mimeType
+        );
         setRenderedResult(finalRender);
         setCurrentVersionNumber(nextVersion);
 
