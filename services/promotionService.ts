@@ -81,8 +81,20 @@ async function deletePromotion(promotionId: string): Promise<void> {
   }
 }
 
+function extractStoragePathFromUrl(url?: string, explicitPath?: string): string | null {
+  if (explicitPath) return explicitPath;
+  if (!url) return null;
+  const marker = `/object/public/${BUCKET_NAME}/`;
+  const idx = url.indexOf(marker);
+  if (idx !== -1) {
+    return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+  }
+  return null;
+}
+
 /**
- * Obtiene todos los planos de una promoción específica.
+ * Obtiene todos los planos de una promoción específica, resolviendo URLs firmadas
+ * para que las miniaturas funcionen aunque el bucket sea privado (public = false).
  */
 export async function getPlansByPromotion(promotionId: string): Promise<PromotionPlan[]> {
   if (!supabase) return [];
@@ -99,7 +111,66 @@ export async function getPlansByPromotion(promotionId: string): Promise<Promotio
     console.error('Error al obtener planos de la promoción:', error);
     throw error;
   }
-  return data || [];
+
+  const plans = data || [];
+  if (plans.length === 0) return plans;
+
+  try {
+    const pathsSet = new Set<string>();
+    for (const p of plans) {
+      const planPath = extractStoragePathFromUrl(p.storage_url, p.file_path);
+      if (planPath) pathsSet.add(planPath);
+      const renderPath = extractStoragePathFromUrl(p.metadata?.renderUrl, p.metadata?.renderFilePath);
+      if (renderPath) pathsSet.add(renderPath);
+    }
+
+    const allPaths = Array.from(pathsSet);
+    if (allPaths.length > 0) {
+      const signedMap = new Map<string, string>();
+      // Firmar en lotes de 100 rutas
+      for (let i = 0; i < allPaths.length; i += 100) {
+        const chunk = allPaths.slice(i, i + 100);
+        const { data: signedList, error: signErr } = await supabase.storage
+          .from(BUCKET_NAME)
+          .createSignedUrls(chunk, 3600);
+        if (!signErr && Array.isArray(signedList)) {
+          for (const entry of signedList) {
+            if (entry.path && entry.signedUrl) {
+              signedMap.set(entry.path, entry.signedUrl);
+            }
+          }
+        }
+      }
+
+      if (signedMap.size > 0) {
+        return plans.map((p) => {
+          const planPath = extractStoragePathFromUrl(p.storage_url, p.file_path);
+          const renderPath = extractStoragePathFromUrl(p.metadata?.renderUrl, p.metadata?.renderFilePath);
+          const signedPlanUrl = planPath ? signedMap.get(planPath) : undefined;
+          const signedRenderUrl = renderPath ? signedMap.get(renderPath) : undefined;
+
+          if (!signedPlanUrl && !signedRenderUrl) return p;
+
+          return {
+            ...p,
+            ...(signedPlanUrl ? { storage_url: signedPlanUrl } : {}),
+            ...(signedRenderUrl
+              ? {
+                  metadata: {
+                    ...(p.metadata || {}),
+                    renderUrl: signedRenderUrl
+                  }
+                }
+              : {})
+          };
+        });
+      }
+    }
+  } catch (signCatchErr) {
+    console.warn('No se pudieron firmar URLs de miniaturas (se usan URLs base):', signCatchErr);
+  }
+
+  return plans;
 }
 
 /**
@@ -324,9 +395,10 @@ export async function fetchPlanFileAsObject(plan: PromotionPlan): Promise<File> 
  * Descarga un render guardado de forma segura (Storage autenticado si hay filePath, o URL pública).
  */
 export async function fetchRenderBlob(renderUrl: string, renderFilePath?: string): Promise<Blob> {
-  if (supabase && renderFilePath) {
+  const effectivePath = extractStoragePathFromUrl(renderUrl, renderFilePath);
+  if (supabase && effectivePath) {
     try {
-      const { data: blob, error } = await supabase.storage.from(BUCKET_NAME).download(renderFilePath);
+      const { data: blob, error } = await supabase.storage.from(BUCKET_NAME).download(effectivePath);
       if (!error && blob) {
         return blob;
       }
