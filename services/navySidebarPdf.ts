@@ -350,7 +350,7 @@ export async function exportNavySidebarBrochurePDF({
           const pinY = drawY + (marker.y / 100) * drawH;
           const r = 2.4;
 
-          doc.setFillColor(37, 99, 235);
+          doc.setFillColor(15, 35, 56); // #0F2338 azul marino de la columna lateral
           doc.circle(pinX, pinY, r, 'F');
           doc.setDrawColor(255, 255, 255);
           doc.setLineWidth(0.3);

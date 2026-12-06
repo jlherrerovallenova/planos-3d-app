@@ -210,7 +210,7 @@ async function generateBrochureCanvas({
   imageSrc,
   projectTitle,
   markers,
-  markerBadgeColor = '#2563EB',
+  markerBadgeColor = '#0F2338',
   promotionLogo = DEFAULT_PROMOTION_LOGO,
   promotorLogo = DEFAULT_PROMUEVE_LOGO,
   agencyLogo = DEFAULT_AGENCY_LOGO,
@@ -311,7 +311,7 @@ async function generateBrochureCanvas({
         const schedule = categorizeRoomsForSchedule(effectiveMarkers as any, customTotalUsefulArea);
         const { bedroomsCount, bathroomsCount, terracesCount } = countRoomTypes(effectiveMarkers as any);
         const floorAndLetterText = parseUnitFloorAndLetter(unitIdentifier);
-        const badgeColor = markerBadgeColor || '#2563EB';
+        const badgeColor = '#0F2338';
 
         // 1. Fondo blanco puro
         ctx.fillStyle = '#FFFFFF';
@@ -712,7 +712,7 @@ export async function exportCommercialBrochurePDF({
   imageSrc,
   projectTitle,
   markers,
-  markerBadgeColor = '#2563EB',
+  markerBadgeColor = '#0F2338',
   promotionLogo = DEFAULT_PROMOTION_LOGO,
   promotorLogo = DEFAULT_PROMUEVE_LOGO,
   agencyLogo = DEFAULT_AGENCY_LOGO,
@@ -766,7 +766,7 @@ export async function exportCommercialBrochurePDF({
         const schedule = categorizeRoomsForSchedule(effectiveMarkers as any, customTotalUsefulArea);
         const { bedroomsCount, bathroomsCount, terracesCount } = countRoomTypes(effectiveMarkers as any);
         const floorAndLetterText = parseUnitFloorAndLetter(unitIdentifier);
-        const badgeRgb = hexToRgb(markerBadgeColor || '#2563EB');
+        const badgeRgb = hexToRgb('#0F2338');
 
         const doc = new jsPDF({
           orientation: 'landscape',

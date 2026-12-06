@@ -46,7 +46,7 @@ export function drawNavySidebarBrochureCanvas(
     energyRatingLogoImg,
     agencyLogoImg,
     agencyPhone = '983 34 21 32',
-    markerBadgeColor = '#2563EB',
+    markerBadgeColor = '#0F2338',
     planScale = 1.0
   } = options;
 
@@ -378,7 +378,7 @@ export function drawNavySidebarBrochureCanvas(
     const pinY = drawY + (marker.y / 100) * drawH;
     const pinRadius = 26 * scale;
 
-    ctx.fillStyle = markerBadgeColor;
+    ctx.fillStyle = '#0F2338';
     ctx.beginPath();
     ctx.arc(pinX, pinY, pinRadius, 0, Math.PI * 2);
     ctx.fill();

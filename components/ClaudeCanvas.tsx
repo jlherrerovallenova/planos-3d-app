@@ -642,7 +642,7 @@ export function ClaudeCanvas({
                                 return (
                                   <div
                                     key={m.id || idx}
-                                    className="absolute w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2 border border-white"
+                                    className="absolute w-5 h-5 rounded-full bg-[#0F2338] text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2 border border-white"
                                     style={{ left: `${m.x}%`, top: `${m.y}%` }}
                                   >
                                     {idx + 1}
@@ -717,7 +717,7 @@ export function ClaudeCanvas({
                               return (
                                 <div
                                   key={m.id || idx}
-                                  className="absolute w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2"
+                                  className="absolute w-5 h-5 rounded-full bg-[#0F2338] text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2 border border-white"
                                   style={{ left: `${m.x}%`, top: `${m.y}%` }}
                                 >
                                   {idx + 1}
