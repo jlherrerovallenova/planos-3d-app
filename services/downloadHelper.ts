@@ -1260,6 +1260,8 @@ async function exportPlanOnlyPDF({
 
 export interface BatchRenderImageItem {
   filename: string;
+  portal?: string;
+  unitIdentifier?: string;
   base64: string;
   mimeType: string;
 }
@@ -1273,16 +1275,30 @@ export async function exportBatchFurnishedZip(
   try {
     const JSZip = (await import('jszip')).default;
     const zip = new JSZip();
+    const usedNames = new Set<string>();
 
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       const { cleanBase64 } = cleanBase64Data(item.base64);
       const ext = item.mimeType === 'image/jpeg' ? 'jpg' : 'png';
-      let safeName = item.filename.replace(/\.[^/.]+$/, '');
-      safeName = safeName.replace(/[^\w.-]/g, '_').toLowerCase();
-      const finalFileName = `${safeName}_amueblado.${ext}`;
+      const prefix = String(i + 1).padStart(2, '0');
+      const portalSlug = item.portal ? `${item.portal.replace(/[^\w.-]/g, '_').toLowerCase()}_` : '';
+      const unitSlug = item.unitIdentifier
+        ? `${item.unitIdentifier.replace(/[^\w.-]/g, '_').toLowerCase()}_`
+        : '';
+      const safeName = item.filename
+        .replace(/\.[^/.]+$/, '')
+        .replace(/[^\w.-]/g, '_')
+        .toLowerCase();
 
-      zip.file(finalFileName, cleanBase64, { base64: true });
+      let candidate = `${prefix}_${portalSlug}${unitSlug}${safeName}_amueblado.${ext}`.replace(/_+/g, '_');
+      let suffix = 2;
+      while (usedNames.has(candidate)) {
+        candidate = `${prefix}_${portalSlug}${unitSlug}${safeName}_amueblado_${suffix++}.${ext}`.replace(/_+/g, '_');
+      }
+      usedNames.add(candidate);
+
+      zip.file(candidate, cleanBase64, { base64: true });
     }
 
     const zipBlob = await zip.generateAsync({ type: 'blob' });

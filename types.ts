@@ -249,6 +249,7 @@ export interface RenderConfig {
   seed?: number;                         // Semilla fija para reproducibilidad y consistencia visual
   lockSeed?: boolean;                    // Mantener la misma semilla entre renders (evita cambios aleatorios de muebles/colores)
   generationTemperature?: number;        // Nivel de aleatoriedad (por defecto 0.15 para máxima fidelidad arquitectónica)
+  furnitureShadows?: boolean;            // Proyectar sombras suaves bajo el mobiliario (por defecto true)
 }
 export interface PresetConfig {
   id: string;

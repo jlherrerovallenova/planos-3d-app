@@ -321,10 +321,22 @@ export function TabEstilo({
           <button
             type="button"
             role="switch"
-            aria-checked={true}
-            className="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent bg-blue-600 transition-colors duration-200 ease-in-out focus:outline-none"
+            aria-checked={config.furnitureShadows !== false}
+            onClick={() =>
+              onChangeConfig((prev) => ({
+                ...prev,
+                furnitureShadows: prev.furnitureShadows === false
+              }))
+            }
+            className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none ${
+              config.furnitureShadows !== false ? 'bg-blue-600' : 'bg-slate-300'
+            }`}
           >
-            <span className="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out translate-x-4" />
+            <span
+              className={`pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow-xs ring-0 transition duration-200 ease-in-out ${
+                config.furnitureShadows !== false ? 'translate-x-4' : 'translate-x-0'
+              }`}
+            />
           </button>
         </div>
       </div>
@@ -341,7 +353,13 @@ export function TabEstilo({
             return (
               <button
                 key={theme.id}
-                onClick={() => onChangeConfig((prev) => ({ ...prev, interiorStyle: theme.id }))}
+                onClick={() =>
+                  onChangeConfig((prev) => ({
+                    ...prev,
+                    interiorStyle: theme.id,
+                    extraDetails: prev.interiorStyle === theme.id ? prev.extraDetails : ''
+                  }))
+                }
                 className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-1.5 transition cursor-pointer ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500/30'

@@ -57,62 +57,62 @@ CREATE INDEX IF NOT EXISTS idx_plans_orientation ON public.plans(orientation);
 ALTER TABLE public.promotions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.plans ENABLE ROW LEVEL SECURITY;
 
--- Políticas permisivas para acceso con clave pública (anon) y autenticado
+-- Políticas seguras para usuarios autenticados (Supabase Auth)
 DROP POLICY IF EXISTS "Permitir lectura publica de promociones" ON public.promotions;
 CREATE POLICY "Permitir lectura publica de promociones" 
-ON public.promotions FOR SELECT USING (true);
+ON public.promotions FOR SELECT USING (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Permitir insercion de promociones" ON public.promotions;
 CREATE POLICY "Permitir insercion de promociones" 
-ON public.promotions FOR INSERT WITH CHECK (true);
+ON public.promotions FOR INSERT WITH CHECK (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Permitir actualizacion de promociones" ON public.promotions;
 CREATE POLICY "Permitir actualizacion de promociones" 
-ON public.promotions FOR UPDATE USING (true);
+ON public.promotions FOR UPDATE USING (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Permitir eliminacion de promociones" ON public.promotions;
 CREATE POLICY "Permitir eliminacion de promociones" 
-ON public.promotions FOR DELETE USING (true);
+ON public.promotions FOR DELETE USING (auth.role() = 'authenticated');
 
 -- Políticas para planos
 DROP POLICY IF EXISTS "Permitir lectura publica de planos" ON public.plans;
 CREATE POLICY "Permitir lectura publica de planos" 
-ON public.plans FOR SELECT USING (true);
+ON public.plans FOR SELECT USING (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Permitir insercion de planos" ON public.plans;
 CREATE POLICY "Permitir insercion de planos" 
-ON public.plans FOR INSERT WITH CHECK (true);
+ON public.plans FOR INSERT WITH CHECK (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Permitir actualizacion de planos" ON public.plans;
 CREATE POLICY "Permitir actualizacion de planos" 
-ON public.plans FOR UPDATE USING (true);
+ON public.plans FOR UPDATE USING (auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Permitir eliminacion de planos" ON public.plans;
 CREATE POLICY "Permitir eliminacion de planos" 
-ON public.plans FOR DELETE USING (true);
+ON public.plans FOR DELETE USING (auth.role() = 'authenticated');
 
 -- 5. Bucket de Almacenamiento (Storage) para Archivos de Planos
 INSERT INTO storage.buckets (id, name, public)
-VALUES ('promociones-planos', 'promociones-planos', true)
-ON CONFLICT (id) DO UPDATE SET public = true;
+VALUES ('promociones-planos', 'promociones-planos', false)
+ON CONFLICT (id) DO UPDATE SET public = false;
 
 -- Políticas de Storage para el bucket 'promociones-planos'
 DROP POLICY IF EXISTS "Lectura publica bucket planos" ON storage.objects;
 CREATE POLICY "Lectura publica bucket planos"
 ON storage.objects FOR SELECT
-USING (bucket_id = 'promociones-planos');
+USING (bucket_id = 'promociones-planos' AND auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Subida publica bucket planos" ON storage.objects;
 CREATE POLICY "Subida publica bucket planos"
 ON storage.objects FOR INSERT
-WITH CHECK (bucket_id = 'promociones-planos');
+WITH CHECK (bucket_id = 'promociones-planos' AND auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Modificacion bucket planos" ON storage.objects;
 CREATE POLICY "Modificacion bucket planos"
 ON storage.objects FOR UPDATE
-USING (bucket_id = 'promociones-planos');
+USING (bucket_id = 'promociones-planos' AND auth.role() = 'authenticated');
 
 DROP POLICY IF EXISTS "Eliminacion bucket planos" ON storage.objects;
 CREATE POLICY "Eliminacion bucket planos"
 ON storage.objects FOR DELETE
-USING (bucket_id = 'promociones-planos');
+USING (bucket_id = 'promociones-planos' AND auth.role() = 'authenticated');

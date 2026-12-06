@@ -2,6 +2,7 @@ import { RoomMarker, RoomCategory } from '../types';
 import { cleanBase64Data } from './downloadHelper';
 import { sortRoomMarkers } from './roomSorter';
 import { cleanPlanTextsFromBoxes, TextBoxDetection } from './planTextEraser';
+import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
 
 export interface PlanAnalysisResult {
   rooms: RoomMarker[];
@@ -30,42 +31,40 @@ function normalizeCategory(rawCategory: string): RoomCategory {
   return 'otro';
 }
 
-async function fetchGeminiVisionWithFallback(apiKey: string, payload: any): Promise<any> {
-  const candidateModels = [
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash',
-    'gemini-2.0-flash-exp'
-  ];
+export interface AnalyzeBlueprintOptions {
+  lockModel?: string;
+  signal?: AbortSignal;
+}
+
+async function fetchGeminiVisionWithFallback(
+  payload: Record<string, unknown>,
+  options?: AnalyzeBlueprintOptions
+): Promise<any> {
+  const candidateModels = options?.lockModel
+    ? [options.lockModel]
+    : ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
   let lastErrorMsg = '';
 
   for (const model of candidateModels) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    for (let attempt = 1; attempt <= 2; attempt++) {
-      try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
+    try {
+      const response = await callGeminiGenerateContent({
+        model,
+        payload,
+        signal: options?.signal,
+        timeoutMs: 45_000,
+        maxRetries: 3
+      });
 
-        if (response.ok) {
-          return await response.json();
-        }
-
-        const errText = await response.text();
-        lastErrorMsg = `Modelo ${model} (${response.status}): ${errText}`;
-
-        if (response.status === 429 || response.status === 500 || response.status === 503) {
-          await new Promise((r) => setTimeout(r, 1000 * attempt));
-          continue;
-        }
-        break;
-      } catch (netErr: any) {
-        lastErrorMsg = netErr?.message || 'Error de red con Gemini';
-        await new Promise((r) => setTimeout(r, 800 * attempt));
+      if (response.ok) {
+        return await response.json();
       }
+
+      const errText = await response.text();
+      lastErrorMsg = `Modelo ${model} (${response.status}): ${errText}`;
+    } catch (netErr: any) {
+      if (options?.signal?.aborted) throw netErr;
+      lastErrorMsg = netErr?.message || 'Error de red con Gemini';
     }
   }
 
@@ -74,15 +73,12 @@ async function fetchGeminiVisionWithFallback(apiKey: string, payload: any): Prom
 
 export async function analyzeBlueprintRooms(
   base64Data: string,
-  mimeType: string = 'image/png'
+  mimeType: string = 'image/png',
+  options?: AnalyzeBlueprintOptions
 ): Promise<PlanAnalysisResult> {
-  const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-  if (!apiKey || apiKey.includes('tu_api_key')) {
-    throw new Error('Configura tu clave de Gemini válida en VITE_GEMINI_API_KEY del archivo .env para analizar planos automáticamente.');
-  }
-
   const { cleanBase64 } = cleanBase64Data(base64Data);
   const dataUrl = `data:${mimeType || 'image/png'};base64,${cleanBase64}`;
+  const compressedForVision = await downscaleImageForApi(cleanBase64, mimeType || 'image/png', 1800, 'image/png');
 
   const prompt = `Actúa como arquitecto técnico y delineante experto.
 Analiza detenidamente esta imagen de un plano arquitectónico o plano de ventas comercial.
@@ -148,8 +144,8 @@ Devuelve estrictamente un objeto JSON con el siguiente esquema:
         parts: [
           {
             inlineData: {
-              mimeType: mimeType || 'image/png',
-              data: cleanBase64
+              mimeType: compressedForVision.mimeType,
+              data: compressedForVision.base64
             }
           },
           { text: prompt }
@@ -157,11 +153,12 @@ Devuelve estrictamente un objeto JSON con el siguiente esquema:
       }
     ],
     generationConfig: {
+      temperature: 0,
       responseMimeType: 'application/json'
     }
   };
 
-  const data = await fetchGeminiVisionWithFallback(apiKey, payload);
+  const data = await fetchGeminiVisionWithFallback(payload, options);
   const textContent = data.candidates?.[0]?.content?.parts?.[0]?.text;
 
   if (!textContent) {

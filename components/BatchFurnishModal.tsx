@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
+import { BatchFailedItem } from '../services/batchRenderPipeline';
 
 export interface BatchRenderResultItem {
   planId: string;
   planName: string;
+  portal?: string;
+  unitIdentifier?: string;
   base64: string;
   mimeType: string;
 }
@@ -16,9 +19,13 @@ interface BatchFurnishModalProps {
   currentConfig: RenderConfig;
   referenceRender?: { base64: string; mimeType: string } | null;
   onStartBatch: (plans: PromotionPlan[], targetConfig: RenderConfig, useReferenceStyle: boolean) => void;
+  onCancelBatch?: () => void;
+  onRetryFailed?: () => void;
   isProcessing: boolean;
   progress: { current: number; total: number; currentPlanName: string; status: string } | null;
   completedResults?: BatchRenderResultItem[] | null;
+  failedItems?: BatchFailedItem[];
+  batchError?: string | null;
   onDownloadZip?: () => void;
 }
 
@@ -30,9 +37,13 @@ export function BatchFurnishModal({
   currentConfig,
   referenceRender,
   onStartBatch,
+  onCancelBatch,
+  onRetryFailed,
   isProcessing,
   progress,
   completedResults,
+  failedItems = [],
+  batchError,
   onDownloadZip
 }: BatchFurnishModalProps) {
   const [selectedPresetId, setSelectedPresetId] = useState<string>('current');
@@ -68,7 +79,7 @@ export function BatchFurnishModal({
     ? Math.round((progress.current / progress.total) * 100)
     : 0;
 
-  const isCompleted = !isProcessing && completedResults && completedResults.length > 0;
+  const isCompleted = !isProcessing && ((completedResults && completedResults.length > 0) || failedItems.length > 0 || Boolean(batchError));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-xs animate-fadeIn font-sans">
@@ -87,11 +98,15 @@ export function BatchFurnishModal({
             </div>
             <div>
               <h3 className="text-lg font-bold tracking-tight">
-                {isCompleted ? '¡Lote Completado con Éxito!' : 'Amueblamiento Masivo con IA'}
+                {isCompleted
+                  ? failedItems.length > 0
+                    ? 'Lote Finalizado con Avisos'
+                    : '¡Lote Completado con Éxito!'
+                  : 'Amueblamiento Masivo con IA'}
               </h3>
               <p className="text-xs text-slate-300 mt-0.5">
                 {isCompleted
-                  ? `Se han amueblado ${completedResults.length} plano(s) correctamente.`
+                  ? `Completados: ${completedResults?.length || 0} · Fallidos: ${failedItems.length}`
                   : `Genera los renders amueblados para ${selectedPlans.length} plano(s) en lote.`}
               </p>
             </div>
@@ -111,32 +126,66 @@ export function BatchFurnishModal({
           {/* 1. Vista de Completado */}
           {isCompleted ? (
             <div className="space-y-4 py-2">
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1.5">
-                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mb-1">
-                  <span className="material-symbols-outlined text-[28px]">check_circle</span>
+              {batchError && (
+                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 font-medium">
+                  {batchError}
                 </div>
-                <h4 className="text-sm font-bold text-emerald-900">
-                  {completedResults.length} planos amueblados y guardados en Supabase
-                </h4>
-                <p className="text-xs text-emerald-700 max-w-sm mx-auto">
-                  Todos los renders se han vinculado a sus viviendas correspondientes en la promoción.
-                </p>
-              </div>
+              )}
+
+              {(completedResults?.length || 0) > 0 && (
+                <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-center space-y-1.5">
+                  <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 mb-1">
+                    <span className="material-symbols-outlined text-[28px]">check_circle</span>
+                  </div>
+                  <h4 className="text-sm font-bold text-emerald-900">
+                    {completedResults!.length} planos amueblados y guardados en Supabase
+                  </h4>
+                  <p className="text-xs text-emerald-700 max-w-sm mx-auto">
+                    Todos los renders se generaron con el mismo motor, proporción unificada y fondo blanco puro.
+                  </p>
+                </div>
+              )}
+
+              {failedItems.length > 0 && (
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-amber-900">
+                      {failedItems.length} plano(s) con error o cancelados
+                    </span>
+                    {onRetryFailed && (
+                      <button
+                        type="button"
+                        onClick={onRetryFailed}
+                        className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white rounded-lg text-[11px] font-bold transition cursor-pointer flex items-center gap-1"
+                      >
+                        <span className="material-symbols-outlined text-[14px]">refresh</span>
+                        <span>Reintentar fallidos ({failedItems.length})</span>
+                      </button>
+                    )}
+                  </div>
+                  <ul className="max-h-28 overflow-y-auto space-y-1 text-[11px] text-amber-900/90">
+                    {failedItems.map((f, idx) => (
+                      <li key={f.plan.id || idx} className="truncate" title={f.error}>
+                        • <strong>{f.planName}</strong>: {f.error}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Botón principal de Descarga ZIP */}
-              <div className="pt-2">
-                <button
-                  type="button"
-                  onClick={onDownloadZip}
-                  className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
-                >
-                  <span className="material-symbols-outlined text-[22px]">folder_zip</span>
-                  <span>Descargar Archivo .ZIP ({completedResults.length} planos)</span>
-                </button>
-                <p className="text-[11px] text-slate-400 text-center mt-2">
-                  Haz clic para descargar de nuevo todas las imágenes en alta resolución en un solo archivo comprimido.
-                </p>
-              </div>
+              {(completedResults?.length || 0) > 0 && (
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    onClick={onDownloadZip}
+                    className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-bold shadow-md transition flex items-center justify-center gap-2.5 cursor-pointer active:scale-98"
+                  >
+                    <span className="material-symbols-outlined text-[22px]">folder_zip</span>
+                    <span>Descargar Archivo .ZIP ({completedResults!.length} planos)</span>
+                  </button>
+                </div>
+              )}
 
               {/* Botón Cerrar */}
               <div className="pt-2 flex justify-end border-t border-slate-100">
@@ -171,6 +220,18 @@ export function BatchFurnishModal({
               <p className="text-[11px] text-slate-500 text-center italic">
                 {progress.status}
               </p>
+
+              {onCancelBatch && (
+                <div className="pt-2 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={onCancelBatch}
+                    className="px-4 py-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition cursor-pointer"
+                  >
+                    Cancelar lote
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             /* 3. Vista de Configuración Previa */

@@ -71,50 +71,27 @@ import {
   ensurePlanSafetyPadding
 } from './services/planCropper';
 import { normalizeRenderBackgroundToWhite } from './services/backgroundNormalizer';
+import { callGeminiGenerateContent, downscaleImageForApi } from './services/geminiClient';
+import { runDeterministicBatchPipeline, BatchFailedItem } from './services/batchRenderPipeline';
 
-/**
- * Realiza llamadas a Gemini con reintentos progresivos y retroceso exponencial (Backoff).
- * Protege contra errores temporales 500/503/429 o micro-cortes de red.
- */
-async function fetchGeminiWithBackoff(endpoint: string, payload: any, maxRetries = 4): Promise<Response> {
-  let attempt = 0;
-  let lastResponse: Response | null = null;
-  while (attempt < maxRetries) {
-    attempt++;
-    try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      lastResponse = response;
-      if (response.ok) {
-        return response;
-      }
-      if (response.status === 500 || response.status === 503 || response.status === 429) {
-        const delay = Math.min(1500 * Math.pow(2, attempt - 1), 8000);
-        console.warn(`[Gemini API ${response.status}] Reintento ${attempt}/${maxRetries} en ${delay}ms...`);
-        await new Promise((res) => setTimeout(res, delay));
-        continue;
-      }
-      return response;
-    } catch (netErr) {
-      if (attempt >= maxRetries) throw netErr;
-      const delay = Math.min(1500 * Math.pow(2, attempt - 1), 8000);
-      console.warn(`[Error de Red Gemini] Reintento ${attempt}/${maxRetries} en ${delay}ms...`);
-      await new Promise((res) => setTimeout(res, delay));
+function stripLargeLogosForStorage(cfg: RenderConfig): RenderConfig {
+  const cleaned = { ...cfg };
+  for (const key of ['promotionLogo', 'promotorLogo', 'commercialAgencyLogo'] as const) {
+    const val = cleaned[key];
+    if (typeof val === 'string' && val.startsWith('data:image/') && val.length > 2048) {
+      delete cleaned[key];
     }
   }
-  return lastResponse!;
+  return cleaned;
 }
 
-
-function getValidGeminiApiKey(): string {
-  const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-  if (!apiKey || typeof apiKey !== 'string' || apiKey.includes('tu_api_key')) {
-    throw new Error('Configura tu clave válida de Gemini en VITE_GEMINI_API_KEY en el archivo .env para generar renders con IA.');
-  }
-  return apiKey;
+function rehydrateConfigLogos(cfg: RenderConfig): RenderConfig {
+  return {
+    ...cfg,
+    promotionLogo: cfg.promotionLogo || DEFAULT_PROMOTION_LOGO,
+    promotorLogo: cfg.promotorLogo || DEFAULT_PROMUEVE_LOGO,
+    commercialAgencyLogo: cfg.commercialAgencyLogo || DEFAULT_AGENCY_LOGO
+  };
 }
 
 const ARCHITECTURAL_SYSTEM_INSTRUCTION =
@@ -167,7 +144,9 @@ function App() {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           const defaultIds = new Set(DEFAULT_PRESETS.map((dp) => dp.id));
-          const userCustomPresets = parsed.filter((p: PresetConfig) => !defaultIds.has(p.id));
+          const userCustomPresets = parsed
+            .filter((p: PresetConfig) => !defaultIds.has(p.id))
+            .map((p: PresetConfig) => ({ ...p, config: rehydrateConfigLogos(p.config) }));
           return [...DEFAULT_PRESETS, ...userCustomPresets];
         }
       }
@@ -186,16 +165,19 @@ function App() {
       const saved = localStorage.getItem('planos3d_default_config');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') return parsed;
+        if (parsed && typeof parsed === 'object') return rehydrateConfigLogos(parsed);
       }
     } catch {}
     return DEFAULT_PRESETS[0].config;
   });
 
-  // Persistir presets y preset activo en localStorage
+  // Persistir presets personalizados y preset activo en localStorage (sin duplicar base64 pesados)
   useEffect(() => {
     try {
-      localStorage.setItem('planos3d_custom_presets', JSON.stringify(presets));
+      const customOnly = presets
+        .filter((p) => !p.isDefault)
+        .map((p) => ({ ...p, config: stripLargeLogosForStorage(p.config) }));
+      localStorage.setItem('planos3d_custom_presets', JSON.stringify(customOnly));
     } catch {}
   }, [presets]);
 
@@ -304,6 +286,15 @@ function App() {
     status: string;
   } | null>(null);
   const [batchCompletedResults, setBatchCompletedResults] = useState<BatchRenderResultItem[] | null>(null);
+  const [batchFailedItems, setBatchFailedItems] = useState<BatchFailedItem[]>([]);
+  const [batchError, setBatchError] = useState<string | null>(null);
+  const batchAbortControllerRef = useRef<AbortController | null>(null);
+  const batchSessionRef = useRef<{
+    targetConfig: RenderConfig;
+    styleAnchor: { base64: string; mimeType: string } | null;
+    lockedModel: string;
+    lotAspectRatio: '16:9' | '4:3' | '1:1' | '3:4';
+  } | null>(null);
 
   // 4.6.1 Autenticación (Supabase Auth)
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(!isSupabaseConfigured);
@@ -1021,11 +1012,17 @@ function App() {
     }
   };
 
-  // Amueblamiento masivo de planos seleccionados
+  // Amueblamiento masivo de planos seleccionados (pipeline determinista de 3 fases)
   const handleOpenBatchFurnish = (plansToFurnish: PromotionPlan[]) => {
     setBatchFurnishPlans(plansToFurnish);
     setBatchCompletedResults(null);
+    setBatchFailedItems([]);
+    setBatchError(null);
     setIsBatchFurnishOpen(true);
+  };
+
+  const handleCancelBatchFurnish = () => {
+    batchAbortControllerRef.current?.abort();
   };
 
   const handleStartBatchFurnish = async (
@@ -1034,248 +1031,169 @@ function App() {
     useReferenceStyle: boolean = false
   ) => {
     if (plansToProcess.length === 0) return;
+    batchAbortControllerRef.current?.abort();
+    const abortController = new AbortController();
+    batchAbortControllerRef.current = abortController;
+
     setIsBatchProcessing(true);
     setBatchCompletedResults(null);
+    setBatchFailedItems([]);
+    setBatchError(null);
     setBatchProgress({
       current: 0,
       total: plansToProcess.length,
       currentPlanName: plansToProcess[0].original_filename,
-      status: 'Iniciando amueblamiento unificado por lotes...'
+      status: 'Iniciando pipeline determinista por lotes...'
     });
 
-    const successfulItems: BatchRenderResultItem[] = [];
+    const initialStyleAnchor =
+      useReferenceStyle && renderedResult?.base64
+        ? {
+            base64: cleanBase64Data(renderedResult.base64).cleanBase64,
+            mimeType: renderedResult.mimeType || 'image/png'
+          }
+        : null;
+
+    const alreadyFurnishedIds = new Set(
+      plansToProcess
+        .filter((p) => Boolean(p.metadata?.renderUrl) || (Array.isArray(p.metadata?.renders) && p.metadata.renders.length > 0))
+        .map((p) => p.id)
+    );
 
     try {
-      const apiKey = getValidGeminiApiKey();
-      const effectiveSeed = typeof targetConfig.seed === 'number' && targetConfig.seed > 0 ? targetConfig.seed : 42;
-      const effectiveTemperature =
-        typeof targetConfig.generationTemperature === 'number' ? targetConfig.generationTemperature : 0.02;
-
-      const chosenEngine =
-        targetConfig.renderEngine && targetConfig.renderEngine !== 'auto' ? targetConfig.renderEngine : null;
-      let lockedBatchModel: string | null = chosenEngine;
-
-      // Ancla visual de estilo: si el usuario eligió usar el render en pantalla, se fija desde el plano #1;
-      // en caso contrario, el primer plano que se genere quedará fijado como Referencia Maestra para el resto.
-      let styleAnchor: { base64: string; mimeType: string } | null = null;
-      if (useReferenceStyle && renderedResult?.base64) {
-        const cleanedRef = cleanBase64Data(renderedResult.base64);
-        styleAnchor = {
-          base64: cleanedRef.cleanBase64,
-          mimeType: renderedResult.mimeType || cleanedRef.mimeType || 'image/png'
-        };
-      }
-
-      for (let i = 0; i < plansToProcess.length; i++) {
-        const plan = plansToProcess[i];
-        setBatchProgress({
-          current: i + 1,
-          total: plansToProcess.length,
-          currentPlanName: plan.original_filename,
-          status: `Preparando y limpiando plano ${i + 1} de ${plansToProcess.length}...`
-        });
-
-        try {
-          // 1. Obtener archivo del plano desde Supabase Storage
-          const file = await fetchPlanFileAsObject(plan);
-          let base64 = '';
-          let mimeType = 'image/png';
-          let rawDataUrl = '';
-
-          if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
-            const pdfImg = await convertPdfToImage(file, 1);
-            const cleaned = cleanBase64Data(pdfImg.base64);
-            base64 = cleaned.cleanBase64;
-            mimeType = pdfImg.mimeType || cleaned.mimeType || 'image/png';
-            rawDataUrl = pdfImg.dataUrl || `data:${mimeType};base64,${base64}`;
-          } else {
-            rawDataUrl = await readBlobAsDataUrl(file);
-            const cleaned = cleanBase64Data(rawDataUrl);
-            base64 = cleaned.cleanBase64;
-            mimeType = file.type || cleaned.mimeType || 'image/png';
-          }
-
-          // 1b. Relación de aspecto natural de ESTE plano y margen blanco de seguridad (evita recortes)
-          const planAspectRatio = await detectBestAspectRatio(rawDataUrl);
-          try {
-            const padCheck = await ensurePlanSafetyPadding(rawDataUrl, 7.0);
-            if (padCheck.wasPadded) {
-              const cleanPadded = cleanBase64Data(padCheck.paddedDataUrl);
-              base64 = cleanPadded.cleanBase64;
-              mimeType = cleanPadded.mimeType || 'image/png';
-              rawDataUrl = padCheck.paddedDataUrl;
-            }
-          } catch (padErr) {
-            console.warn(`Margen de seguridad omitido en ${plan.original_filename}:`, padErr);
-          }
-
-          // 1c. Análisis y borrado quirúrgico de textos/cotas propios de ESTE plano
-          let planMarkers: RoomMarker[] =
-            Array.isArray(plan.metadata?.roomMarkers) && plan.metadata.roomMarkers.length > 0
-              ? plan.metadata.roomMarkers
-              : [];
-
-          try {
-            const analysis = await analyzeBlueprintRooms(base64, mimeType);
-            if (analysis.cleanedImageBase64) {
-              base64 = analysis.cleanedImageBase64;
-            }
-            if (planMarkers.length === 0 && analysis.rooms && analysis.rooms.length > 0) {
-              planMarkers = sortRoomMarkers(analysis.rooms);
-            }
-          } catch (analysisErr) {
-            console.warn(`Análisis/limpieza omitida en ${plan.original_filename}:`, analysisErr);
-          }
-
-          const hasOpenKitchen = planMarkers.some((r) =>
-            /sal[oó]n.*cocina|cocina.*sal[oó]n|estancia.*cocina|cocina\s*abierta|cocina\s*americana/i.test(r.name)
-          );
-
-          // 1d. Prompt específico para ESTE plano + anclaje visual hacia la Referencia Maestra
-          const perPlanConfig: RenderConfig = {
-            ...targetConfig,
-            aspectRatio: planAspectRatio,
-            roomMarkers: planMarkers,
-            ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
-          };
-          const basePlanPrompt = appendPromptVariation(buildArchitecturalPrompt(perPlanConfig), false);
-          const promptToSend = buildBatchAnchoredPrompt(basePlanPrompt, Boolean(styleAnchor));
-
+      const result = await runDeterministicBatchPipeline({
+        plansToProcess,
+        targetConfig,
+        systemInstruction: ARCHITECTURAL_SYSTEM_INSTRUCTION,
+        initialStyleAnchor,
+        signal: abortController.signal,
+        onProgress: (p) => {
           setBatchProgress({
-            current: i + 1,
-            total: plansToProcess.length,
-            currentPlanName: plan.original_filename,
-            status: styleAnchor
-              ? `Renderizando con Estilo Maestro unificado (${i + 1}/${plansToProcess.length})...`
-              : `Generando plano #1 (Referencia Maestra de estilo)...`
+            current: p.current,
+            total: p.total,
+            currentPlanName: p.currentPlanName,
+            status: p.status
           });
-
-          // 2. Llamada determinista a Gemini (si ya hay motor fijado, no cambiar de familia de modelo a mitad de lote)
-          let generatedRender: { base64: string; mimeType: string } | null = null;
-          const modelsToTry = lockedBatchModel
-            ? [lockedBatchModel, lockedBatchModel] // Reintento único en el mismo motor para jamás romper coherencia
-            : DETERMINISTIC_RENDER_MODELS;
-
-          for (let mIdx = 0; mIdx < modelsToTry.length; mIdx++) {
-            const model = modelsToTry[mIdx];
-            try {
-              const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-              const parts: any[] = [
-                {
-                  inlineData: {
-                    mimeType,
-                    data: base64
-                  }
-                }
-              ];
-
-              // Adjuntar Imagen 2 como Referencia Visual Maestra para garantizar consistencia gráfica en todo el lote
-              if (styleAnchor) {
-                parts.push({
-                  inlineData: {
-                    mimeType: styleAnchor.mimeType,
-                    data: styleAnchor.base64
-                  }
-                });
-              }
-
-              parts.push({ text: promptToSend });
-
-              const response = await fetchGeminiWithBackoff(endpoint, {
-                systemInstruction: {
-                  parts: [{ text: ARCHITECTURAL_SYSTEM_INSTRUCTION }]
-                },
-                contents: [{ parts }],
-                generationConfig: {
-                  temperature: effectiveTemperature,
-                  seed: effectiveSeed,
-                  responseModalities: ['TEXT', 'IMAGE'],
-                  imageConfig: { aspectRatio: planAspectRatio, imageSize: '2K' }
-                }
-              });
-
-              if (response.ok) {
-                const data = await response.json();
-                const imgPart = data.candidates?.[0]?.content?.parts?.find(
-                  (p: any) => p.inlineData && p.inlineData.data
-                );
-                if (imgPart?.inlineData?.data) {
-                  const cln = cleanBase64Data(imgPart.inlineData.data);
-                  generatedRender = await normalizeRenderBackgroundToWhite(
-                    cln.cleanBase64,
-                    imgPart.inlineData.mimeType || cln.mimeType || 'image/jpeg'
-                  );
-                  if (!lockedBatchModel) {
-                    lockedBatchModel = model;
-                  }
-                  break;
-                }
-              }
-
-              if (lockedBatchModel && mIdx === 0) {
-                await new Promise((r) => setTimeout(r, 2000));
-              }
-            } catch (geminiErr) {
-              console.warn(`Error procesando lote en modelo ${model}:`, geminiErr);
-            }
-          }
-
-          // 3. Fijar como Referencia Maestra si era el primer plano y guardar en Supabase
-          if (generatedRender) {
-            if (!styleAnchor) {
-              styleAnchor = generatedRender;
-            }
+        },
+        onItemSucceeded: (item) => {
+          if (!alreadyFurnishedIds.has(item.planId)) {
+            alreadyFurnishedIds.add(item.planId);
             setTotalFurnishedCount((prev) => prev + 1);
-            successfulItems.push({
-              planId: plan.id,
-              planName: plan.original_filename || `plano_${i + 1}`,
-              base64: generatedRender.base64,
-              mimeType: generatedRender.mimeType
-            });
-
-            await saveRenderToPlan({
-              planId: plan.id,
-              promotionId: plan.promotion_id,
-              renderBase64: generatedRender.base64,
-              mimeType: generatedRender.mimeType,
-              roomMarkers: planMarkers,
-              config: {
-                ...perPlanConfig,
-                usedEngine: lockedBatchModel || targetConfig.renderEngine,
-                seed: effectiveSeed
-              }
-            });
           }
-
-          // Pausa preventiva de 1.5s entre planos para respetar cuota de API
-          await new Promise((r) => setTimeout(r, 1500));
-        } catch (planErr: any) {
-          console.error(`Error procesando plano en lote ${plan.original_filename}:`, planErr);
         }
+      });
+
+      const completedItems: BatchRenderResultItem[] = result.succeeded.map((s) => ({
+        planId: s.planId,
+        planName: s.planName,
+        portal: s.portal,
+        unitIdentifier: s.unitIdentifier,
+        base64: s.base64,
+        mimeType: s.mimeType
+      }));
+
+      batchSessionRef.current = {
+        targetConfig,
+        styleAnchor: result.styleAnchor,
+        lockedModel: result.lockedModel,
+        lotAspectRatio: result.lotAspectRatio
+      };
+
+      setBatchCompletedResults(completedItems);
+      setBatchFailedItems(result.failed);
+
+      if (result.cancelled) {
+        setBatchError('Lote cancelado por el usuario. Los planos ya completados han quedado guardados.');
+      } else if (result.failed.length > 0) {
+        setGenerationSuccessMessage(
+          `Lote finalizado: ${completedItems.length} completados y ${result.failed.length} con error (puedes reintentarlos con el mismo Estilo Maestro).`
+        );
+      } else {
+        setGenerationSuccessMessage(
+          `¡Lote completado con estilo unificado! Se han amueblado ${completedItems.length} de ${plansToProcess.length} planos.`
+        );
       }
-
-      setBatchCompletedResults(successfulItems);
-
-      // Auto-disparar descarga ZIP de cortesía si hay planos completados
-      if (successfulItems.length > 0) {
-        const zipPayload = successfulItems.map((item) => ({
-          filename: item.planName,
-          base64: item.base64,
-          mimeType: item.mimeType
-        }));
-        const zipName = `planos_amueblados_${(projectTitle || 'promocion').replace(/[^\w.-]/g, '_').toLowerCase()}.zip`;
-        exportBatchFurnishedZip(zipPayload, zipName).catch((err) => {
-          console.warn('Auto-descarga ZIP bloqueada por el navegador:', err);
-        });
-      }
-
-      setGenerationSuccessMessage(
-        `¡Lote completado con estilo unificado! Se han amueblado ${successfulItems.length} de ${plansToProcess.length} planos.`
-      );
+      setCloudRefreshTrigger((t) => t + 1);
     } catch (err: any) {
-      console.error('Error en proceso masivo:', err);
-      alert(`Error en amueblamiento por lotes: ${err.message || 'Error'}`);
+      if (!abortController.signal.aborted) {
+        console.error('Error en proceso masivo:', err);
+        setBatchError(err?.message || 'Error inesperado en el amueblamiento por lotes.');
+      }
     } finally {
+      if (batchAbortControllerRef.current === abortController) {
+        batchAbortControllerRef.current = null;
+      }
+      setIsBatchProcessing(false);
+      setBatchProgress(null);
+    }
+  };
+
+  const handleRetryFailedBatch = async () => {
+    const session = batchSessionRef.current;
+    if (!session || batchFailedItems.length === 0 || isBatchProcessing) return;
+
+    const plansToRetry = batchFailedItems.map((f) => f.plan);
+    const previousSucceeded = batchCompletedResults || [];
+
+    batchAbortControllerRef.current?.abort();
+    const abortController = new AbortController();
+    batchAbortControllerRef.current = abortController;
+
+    setIsBatchProcessing(true);
+    setBatchError(null);
+    setBatchProgress({
+      current: 0,
+      total: plansToRetry.length,
+      currentPlanName: plansToRetry[0].original_filename,
+      status: 'Reintentando planos fallidos con el mismo Estilo Maestro...'
+    });
+
+    try {
+      const result = await runDeterministicBatchPipeline({
+        plansToProcess: plansToRetry,
+        targetConfig: session.targetConfig,
+        systemInstruction: ARCHITECTURAL_SYSTEM_INSTRUCTION,
+        initialStyleAnchor: session.styleAnchor,
+        lockedModelOverride: session.lockedModel,
+        lotAspectRatioOverride: session.lotAspectRatio,
+        signal: abortController.signal,
+        onProgress: (p) => {
+          setBatchProgress({
+            current: p.current,
+            total: p.total,
+            currentPlanName: p.currentPlanName,
+            status: p.status
+          });
+        }
+      });
+
+      const merged = [
+        ...previousSucceeded,
+        ...result.succeeded.map((s) => ({
+          planId: s.planId,
+          planName: s.planName,
+          portal: s.portal,
+          unitIdentifier: s.unitIdentifier,
+          base64: s.base64,
+          mimeType: s.mimeType
+        }))
+      ];
+
+      batchSessionRef.current = {
+        ...session,
+        styleAnchor: result.styleAnchor || session.styleAnchor
+      };
+      setBatchCompletedResults(merged);
+      setBatchFailedItems(result.failed);
+      setCloudRefreshTrigger((t) => t + 1);
+    } catch (err: any) {
+      if (!abortController.signal.aborted) {
+        setBatchError(err?.message || 'Error al reintentar los planos fallidos.');
+      }
+    } finally {
+      if (batchAbortControllerRef.current === abortController) {
+        batchAbortControllerRef.current = null;
+      }
       setIsBatchProcessing(false);
       setBatchProgress(null);
     }
@@ -1284,8 +1202,10 @@ function App() {
   // Descarga manual explícita del ZIP desde la ventana del modal
   const handleDownloadBatchZip = async () => {
     if (!batchCompletedResults || batchCompletedResults.length === 0) return;
-    const zipPayload = batchCompletedResults.map(item => ({
+    const zipPayload = batchCompletedResults.map((item) => ({
       filename: item.planName,
+      portal: item.portal,
+      unitIdentifier: item.unitIdentifier,
       base64: item.base64,
       mimeType: item.mimeType
     }));
@@ -1588,9 +1508,9 @@ function App() {
       setActivePresetId(newPreset.id);
       setConfig(finalConfig);
 
-      // Fijar automáticamente en localStorage para que siempre persista como la activa
+      // Fijar automáticamente en localStorage sin duplicar base64 pesados
       try {
-        localStorage.setItem('planos3d_default_config', JSON.stringify(finalConfig));
+        localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(finalConfig)));
         localStorage.setItem('planos3d_active_preset_id', newPreset.id);
       } catch {}
 
@@ -1602,7 +1522,7 @@ function App() {
 
   const handleSetDefaultConfig = (cfgToDefault: RenderConfig) => {
     try {
-      localStorage.setItem('planos3d_default_config', JSON.stringify(cfgToDefault));
+      localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(cfgToDefault)));
       setGenerationSuccessMessage('Esta configuración ha quedado guardada como predeterminada: la aplicación se iniciará siempre con ella.');
     } catch (err: any) {
       console.warn('Error guardando en localStorage:', err);
@@ -1680,20 +1600,14 @@ function App() {
             appliedInstruction: 'Render inicial'
           };
           setCurrentVersionNumber(1);
-          setHistory((prev) => [historyItem, ...prev]);
+          setHistory((prev) => [historyItem, ...prev].slice(0, 15));
           setGenerationSuccessMessage('¡Render 3D generado con éxito!');
           setIsGenerating(false);
           return;
         }
       }
 
-      // 2. Llamada directa a Gemini API
-      const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-      if (!apiKey) {
-        throw new Error('No se encontró VITE_GEMINI_API_KEY en .env.local.');
-      }
-
-      // Motor de render determinista: para 'auto' o selección fija, evitar saltos erráticos entre familias de modelos
+      // 2. Llamada vía proxy seguro a Gemini API
       const chosenEngine = config.renderEngine && config.renderEngine !== 'auto' ? config.renderEngine : null;
       const candidateModels = chosenEngine ? [chosenEngine] : DETERMINISTIC_RENDER_MODELS;
 
@@ -1724,17 +1638,19 @@ function App() {
         }
       }
 
+      const compressedInput = referenceImgBase64
+        ? await downscaleImageForApi(referenceImgBase64, referenceImgMime, 1800, 'image/png')
+        : null;
+
       for (const model of candidateModels) {
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
           const parts: any[] = [];
 
-          if (referenceImgBase64) {
-            const { cleanBase64, mimeType } = cleanBase64Data(referenceImgBase64);
+          if (compressedInput) {
             parts.push({
               inlineData: {
-                mimeType: referenceImgMime || mimeType || 'image/jpeg',
-                data: cleanBase64
+                mimeType: compressedInput.mimeType,
+                data: compressedInput.base64
               }
             });
           }
@@ -1756,12 +1672,17 @@ function App() {
             }
           };
 
-          const response = await fetchGeminiWithBackoff(endpoint, {
-            systemInstruction: {
-              parts: [{ text: ARCHITECTURAL_SYSTEM_INSTRUCTION }]
+          const response = await callGeminiGenerateContent({
+            model,
+            payload: {
+              systemInstruction: {
+                parts: [{ text: ARCHITECTURAL_SYSTEM_INSTRUCTION }]
+              },
+              contents: [{ parts }],
+              generationConfig
             },
-            contents: [{ parts }],
-            generationConfig
+            timeoutMs: 58_000,
+            maxRetries: 3
           });
 
           if (!response.ok) {
@@ -1815,7 +1736,7 @@ function App() {
           setConfig((prev) => ({ ...prev, seed: effectiveSeed }));
         }
         setCurrentVersionNumber(1);
-        setHistory((prev) => [historyItem, ...prev]);
+        setHistory((prev) => [historyItem, ...prev].slice(0, 15));
         setGenerationSuccessMessage(
           `¡Render completado con éxito! (Motor: ${usedEngineName.replace('gemini-', '')} | Semilla: #${effectiveSeed})`
         );
@@ -1946,20 +1867,14 @@ function App() {
             appliedInstruction: instruction,
             defectMark: defectMark || null
           };
-          setHistory((prev) => [historyItem, ...prev]);
+          setHistory((prev) => [historyItem, ...prev].slice(0, 15));
           setGenerationSuccessMessage(`¡Corrección aplicada con éxito! (Versión v${nextVersion} guardada)`);
           setIsGenerating(false);
           return;
         }
       }
 
-      // 3. Llamada directa a Gemini API con Image-to-Image (Render actual como base principal)
-      const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-      if (!apiKey) {
-        throw new Error('No se encontró VITE_GEMINI_API_KEY en .env.local.');
-      }
-
-      // Motor de render para corrección quirúrgica coherente con el estilo del plano
+      // 3. Llamada vía proxy seguro a Gemini API con Image-to-Image (Render actual como base principal)
       const chosenEngine = config.renderEngine && config.renderEngine !== 'auto' ? config.renderEngine : null;
       const candidateModels = chosenEngine
         ? [chosenEngine]
@@ -1970,22 +1885,32 @@ function App() {
       const parts: any[] = [];
 
       if (baseImgToRefine && baseImgToRefine.base64) {
-        const { cleanBase64, mimeType } = cleanBase64Data(baseImgToRefine.base64);
+        const compressedBase = await downscaleImageForApi(
+          baseImgToRefine.base64,
+          baseImgToRefine.mimeType || 'image/jpeg',
+          1800,
+          'image/png'
+        );
         parts.push({
           inlineData: {
-            mimeType: baseImgToRefine.mimeType || mimeType || 'image/jpeg',
-            data: cleanBase64
+            mimeType: compressedBase.mimeType,
+            data: compressedBase.base64
           }
         });
       }
 
       // Máscara binaria blanco/negro para inpainting quirúrgico
       if (effectiveMaskBase64) {
-        const { cleanBase64 } = cleanBase64Data(effectiveMaskBase64);
+        const compressedMask = await downscaleImageForApi(
+          effectiveMaskBase64,
+          'image/png',
+          1800,
+          'image/png'
+        );
         parts.push({
           inlineData: {
             mimeType: 'image/png',
-            data: cleanBase64
+            data: compressedMask.base64
           }
         });
       }
@@ -2000,7 +1925,6 @@ function App() {
 
       for (const model of candidateModels) {
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
           const generationConfig: {
             temperature: number;
             seed?: number;
@@ -2015,14 +1939,19 @@ function App() {
               imageSize: '2K'
             }
           };
-          const response = await fetchGeminiWithBackoff(endpoint, {
-            systemInstruction: {
-              parts: [{
-                text: ARCHITECTURAL_SYSTEM_INSTRUCTION
-              }]
+          const response = await callGeminiGenerateContent({
+            model,
+            payload: {
+              systemInstruction: {
+                parts: [{
+                  text: ARCHITECTURAL_SYSTEM_INSTRUCTION
+                }]
+              },
+              contents: [{ parts }],
+              generationConfig
             },
-            contents: [{ parts }],
-            generationConfig
+            timeoutMs: 58_000,
+            maxRetries: 3
           });
 
 
@@ -2074,7 +2003,7 @@ function App() {
           usedEngine: usedEngineName,
           defectMark: defectMark || null
         };
-        setHistory((prev) => [historyItem, ...prev]);
+        setHistory((prev) => [historyItem, ...prev].slice(0, 15));
         setGenerationSuccessMessage(
           `¡Corrección aplicada con éxito en v${nextVersion}! (Motor: ${usedEngineName.replace('gemini-', '')})`
         );
@@ -2102,12 +2031,6 @@ function App() {
       return;
     }
 
-    const apiKey = (import.meta as any).env?.VITE_GEMINI_API_KEY;
-    if (!apiKey) {
-      setGenerationError('No se encontró VITE_GEMINI_API_KEY en .env.local.');
-      return;
-    }
-
     setIsGeneratingInterior(true);
     setGeneratingRoomId(marker.id);
     setGenerationError(null);
@@ -2120,6 +2043,13 @@ function App() {
         marker.x,
         marker.y,
         roomIndex
+      );
+      const compressedMarkedPlan = await downscaleImageForApi(
+        markedPlan.base64,
+        markedPlan.mimeType,
+        1600,
+        'image/jpeg',
+        0.9
       );
 
       // 2. Construir prompt arquitectónico en primera persona
@@ -2137,14 +2067,13 @@ function App() {
 
       for (const model of candidateModels) {
         try {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
           const effectiveSeed = typeof config.seed === 'number' && config.seed > 0 ? config.seed : 42;
           const promptToSend = appendPromptVariation(interiorPrompt, false);
           const parts: any[] = [
             {
               inlineData: {
-                mimeType: markedPlan.mimeType,
-                data: markedPlan.base64
+                mimeType: compressedMarkedPlan.mimeType,
+                data: compressedMarkedPlan.base64
               }
             },
             { text: promptToSend }
@@ -2155,14 +2084,19 @@ function App() {
             seed: effectiveSeed
           };
 
-          const response = await fetchGeminiWithBackoff(endpoint, {
-            systemInstruction: {
-              parts: [{
-                text: 'You are an elite architectural interior photographer and 3D visualizer. Render photorealistic eye-level indoor photographs from the viewpoint specified on the floor plan. Never print or render text, titles, or watermarks.'
-              }]
+          const response = await callGeminiGenerateContent({
+            model,
+            payload: {
+              systemInstruction: {
+                parts: [{
+                  text: 'You are an elite architectural interior photographer and 3D visualizer. Render photorealistic eye-level indoor photographs from the viewpoint specified on the floor plan. Never print or render text, titles, or watermarks.'
+                }]
+              },
+              contents: [{ parts }],
+              generationConfig
             },
-            contents: [{ parts }],
-            generationConfig
+            timeoutMs: 58_000,
+            maxRetries: 3
           });
 
 
@@ -2323,7 +2257,7 @@ function App() {
           {/* Badge Estado Servidor IA */}
           <div className="hidden md:flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Claude / Gemini vía servidor</span>
+            <span>Gemini vía servidor</span>
           </div>
 
           {/* Botones de acción rápidos */}
@@ -2932,9 +2866,13 @@ function App() {
         currentConfig={config}
         referenceRender={renderedResult}
         onStartBatch={handleStartBatchFurnish}
+        onCancelBatch={handleCancelBatchFurnish}
+        onRetryFailed={handleRetryFailedBatch}
         isProcessing={isBatchProcessing}
         progress={batchProgress}
         completedResults={batchCompletedResults}
+        failedItems={batchFailedItems}
+        batchError={batchError}
         onDownloadZip={handleDownloadBatchZip}
       />
     </div>

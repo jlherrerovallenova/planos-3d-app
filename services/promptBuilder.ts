@@ -28,12 +28,17 @@ export function buildArchitecturalPrompt(config: RenderConfig): string {
   const selectedInteriorWall = WALL_COLOR_OPTIONS.find(w => w.id === config.interiorWallColor) || WALL_COLOR_OPTIONS[0];
   const selectedExteriorWall = WALL_COLOR_OPTIONS.find(w => w.id === config.exteriorWallColor) || WALL_COLOR_OPTIONS[0];
   const selectedCountertop = KITCHEN_COUNTERTOP_OPTIONS.find(c => c.id === config.kitchenCountertop) || KITCHEN_COUNTERTOP_OPTIONS[0];
-    // Detección de cocina integrada con el salón (cocina abierta / americana / salón-comedor-cocina)
+  // Detección de cocina integrada con el salón (cocina abierta / americana / salón-comedor-cocina)
+  const hasSeparateClosedKitchenMarker = Boolean(
+    config.roomMarkers && config.roomMarkers.some(m =>
+      m.category === 'cocina' && !/sal[oó]n|comedor|abierta|americana/i.test(m.name)
+    )
+  );
   const isOpenKitchen = Boolean(
-    config.flooringKitchen === 'matching_living_oak' ||
     (config.roomMarkers && config.roomMarkers.some(m =>
       /sal[oó]n.*cocina|cocina.*sal[oó]n|estancia.*cocina|living.*kitchen|abierta|americana/i.test(m.name)
-    ))
+    )) ||
+    (config.flooringKitchen === 'matching_living_oak' && !hasSeparateClosedKitchenMarker)
   );
 
   // DIRECTIVA CRÍTICA UNIVERSAL: SUELO CONTINUO EN COCINAS ABIERTAS / INTEGRADAS CON EL SALÓN (TODOS LOS ESTILOS)
@@ -238,6 +243,26 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
   const hasSpecificBrochureStyle = isVectorialStyle || isPryconsaStyle || isMetrovacesaStyle;
   const strictStyleConsistencyMandate = 'CRITICAL ARCHITECTURAL CONSISTENCY & BRANDING ANCHOR: Exactly replicate the established style palette, line weights, wall fill color, and material finishes across all floor plans of this project. Absolute zero stylistic drift, zero creative reinterpretation, and zero material substitutions between floor plans.';
 
+  const lightingPrompt2D = config.furnitureShadows === false
+    ? 'Flat even catalog lighting with crisp zero drop shadows under furniture.'
+    : 'Subtle soft ambient contact shadows directly beneath furniture only (never tinting the outer white canvas).';
+
+  const lightingPrompt3D = config.lighting === 'night_architectural'
+    ? 'Interior architectural evening lighting with warm recessed ceiling spots and table lamps illuminating rooms from within, keeping the outer surrounding canvas background strictly pure #FFFFFF white.'
+    : config.lighting === 'golden_hour'
+    ? 'Warm late-afternoon golden sunlight entering diagonally through exterior windows with soft interior shadows, keeping the outer surrounding canvas background strictly pure #FFFFFF white.'
+    : config.lighting === 'ambient_studio'
+    ? 'Even, neutral architectural catalog studio illumination with balanced soft interior shadows, keeping the outer surrounding canvas background strictly pure #FFFFFF white.'
+    : 'Warm soft natural daylight streaming through exterior windows with gentle interior ambient occlusion, keeping the outer surrounding canvas background strictly pure #FFFFFF white.';
+
+  const brochure3dDirective = isVectorialStyle
+    ? '3D Architectural Palette (Vectorial Brochure Translation): Solid dark navy blue (#0B253A) cut walls, crisp pure white matte flooring (#FFFFFF), warm champagne-beige (#EAE6DF) upholstered 3D furniture, subtle light-grey bathroom tiles with pure white shower tray, and sand-toned terrace decking.'
+    : isPryconsaStyle
+    ? '3D Architectural Palette (Pryconsa Translation): Solid dark graphite (#4A4D52) cut walls, light natural blonde oak plank flooring (#F2EAD8), medium neutral grey bathroom ceramic tiles (#8E9298) with pure white shower tray, warm terracotta terrace tiles (#B88D88), and crisp white contemporary 3D furniture.'
+    : isMetrovacesaStyle
+    ? '3D Architectural Palette (Metrovacesa Translation): Solid dark slate (#484C51) cut walls, smooth light alabaster flooring (#F4F5F7) in living rooms and bedrooms, soft pastel periwinkle blue (#D0D7EC) flooring strictly in closed kitchens/bathrooms/laundry with pure white shower tray, and clean white minimalist 3D furniture.'
+    : '';
+
   if (is2D) {
     return [
       `Clean top-down 2D architectural presentation floor plan rendered strictly from the reference blueprint layout.`,
@@ -259,17 +284,18 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       !hasSpecificBrochureStyle ? `Walls: ${selectedInteriorWall.promptKeyword} on interior walls, ${selectedExteriorWall.promptKeyword} on perimeter exterior walls.` : '',
       !hasSpecificBrochureStyle ? `Flooring living & bedrooms: ${selectedLivingFloor.label}.` : '',
       !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
-      `Kitchen countertop: ${selectedCountertop.promptKeyword}.`,
+      !hasSpecificBrochureStyle ? `Kitchen countertop: ${selectedCountertop.promptKeyword}.` : '',
       openKitchenUnifiedFlooringDirective,
       kitchenMinimalistRule,
       !hasSpecificBrochureStyle ? `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.` : '',
       `${showerTrayRule}`,
-      terraceDirective,
+      !hasSpecificBrochureStyle ? terraceDirective : '',
       strictExteriorVoidDirective,
       `Windows: ${selectedWindowType.promptKeyword} in ${selectedWindowFinish.promptKeyword}.`,
       `Doors & wardrobes: ${selectedDoor.promptKeyword}.`,
       !hasSpecificBrochureStyle ? `Color scheme (applied strictly inside the apartment interior only, NEVER on the outer white background): ${selectedPalette.promptKeyword}.` : '',
-      cleanedExtraDetails ? `Extra notes: ${cleanedExtraDetails}.` : '',
+      lightingPrompt2D,
+      cleanedExtraDetails && !hasSpecificBrochureStyle ? `Extra notes: ${cleanedExtraDetails}.` : '',
       strictNoTablesDirective,
       `High-end architectural presentation graphics with clean, pristine, unbroken floor surfaces, top-view furniture, and a 100% pure solid white (#FFFFFF / RGB 255,255,255) outer background outside the perimeter walls.`
     ].filter(Boolean).join(' ');
@@ -316,22 +342,25 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     strictNoTextInRoomsDirective,
     roomsIdentificationClause,
     `Walls cut cleanly at 1.2m height showing interior rooms, furniture, and daylight.`,
-    `Interior walls color: ${selectedInteriorWall.promptKeyword}. Exterior facade walls color: ${selectedExteriorWall.promptKeyword}.`,
-    `Interior style (applied STRICTLY inside the apartment rooms only, NEVER on the outer background): ${selectedStyle.promptKeyword}.`,
-    `Living room & bedrooms flooring: ${selectedLivingFloor.label}.`,
-    `Kitchen flooring: ${kitchenFloorPrompt}.`,
+    brochure3dDirective,
+    !hasSpecificBrochureStyle ? `Interior walls color: ${selectedInteriorWall.promptKeyword}. Exterior facade walls color: ${selectedExteriorWall.promptKeyword}.` : '',
+    !hasSpecificBrochureStyle ? `Interior style (applied STRICTLY inside the apartment rooms only, NEVER on the outer background): ${selectedStyle.promptKeyword}.` : '',
+    !hasSpecificBrochureStyle ? `Living room & bedrooms flooring: ${selectedLivingFloor.label}.` : '',
+    !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
     `Kitchen countertop work surfaces: ${selectedCountertop.promptKeyword}.`,
+    openKitchenUnifiedFlooringDirective,
     kitchenMinimalistRule,
-    `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.`,
+    !hasSpecificBrochureStyle ? `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.` : '',
     `${showerTrayRule}`,
-    `Terrace flooring: ${selectedTerraceFloor.promptKeyword}.`,
+    !hasSpecificBrochureStyle ? `Terrace flooring: ${selectedTerraceFloor.promptKeyword}.` : '',
     strictExteriorVoidDirective,
     `Windows: ${selectedWindowType.promptKeyword} with ${selectedWindowFinish.promptKeyword}.`,
     `Doors: ${selectedDoor.promptKeyword}.`,
     config.cameraAngle === 'cenital_90' ? `Built-in wardrobes (armarios empotrados): top-down open cut showing central longitudinal hanging rod with simple straight parallel lines representing hung clothes flush with walls (no triangular hangers).` : '',
-    `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.`,
-    `Lighting: warm soft natural daylight streaming through exterior windows with gentle interior ambient occlusion, keeping the outer surrounding canvas background strictly pure #FFFFFF white.`,
-    cleanedExtraDetails ? `Client details: ${cleanedExtraDetails}.` : '',
+    !hasSpecificBrochureStyle ? `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.` : '',
+    lightingPrompt3D,
+    config.furnitureShadows === false ? 'Minimal crisp lighting without heavy drop shadows under furniture.' : '',
+    cleanedExtraDetails && !hasSpecificBrochureStyle ? `Client details: ${cleanedExtraDetails}.` : '',
     strictNoTablesDirective,
     `Unreal Engine 5 archviz render quality isolated cleanly as a cutout on a 100% pure solid white (#FFFFFF / RGB 255,255,255) background (strictly NO studio grey floor, NO tinted backdrop, NO outer ground plane, NO sky, NO exterior cast shadows outside the perimeter walls), crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`
   ].filter(Boolean).join(' ');
@@ -489,10 +518,10 @@ export function buildBatchAnchoredPrompt(basePrompt: string, hasStyleReferenceIm
     return basePrompt.trim();
   }
   return [
-    `DUAL-IMAGE BATCH STYLE LOCK (ANCLAJE VISUAL OBLIGATORIO PARA PROMOCIÓN UNIFICADA):`,
+    `DUAL-IMAGE BATCH STYLE LOCK (ANCLAJE VISUAL OBLIGATORIO — MÁXIMA PRIORIDAD DE ESTILO):`,
     `- IMAGE 1 (FIRST IMAGE): The target architectural floor plan blueprint to render. 100% of the walls, partitions, structural geometry, doors, windows, room boundaries, terrace shapes, and room count MUST come EXCLUSIVELY from IMAGE 1 with exact 1:1 structural trace.`,
     `- IMAGE 2 (SECOND IMAGE): The APPROVED GRAPHIC STYLE MASTER REFERENCE for this real estate promotion. DO NOT copy any room shape, wall position, or apartment layout from IMAGE 2.`,
-    `- STRICT VISUAL REPLICATION OF IMAGE 2: You MUST replicate 100% IDENTICALLY the visual graphic language of IMAGE 2 onto IMAGE 1's geometry: exact wall fill color and line thickness, exact wood/flooring color tone and plank scale/direction, exact bathroom tile color and texture, exact pure white shower tray contrast, exact kitchen counter rendering, exact furniture illustration style (2D flat vector vs 3D depth, line weight, shading, palette, sofa/bed/table styling), lighting, and 100% pure solid white (#FFFFFF / RGB 255,255,255) exterior margins outside the perimeter walls.`,
+    `- VISUAL PRECEDENCE OF IMAGE 2: IMAGE 2 overrides any subtle prose ambiguity. You MUST replicate 100% IDENTICALLY the visual graphic language of IMAGE 2 onto IMAGE 1's geometry: exact wall fill color and line thickness, exact wood/flooring color tone and plank scale/direction, exact bathroom tile color and texture, exact pure white shower tray contrast, exact kitchen counter rendering, exact furniture illustration style (2D flat vector vs 3D depth, line weight, shading, palette, sofa/bed/table styling), camera angle, lighting, and 100% pure solid white (#FFFFFF / RGB 255,255,255) exterior margins outside the perimeter walls.`,
     `- Both IMAGE 2 and your output for IMAGE 1 MUST look as if they were drafted on the exact same page of the exact same real estate sales brochure with zero stylistic drift.`,
     basePrompt.trim()
   ].join(' ');
