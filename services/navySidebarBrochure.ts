@@ -6,6 +6,7 @@
 import { categorizeRoomsForSchedule } from './roomSorter';
 import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { getOrientationInfo } from './orientationHelper';
+import { measurePlanContentBounds, computePlanLayoutInBox } from './planLayoutHelper';
 
 export function drawNavySidebarBrochureCanvas(
   ctx: CanvasRenderingContext2D,
@@ -333,43 +334,30 @@ export function drawNavySidebarBrochureCanvas(
   ctx.roundRect(boxX, boxY, boxW, boxH, 24 * scale);
   ctx.fill();
 
-  // Calcular dimensiones del plano para que esté SIEMPRE 100% contenido dentro del recuadro
+  // Calcular dimensiones del plano centrando el contenido útil real y escalando sin tope en 1.0
   const imgW = img.naturalWidth || img.width;
   const imgH = img.naturalHeight || img.height;
-  const imgAspect = imgW / imgH;
-
-  // Padding de seguridad para que el plano NUNCA toque ni se salga de los bordes del recuadro
   const padBox = 36 * scale;
-  const maxAvailableW = boxW - padBox * 2;
-  const maxAvailableH = boxH - padBox * 2;
+  const contentBounds = measurePlanContentBounds(img);
+  const { drawX, drawY, drawW, drawH } = computePlanLayoutInBox({
+    boxX,
+    boxY,
+    boxW,
+    boxH,
+    padX: padBox,
+    padY: padBox,
+    imgW,
+    imgH,
+    planScale,
+    contentBounds
+  });
 
-  // Ajustar la escala de visualización del plano sin rebasar jamás los límites del recuadro (Hard Clamp)
-  const baseFill = 0.95;
-  const scaleMultiplier = (planScale || 1.0);
-  const factor = Math.min(1.0, Math.max(0.5, (scaleMultiplier / 1.4) * baseFill));
-
-  let drawW = maxAvailableW * factor;
-  let drawH = drawW / imgAspect;
-
-  if (drawH > maxAvailableH * factor) {
-    drawH = maxAvailableH * factor;
-    drawW = drawH * imgAspect;
-  }
-
-  // Clamping absoluto a maxAvailableW y maxAvailableH: NUNCA se saldrá del marco
-  drawW = Math.min(drawW, maxAvailableW);
-  drawH = Math.min(drawH, maxAvailableH);
-
-  const drawX = boxX + (boxW - drawW) / 2;
-  const drawY = boxY + (boxH - drawH) / 2;
-
-  // Recortar dibujo al área del recuadro para garantizar contención 100% estricta
+  // Recortar dibujo y pines al área del recuadro para garantizar contención 100% estricta
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(boxX, boxY, boxW, boxH, 24 * scale);
   ctx.clip();
   ctx.drawImage(img, drawX, drawY, drawW, drawH);
-  ctx.restore();
 
   // 3.1 Pines Azules Numerados sobre el plano
   effectiveRooms.forEach((marker: any, idx: number) => {
@@ -393,6 +381,7 @@ export function drawNavySidebarBrochureCanvas(
     ctx.textBaseline = 'middle';
     ctx.fillText(String(idx + 1), pinX, pinY + 1 * scale);
   });
+  ctx.restore();
 
   // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
   const locRightX = width - 68 * scale;

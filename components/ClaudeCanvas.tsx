@@ -10,6 +10,7 @@ import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
 import { DEFAULT_BUILDING_SKETCH } from '../services/defaultBuildingSketch';
 import { DEFAULT_ENERGY_RATING_LOGO } from '../services/defaultEnergyRatingLogo';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
+import { BrochureScaledPlan } from './canvas/BrochureScaledPlan';
 
 export type CanvasViewMode = 'plano' | 'amueblado' | 'comparar' | 'ficha';
 
@@ -622,34 +623,15 @@ export function ClaudeCanvas({
                             </div>
                           );
                         })()}
-                        <div className="bg-white rounded-2xl p-4 flex items-center justify-center relative flex-1 overflow-hidden">
+                        <div className="bg-white rounded-2xl flex items-center justify-center relative flex-1 min-h-0 overflow-hidden">
                           {activeImage ? (
-                            <div
-                              className="relative flex items-center justify-center transition-transform duration-200 w-full h-full"
-                              style={{
-                                transform: `scale(${Math.min(1.0, ((brochurePlanScale || 1.0) / 1.4) * 0.95)})`,
-                                transformOrigin: "center center"
-                              }}
-                            >
-                              <img
-                                src={`data:${activeImage.mimeType};base64,${activeImage.base64}`}
-                                alt="Plano"
-                                className="object-contain pointer-events-none max-h-[460px] max-w-full"
-                              />
-                              {/* Pines numerados azules */}
-                              {roomMarkers.map((m, idx) => {
-                                if (typeof m.x !== 'number' || typeof m.y !== 'number') return null;
-                                return (
-                                  <div
-                                    key={m.id || idx}
-                                    className="absolute w-5 h-5 rounded-full bg-[#0F2338] text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2 border border-white"
-                                    style={{ left: `${m.x}%`, top: `${m.y}%` }}
-                                  >
-                                    {idx + 1}
-                                  </div>
-                                );
-                              })}
-                            </div>
+                            <BrochureScaledPlan
+                              image={activeImage}
+                              planScale={brochurePlanScale}
+                              roomMarkers={roomMarkers}
+                              padPx={14}
+                              fallbackSize={{ w: 690, h: 490 }}
+                            />
                           ) : (
                             <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>
                           )}
@@ -700,31 +682,17 @@ export function ClaudeCanvas({
                     </div>
 
                     {/* Cuerpo: Columna izquierda plano y Columna derecha datos */}
-                    <div className="grid grid-cols-12 gap-6 items-start">
+                    <div className="grid grid-cols-12 gap-6 items-stretch">
                       {/* Marco redondeado del plano */}
-                      <div className="col-span-7 bg-white border border-slate-400 rounded-xl p-4 flex items-center justify-center relative min-h-[380px] shadow-2xs">
+                      <div className="col-span-7 bg-white border border-slate-400 rounded-xl flex items-center justify-center relative min-h-[400px] shadow-2xs overflow-hidden">
                         {activeImage ? (
-                          <div className="relative flex items-center justify-center w-full h-full">
-                            <img
-                              src={`data:${activeImage.mimeType};base64,${activeImage.base64}`}
-                              alt="Plano"
-                              className="object-contain pointer-events-none transition-transform duration-200"
-                              style={{ maxHeight: `${Math.round(350 * brochurePlanScale)}px`, maxWidth: "100%" }}
-                            />
-                            {/* Pines numerados azules */}
-                            {roomMarkers.map((m, idx) => {
-                              if (typeof m.x !== 'number' || typeof m.y !== 'number') return null;
-                              return (
-                                <div
-                                  key={m.id || idx}
-                                  className="absolute w-5 h-5 rounded-full bg-[#0F2338] text-white flex items-center justify-center text-[10px] font-bold shadow-sm -translate-x-1/2 -translate-y-1/2 border border-white"
-                                  style={{ left: `${m.x}%`, top: `${m.y}%` }}
-                                >
-                                  {idx + 1}
-                                </div>
-                              );
-                            })}
-                          </div>
+                          <BrochureScaledPlan
+                            image={activeImage}
+                            planScale={brochurePlanScale}
+                            roomMarkers={roomMarkers}
+                            padPx={14}
+                            fallbackSize={{ w: 460, h: 400 }}
+                          />
                         ) : (
                           <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>
                         )}

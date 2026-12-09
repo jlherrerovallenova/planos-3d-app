@@ -1,5 +1,6 @@
 import { parseNavyBrochureTitles } from './navyTitleHelper';
 import { getOrientationInfo } from './orientationHelper';
+import { measurePlanContentBounds, computePlanLayoutInBox, getClippedPlanDataUrlForPdf } from './planLayoutHelper';
 import { jsPDF } from 'jspdf';
 import { categorizeRoomsForSchedule } from './roomSorter';
 import { DEFAULT_PROMOTION_LOGO_NAVY } from './defaultPromotionLogo';
@@ -315,39 +316,52 @@ export async function exportNavySidebarBrochurePDF({
 
         const imgNaturalW = img.naturalWidth || img.width || 1920;
         const imgNaturalH = img.naturalHeight || img.height || 1080;
-        const imgAsp = imgNaturalW / imgNaturalH;
-
-        // Padding de seguridad para que jamás desborde el marco
         const padSafety = 6;
-        const maxInnerW = boxW - padSafety * 2;
-        const maxInnerH = boxH - padSafety * 2;
+        const contentBounds = measurePlanContentBounds(img);
+        const { drawX, drawY, drawW, drawH } = computePlanLayoutInBox({
+          boxX,
+          boxY,
+          boxW,
+          boxH,
+          padX: padSafety,
+          padY: padSafety,
+          imgW: imgNaturalW,
+          imgH: imgNaturalH,
+          planScale,
+          contentBounds
+        });
 
-        const baseFill = 0.95;
-        const scaleMultiplier = (planScale || 1.0);
-        const factor = Math.min(1.0, Math.max(0.5, (scaleMultiplier / 1.4) * baseFill));
-
-        let drawW = maxInnerW * factor;
-        let drawH = drawW / imgAsp;
-
-        if (drawH > maxInnerH * factor) {
-          drawH = maxInnerH * factor;
-          drawW = drawH * imgAsp;
+        const pdfPlanImg = getClippedPlanDataUrlForPdf({
+          img,
+          fallbackSrc: imageSrc,
+          drawX,
+          drawY,
+          drawW,
+          drawH,
+          boxX,
+          boxY,
+          boxW,
+          boxH
+        });
+        if (pdfPlanImg) {
+          doc.addImage(
+            pdfPlanImg.src,
+            pdfPlanImg.isPng ? 'PNG' : 'JPEG',
+            pdfPlanImg.x,
+            pdfPlanImg.y,
+            pdfPlanImg.w,
+            pdfPlanImg.h,
+            undefined,
+            'SLOW'
+          );
         }
 
-        drawW = Math.min(drawW, maxInnerW);
-        drawH = Math.min(drawH, maxInnerH);
-
-        const drawX = boxX + (boxW - drawW) / 2;
-        const drawY = boxY + (boxH - drawH) / 2;
-
-        const isPng = imageSrc.startsWith('data:image/png') || !imageSrc.startsWith('data:image/jpeg');
-        doc.addImage(imageSrc, isPng ? 'PNG' : 'JPEG', drawX, drawY, drawW, drawH, undefined, 'SLOW');
-
-        // Pines azules numerados en el PDF
+        // Pines azules numerados en el PDF (contenidos dentro del marco)
         effectiveRooms.forEach((marker: any, idx: number) => {
           if (typeof marker.x !== 'number' || typeof marker.y !== 'number') return;
           const pinX = drawX + (marker.x / 100) * drawW;
           const pinY = drawY + (marker.y / 100) * drawH;
+          if (pinX < boxX || pinX > boxX + boxW || pinY < boxY || pinY > boxY + boxH) return;
           const r = 2.4;
 
           doc.setFillColor(15, 35, 56); // #0F2338 azul marino de la columna lateral

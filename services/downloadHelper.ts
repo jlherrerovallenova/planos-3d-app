@@ -14,6 +14,7 @@ import { DEFAULT_ENERGY_RATING_LOGO } from './defaultEnergyRatingLogo';
 import { POPPINS_REGULAR_BASE64, POPPINS_BOLD_BASE64 } from './poppinsFonts';
 import { drawNavySidebarBrochureCanvas } from './navySidebarBrochure';
 import { exportNavySidebarBrochurePDF } from './navySidebarPdf';
+import { measurePlanContentBounds, computePlanLayoutInBox, getClippedPlanDataUrlForPdf } from './planLayoutHelper';
 import { BrochureTemplate } from '../types';
 
 function sanitizeFilename(filename: string): string {
@@ -390,19 +391,25 @@ async function generateBrochureCanvas({
         drawCanvasRoundedRect(ctx, leftColX, bodyY, leftColW, bodyH, frameRadius);
         ctx.stroke();
 
-        // Imagen del plano amueblado dentro del marco
+        // Imagen del plano amueblado dentro del marco (escalada según planScale y centrada al dibujo)
         const planPad = 28 * scale;
-        const maxPlanW = leftColW - planPad * 2;
-        const maxPlanH = bodyH - planPad * 2;
-        const imgAspect = img.width / img.height;
-        let drawW = maxPlanW;
-        let drawH = drawW / imgAspect;
-        if (drawH > maxPlanH) {
-          drawH = maxPlanH;
-          drawW = drawH * imgAspect;
-        }
-        const drawX = leftColX + planPad + (maxPlanW - drawW) / 2;
-        const drawY = bodyY + planPad + (maxPlanH - drawH) / 2;
+        const contentBounds = measurePlanContentBounds(img);
+        const { drawX, drawY, drawW, drawH } = computePlanLayoutInBox({
+          boxX: leftColX,
+          boxY: bodyY,
+          boxW: leftColW,
+          boxH: bodyH,
+          padX: planPad,
+          padY: planPad,
+          imgW: img.naturalWidth || img.width,
+          imgH: img.naturalHeight || img.height,
+          planScale,
+          contentBounds
+        });
+
+        ctx.save();
+        drawCanvasRoundedRect(ctx, leftColX, bodyY, leftColW, bodyH, frameRadius);
+        ctx.clip();
         ctx.drawImage(img, drawX, drawY, drawW, drawH);
 
         // Marcadores circulares azules numerados sobre el plano
@@ -428,6 +435,7 @@ async function generateBrochureCanvas({
             }
           });
         }
+        ctx.restore();
 
         // 3.2 Columna Derecha (Resumen, Tabla y Totales)
         let curY = bodyY;
@@ -842,21 +850,51 @@ export async function exportCommercialBrochurePDF({
         doc.roundedRect(leftColX, bodyY, leftColW, contentH, 2.5, 2.5, 'S');
 
         const planPad = 5;
-        const maxPlanW = leftColW - planPad * 2;
-        const maxPlanH = contentH - planPad * 2;
         const imgNaturalW = img.naturalWidth || img.width || 1920;
         const imgNaturalH = img.naturalHeight || img.height || 1080;
-        const imgAspect = imgNaturalW / imgNaturalH;
-        let imgW = maxPlanW;
-        let imgH = imgW / imgAspect;
-        if (imgH > maxPlanH) {
-          imgH = maxPlanH;
-          imgW = imgH * imgAspect;
+        const contentBounds = measurePlanContentBounds(img);
+        const {
+          drawX: imgX,
+          drawY: imgY,
+          drawW: imgW,
+          drawH: imgH
+        } = computePlanLayoutInBox({
+          boxX: leftColX,
+          boxY: bodyY,
+          boxW: leftColW,
+          boxH: contentH,
+          padX: planPad,
+          padY: planPad,
+          imgW: imgNaturalW,
+          imgH: imgNaturalH,
+          planScale,
+          contentBounds
+        });
+
+        const pdfPlanImg = getClippedPlanDataUrlForPdf({
+          img,
+          fallbackSrc: effectiveImageSrc,
+          drawX: imgX,
+          drawY: imgY,
+          drawW: imgW,
+          drawH: imgH,
+          boxX: leftColX,
+          boxY: bodyY,
+          boxW: leftColW,
+          boxH: contentH
+        });
+        if (pdfPlanImg) {
+          doc.addImage(
+            pdfPlanImg.src,
+            pdfPlanImg.isPng ? 'PNG' : 'JPEG',
+            pdfPlanImg.x,
+            pdfPlanImg.y,
+            pdfPlanImg.w,
+            pdfPlanImg.h,
+            undefined,
+            'SLOW'
+          );
         }
-        const imgX = leftColX + planPad + (maxPlanW - imgW) / 2;
-        const imgY = bodyY + planPad + (maxPlanH - imgH) / 2;
-        const isPng = effectiveImageSrc.startsWith('data:image/png') || !effectiveImageSrc.startsWith('data:image/jpeg');
-        doc.addImage(effectiveImageSrc, isPng ? 'PNG' : 'JPEG', imgX, imgY, imgW, imgH, undefined, 'SLOW');
 
         if (markers && markers.length > 0) {
           const circleRadius = 2.6;
@@ -864,6 +902,14 @@ export async function exportCommercialBrochurePDF({
             if (typeof m.x === 'number' && typeof m.y === 'number') {
               const markerX = imgX + (m.x / 100) * imgW;
               const markerY = imgY + (m.y / 100) * imgH;
+              if (
+                markerX < leftColX ||
+                markerX > leftColX + leftColW ||
+                markerY < bodyY ||
+                markerY > bodyY + contentH
+              ) {
+                return;
+              }
 
               doc.setFillColor(badgeRgb.r, badgeRgb.g, badgeRgb.b);
               doc.circle(markerX, markerY, circleRadius, 'F');
