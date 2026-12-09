@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Promotion, PromotionPlan } from '../../types';
-import { getPromotions, getPlansByPromotion } from '../../services/promotionService';
+import { getPromotions, getPlansByPromotion, deleteAllPlanRenders } from '../../services/promotionService';
 import { isSupabaseConfigured } from '../../services/supabaseClient';
 
 interface TabAmuebladosProps {
@@ -8,6 +8,7 @@ interface TabAmuebladosProps {
   activePlanId?: string;
   activePromotionId?: string;
   onOpenGallery: () => void;
+  onRenderDeleted?: (planId: string) => void;
   refreshTrigger?: number;
 }
 
@@ -16,12 +17,14 @@ export function TabAmueblados({
   activePlanId,
   activePromotionId,
   onOpenGallery,
+  onRenderDeleted,
   refreshTrigger = 0
 }: TabAmuebladosProps) {
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [selectedPromoId, setSelectedPromoId] = useState<string>(activePromotionId || '');
   const [furnishedPlans, setFurnishedPlans] = useState<PromotionPlan[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [deletingPlanId, setDeletingPlanId] = useState<string | null>(null);
   const [filterPortal, setFilterPortal] = useState<string>('all');
   const [search, setSearch] = useState<string>('');
 
@@ -70,6 +73,28 @@ export function TabAmueblados({
       console.error('Error cargando amueblados:', err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleDeleteStoredRender = async (e: React.MouseEvent, plan: PromotionPlan) => {
+    e.stopPropagation();
+    if (deletingPlanId) return;
+    const rendersCount = Array.isArray(plan.metadata?.renders) ? plan.metadata.renders.length : 1;
+    const msg =
+      rendersCount > 1
+        ? `¿Eliminar los ${rendersCount} renders guardados de "${plan.original_filename}"? El plano base seguirá disponible en la galería.`
+        : `¿Eliminar el render guardado de "${plan.original_filename}"? El plano base seguirá disponible en la galería.`;
+    if (!confirm(msg)) return;
+
+    setDeletingPlanId(plan.id);
+    try {
+      await deleteAllPlanRenders(plan.id);
+      setFurnishedPlans((prev) => prev.filter((p) => p.id !== plan.id));
+      onRenderDeleted?.(plan.id);
+    } catch (err: any) {
+      alert(`Error al borrar el render guardado: ${err?.message || 'Error desconocido'}`);
+    } finally {
+      setDeletingPlanId(null);
     }
   };
 
@@ -253,9 +278,22 @@ export function TabAmueblados({
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         Amueblado IA
                       </span>
-                      <span className="text-blue-600 font-bold group-hover:translate-x-0.5 transition-transform">
-                        Ver ➔
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => handleDeleteStoredRender(e, plan)}
+                          disabled={deletingPlanId === plan.id}
+                          className="p-1 rounded-md text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-50"
+                          title="Borrar render(s) guardado(s) de este plano"
+                        >
+                          <span className="material-symbols-outlined text-[15px]">
+                            {deletingPlanId === plan.id ? 'progress_activity' : 'delete'}
+                          </span>
+                        </button>
+                        <span className="text-blue-600 font-bold group-hover:translate-x-0.5 transition-transform">
+                          Ver ➔
+                        </span>
+                      </div>
                     </div>
                   </div>
                 </div>

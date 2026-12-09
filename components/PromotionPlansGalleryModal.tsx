@@ -4,6 +4,8 @@ import {
   getPromotions,
   getPlansByPromotion,
   deletePlan,
+  deleteAllPlanRenders,
+  deleteBulkPlanRenders,
   fetchPlanFileAsObject,
   updatePlanLocationAndOrientation,
   fetchLocationPlanDataUrl
@@ -18,6 +20,7 @@ interface PromotionPlansGalleryModalProps {
   onOpenBatchUpload: () => void;
   onOpenBatchFurnish?: (plans: PromotionPlan[]) => void;
   onPlanUpdated?: (updatedPlan: PromotionPlan) => void;
+  onRendersDeleted?: (deletedPlanIds: string[]) => void;
   activePromotionId?: string;
 }
 
@@ -28,6 +31,7 @@ export function PromotionPlansGalleryModal({
   onOpenBatchUpload,
   onOpenBatchFurnish,
   onPlanUpdated,
+  onRendersDeleted,
   activePromotionId
 }: PromotionPlansGalleryModalProps) {
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -41,6 +45,8 @@ export function PromotionPlansGalleryModal({
   const [onlyFurnishedFilter, setOnlyFurnishedFilter] = useState<boolean>(false);
   const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false);
   const [selectedPlanIds, setSelectedPlanIds] = useState<Set<string>>(new Set());
+  const [deletingRendersPlanId, setDeletingRendersPlanId] = useState<string | null>(null);
+  const [isDeletingBulkRenders, setIsDeletingBulkRenders] = useState<boolean>(false);
 
   // Estado del editor individual de Ubicación (PDF planta con sombra) + Orientación
   const [editingPlan, setEditingPlan] = useState<PromotionPlan | null>(null);
@@ -171,6 +177,78 @@ export function PromotionPlansGalleryModal({
       setPlans(prev => prev.filter(p => p.id !== plan.id));
     } catch (err: any) {
       alert(`Error al eliminar plano: ${err.message || 'Error'}`);
+    }
+  };
+
+  const clearRendersInLocalPlans = (targetIds: Set<string>) => {
+    setPlans(prev =>
+      prev.map(p => {
+        if (!targetIds.has(p.id)) return p;
+        const cleanedMeta: Record<string, any> = { ...(p.metadata || {}), hasRender: false };
+        delete cleanedMeta.renderUrl;
+        delete cleanedMeta.renderFilePath;
+        delete cleanedMeta.renders;
+        delete cleanedMeta.renderedAt;
+        return { ...p, metadata: cleanedMeta };
+      })
+    );
+  };
+
+  const handleDeletePlanRenders = async (e: React.MouseEvent, plan: PromotionPlan) => {
+    e.stopPropagation();
+    if (deletingRendersPlanId) return;
+    const rendersCount = Array.isArray(plan.metadata?.renders) ? plan.metadata.renders.length : 1;
+    const msg =
+      rendersCount > 1
+        ? `¿Borrar los ${rendersCount} renders almacenados de "${plan.original_filename}"? El plano base se mantendrá.`
+        : `¿Borrar el render almacenado de "${plan.original_filename}"? El plano base se mantendrá.`;
+    if (!confirm(msg)) return;
+
+    setDeletingRendersPlanId(plan.id);
+    try {
+      await deleteAllPlanRenders(plan.id);
+      clearRendersInLocalPlans(new Set([plan.id]));
+      onRendersDeleted?.([plan.id]);
+    } catch (err: any) {
+      alert(`Error al borrar render(s): ${err.message || 'Error desconocido'}`);
+    } finally {
+      setDeletingRendersPlanId(null);
+    }
+  };
+
+  const selectedFurnishedPlanIds = plans
+    .filter(
+      p =>
+        selectedPlanIds.has(p.id) &&
+        (Boolean(p.metadata?.renderUrl) || (Array.isArray(p.metadata?.renders) && p.metadata.renders.length > 0))
+    )
+    .map(p => p.id);
+
+  const handleDeleteSelectedRenders = async () => {
+    if (selectedFurnishedPlanIds.length === 0 || isDeletingBulkRenders) return;
+    if (
+      !confirm(
+        `¿Borrar los renders almacenados de ${selectedFurnishedPlanIds.length} plano(s) seleccionado(s)? Los planos base se conservarán.`
+      )
+    ) {
+      return;
+    }
+
+    setIsDeletingBulkRenders(true);
+    try {
+      const { deletedPlanIds, failedCount } = await deleteBulkPlanRenders(selectedFurnishedPlanIds);
+      if (deletedPlanIds.length > 0) {
+        clearRendersInLocalPlans(new Set(deletedPlanIds));
+        onRendersDeleted?.(deletedPlanIds);
+      }
+      setSelectedPlanIds(new Set());
+      if (failedCount > 0) {
+        alert(`Se borraron renders de ${deletedPlanIds.length} planos, pero fallaron ${failedCount}.`);
+      }
+    } catch (err: any) {
+      alert(`Error al borrar renders seleccionados: ${err.message || 'Error'}`);
+    } finally {
+      setIsDeletingBulkRenders(false);
     }
   };
 
@@ -498,18 +576,39 @@ export function PromotionPlansGalleryModal({
               </button>
             </div>
 
-            <button
-              onClick={handleLaunchBatchFurnish}
-              disabled={selectedPlanIds.size === 0}
-              className={`px-4 py-1.5 rounded-xl font-bold flex items-center gap-2 shadow-xs transition-all cursor-pointer ${
-                selectedPlanIds.size > 0
-                  ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20 hover:scale-[1.02]'
-                  : 'bg-stone-200 text-stone-400 cursor-not-allowed'
-              }`}
-            >
-              <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-              <span>Amueblar {selectedPlanIds.size} seleccionados con IA</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {selectedFurnishedPlanIds.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleDeleteSelectedRenders}
+                  disabled={isDeletingBulkRenders}
+                  className="px-3.5 py-1.5 rounded-xl font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white"
+                  title="Eliminar únicamente los renders generados de los planos seleccionados"
+                >
+                  <span className="material-symbols-outlined text-[16px]">
+                    {isDeletingBulkRenders ? 'progress_activity' : 'layers_clear'}
+                  </span>
+                  <span>
+                    {isDeletingBulkRenders
+                      ? 'Borrando...'
+                      : `Borrar renders (${selectedFurnishedPlanIds.length})`}
+                  </span>
+                </button>
+              )}
+
+              <button
+                onClick={handleLaunchBatchFurnish}
+                disabled={selectedPlanIds.size === 0 || isDeletingBulkRenders}
+                className={`px-4 py-1.5 rounded-xl font-bold flex items-center gap-2 shadow-xs transition-all cursor-pointer ${
+                  selectedPlanIds.size > 0
+                    ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-amber-600/20 hover:scale-[1.02]'
+                    : 'bg-stone-200 text-stone-400 cursor-not-allowed'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
+                <span>Amueblar {selectedPlanIds.size} seleccionados con IA</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -649,18 +748,34 @@ export function PromotionPlansGalleryModal({
                         )}
                       </div>
 
-                      {/* Botón borrar (solo si no está en modo selección) */}
+                      {/* Botones de borrado (render guardado vs plano completo) cuando no está en selección múltiple */}
                       {!isSelectionMode && (
-                        <button
-                          type="button"
-                          onClick={e => handleDeletePlan(e, plan)}
-                          className="absolute top-2 right-2 p-1.5 rounded-lg bg-white/90 hover:bg-rose-600 text-slate-500 hover:text-white border border-stone-200 shadow-xs transition-colors opacity-0 group-hover:opacity-100"
-                          title="Eliminar plano"
-                        >
-                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                          </svg>
-                        </button>
+                        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          {(Boolean(plan.metadata?.renderUrl) ||
+                            (Array.isArray(plan.metadata?.renders) && plan.metadata.renders.length > 0)) && (
+                            <button
+                              type="button"
+                              onClick={e => handleDeletePlanRenders(e, plan)}
+                              disabled={deletingRendersPlanId === plan.id}
+                              className="p-1.5 rounded-lg bg-white/95 hover:bg-amber-600 text-amber-700 hover:text-white border border-amber-200 shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                              title="Borrar solo render(s) guardado(s) (conserva el plano base)"
+                            >
+                              <span className="material-symbols-outlined text-[14px] block leading-none">
+                                {deletingRendersPlanId === plan.id ? 'progress_activity' : 'layers_clear'}
+                              </span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={e => handleDeletePlan(e, plan)}
+                            className="p-1.5 rounded-lg bg-white/95 hover:bg-rose-600 text-slate-500 hover:text-white border border-stone-200 shadow-xs transition-colors cursor-pointer"
+                            title="Eliminar plano completo de la promoción"
+                          >
+                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                          </button>
+                        </div>
                       )}
 
                       {/* Indicador de carga al hacer clic */}

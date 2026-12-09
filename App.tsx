@@ -44,6 +44,7 @@ import { InteriorSceneModal } from './components/InteriorSceneModal';
 import { BatchUploadModal } from './components/BatchUploadModal';
 import { PromotionPlansGalleryModal } from './components/PromotionPlansGalleryModal';
 import { BatchFurnishModal, BatchRenderResultItem } from './components/BatchFurnishModal';
+import { SavedRendersModal, SavedRenderVersionItem } from './components/SavedRendersModal';
 import { AuthModal } from './components/AuthModal';
 import { isSupabaseConfigured, supabase } from './services/supabaseClient';
 import {
@@ -53,7 +54,8 @@ import {
   fetchRenderBlob,
   getPlanById,
   fetchLocationPlanDataUrl,
-  updatePlanLocationAndOrientation
+  updatePlanLocationAndOrientation,
+  deleteMultipleRendersFromPlan
 } from './services/promotionService';
 import { convertLocationPlanBlobToDataUrl } from './services/orientationHelper';
 
@@ -270,6 +272,9 @@ function App() {
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
   const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>>([]);
+  const [selectedSavedRenderUrl, setSelectedSavedRenderUrl] = useState<string>('');
+  const [isDeletingSavedRender, setIsDeletingSavedRender] = useState<boolean>(false);
+  const [isSavedRendersModalOpen, setIsSavedRendersModalOpen] = useState<boolean>(false);
   const [locationPlanSrc, setLocationPlanSrc] = useState<string | null>(null);
   const [isLoadingLocationPlan, setIsLoadingLocationPlan] = useState<boolean>(false);
   const [cloudRefreshTrigger, setCloudRefreshTrigger] = useState<number>(0);
@@ -950,6 +955,7 @@ function App() {
         }]
       : [];
     setActivePlanRenders(savedRendersList);
+    setSelectedSavedRenderUrl(savedMeta.renderUrl || savedRendersList[0]?.url || '');
 
     const effectiveRenderUrl: string | undefined = savedMeta.renderUrl || savedRendersList[0]?.url;
     const effectiveRenderPath: string | undefined = savedMeta.renderFilePath || savedRendersList[0]?.filePath;
@@ -992,6 +998,7 @@ function App() {
   };
 
   const handleSelectSavedRender = async (renderUrl: string) => {
+    setSelectedSavedRenderUrl(renderUrl);
     const seq = planSelectionSeqRef.current;
     const matched = activePlanRenders.find((r) => r.url === renderUrl);
     try {
@@ -1010,6 +1017,81 @@ function App() {
     } catch (err) {
       console.warn('Error cargando render seleccionado:', err);
     }
+  };
+
+  const handleCloudRendersCleared = (deletedPlanIds: string[]) => {
+    if (activePlanId && deletedPlanIds.includes(activePlanId)) {
+      setActivePlanRenders([]);
+      setSelectedSavedRenderUrl('');
+      setRenderedResult(null);
+      setCanvasViewMode('plano');
+    }
+    setCloudRefreshTrigger((t) => t + 1);
+  };
+
+  const applyDeleteSavedVersions = async (targets: SavedRenderVersionItem[]) => {
+    if (!activePlanId || targets.length === 0 || isDeletingSavedRender) return;
+
+    const currentActiveUrl = selectedSavedRenderUrl || activePlanRenders[0]?.url || '';
+    const isDeletingCurrentActive = targets.some((t) => t.url === currentActiveUrl);
+
+    setIsDeletingSavedRender(true);
+    try {
+      const { remainingRenders } = await deleteMultipleRendersFromPlan(activePlanId, targets);
+      setActivePlanRenders(remainingRenders);
+      setCloudRefreshTrigger((t) => t + 1);
+
+      if (remainingRenders.length > 0) {
+        const stillExists =
+          !isDeletingCurrentActive && remainingRenders.some((r) => r.url === currentActiveUrl);
+        if (!stillExists) {
+          const nextUrl = remainingRenders[0].url;
+          setSelectedSavedRenderUrl(nextUrl);
+          try {
+            const blob = await fetchRenderBlob(nextUrl, remainingRenders[0].filePath);
+            const dataUrl = await readBlobAsDataUrl(blob);
+            const { cleanBase64, mimeType } = cleanBase64Data(dataUrl);
+            const normalized = await normalizeRenderBackgroundToWhite(cleanBase64, blob.type || mimeType || 'image/png');
+            setRenderedResult(normalized);
+          } catch {
+            setRenderedResult(null);
+            setCanvasViewMode('plano');
+          }
+        }
+      } else {
+        setSelectedSavedRenderUrl('');
+        setRenderedResult(null);
+        setCanvasViewMode('plano');
+        setIsSavedRendersModalOpen(false);
+      }
+
+      setCloudSaveMessage(
+        targets.length > 1
+          ? `${targets.length} renders almacenados eliminados correctamente.`
+          : 'Render almacenado eliminado correctamente.'
+      );
+      setTimeout(() => setCloudSaveMessage(null), 3000);
+    } catch (err: any) {
+      console.error('Error eliminando render(s) guardado(s):', err);
+      alert(`Error al eliminar el render guardado: ${err?.message || 'Error desconocido'}`);
+    } finally {
+      setIsDeletingSavedRender(false);
+    }
+  };
+
+  const handleDeleteActiveSavedRender = async () => {
+    if (!activePlanId || activePlanRenders.length === 0 || isDeletingSavedRender) return;
+    const targetUrl = selectedSavedRenderUrl || activePlanRenders[0]?.url;
+    const target = activePlanRenders.find((r) => r.url === targetUrl) || activePlanRenders[0];
+    if (!target) return;
+
+    const versionIdx = activePlanRenders.findIndex((r) => r.url === target.url);
+    const versionLabel = versionIdx >= 0 ? `Versión ${activePlanRenders.length - versionIdx}` : 'este render';
+    if (!confirm(`¿Eliminar ${versionLabel} almacenado en Supabase? Esta acción no se puede deshacer.`)) {
+      return;
+    }
+
+    await applyDeleteSavedVersions([target]);
   };
 
   // Amueblamiento masivo de planos seleccionados (pipeline determinista de 3 fases)
@@ -1262,13 +1344,16 @@ function App() {
         roomMarkers: config.roomMarkers,
         config
       });
+      const effectiveDisplayUrl = saveRes.signedRenderUrl || saveRes.renderUrl;
       const newEntry = {
         id: `render_${Date.now()}`,
-        url: saveRes.renderUrl,
+        url: effectiveDisplayUrl,
+        filePath: saveRes.renderFilePath,
         createdAt: new Date().toISOString(),
         style: config.interiorStyle || 'Contemporáneo'
       };
       setActivePlanRenders((prev) => [newEntry, ...prev]);
+      setSelectedSavedRenderUrl(effectiveDisplayUrl);
       setCloudRefreshTrigger((t) => t + 1);
       setCloudSaveMessage('¡Plano amueblado guardado con éxito en la promoción!');
       setTimeout(() => setCloudSaveMessage(null), 3500);
@@ -2317,12 +2402,13 @@ function App() {
             </button>
           )}
 
-          {/* Selector de versiones amuebladas guardadas */}
-          {activePlanRenders.length > 1 && (
+          {/* Selector de versiones amuebladas guardadas + botón borrar y gestor */}
+          {activePlanRenders.length >= 1 && (
             <div className="flex items-center gap-1 bg-amber-50 border border-amber-200/80 rounded-xl px-2 py-1 text-xs">
               <span className="material-symbols-outlined text-[16px] text-amber-700">photo_library</span>
               <span className="font-semibold text-amber-900 hidden sm:inline">Renders:</span>
               <select
+                value={selectedSavedRenderUrl || activePlanRenders[0]?.url || ''}
                 onChange={(e) => handleSelectSavedRender(e.target.value)}
                 className="bg-transparent text-amber-900 font-bold text-xs focus:outline-none cursor-pointer"
               >
@@ -2332,6 +2418,26 @@ function App() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={() => setIsSavedRendersModalOpen(true)}
+                className="ml-0.5 px-1.5 py-0.5 rounded-lg text-amber-800 hover:text-amber-950 hover:bg-amber-200/70 transition cursor-pointer flex items-center gap-1 font-semibold"
+                title="Ver miniaturas y gestionar versiones guardadas"
+              >
+                <span className="material-symbols-outlined text-[14px]">grid_view</span>
+                <span className="hidden md:inline">Gestionar</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteActiveSavedRender}
+                disabled={isDeletingSavedRender}
+                className="p-0.5 rounded text-amber-700 hover:text-rose-600 hover:bg-rose-100/80 transition cursor-pointer disabled:opacity-40"
+                title="Eliminar esta versión guardada de la nube"
+              >
+                <span className="material-symbols-outlined text-[15px] block">
+                  {isDeletingSavedRender ? 'progress_activity' : 'delete'}
+                </span>
+              </button>
             </div>
           )}
 
@@ -2403,6 +2509,7 @@ function App() {
               activePlanId={activePlanId}
               activePromotionId={activePromotionId}
               refreshTrigger={cloudRefreshTrigger}
+              onRenderDeleted={(deletedId) => handleCloudRendersCleared([deletedId])}
               onSelectPlan={async (plan, promoName) => {
                 const seq = ++planSelectionSeqRef.current;
                 try {
@@ -2855,6 +2962,7 @@ function App() {
           setIsBatchUploadOpen(true);
         }}
         onOpenBatchFurnish={handleOpenBatchFurnish}
+        onRendersDeleted={handleCloudRendersCleared}
       />
       <BatchFurnishModal
         isOpen={isBatchFurnishOpen}
@@ -2874,6 +2982,16 @@ function App() {
         failedItems={batchFailedItems}
         batchError={batchError}
         onDownloadZip={handleDownloadBatchZip}
+      />
+      <SavedRendersModal
+        isOpen={isSavedRendersModalOpen}
+        onClose={() => setIsSavedRendersModalOpen(false)}
+        planTitle={projectTitle || 'Plano activo'}
+        renders={activePlanRenders}
+        activeRenderUrl={selectedSavedRenderUrl || activePlanRenders[0]?.url || ''}
+        onSelectRender={handleSelectSavedRender}
+        onDeleteVersions={applyDeleteSavedVersions}
+        isDeleting={isDeletingSavedRender}
       />
     </div>
   );

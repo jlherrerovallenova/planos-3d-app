@@ -84,12 +84,48 @@ async function deletePromotion(promotionId: string): Promise<void> {
 function extractStoragePathFromUrl(url?: string, explicitPath?: string): string | null {
   if (explicitPath) return explicitPath;
   if (!url) return null;
-  const marker = `/object/public/${BUCKET_NAME}/`;
-  const idx = url.indexOf(marker);
-  if (idx !== -1) {
-    return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+  for (const kind of ['public', 'sign']) {
+    const marker = `/object/${kind}/${BUCKET_NAME}/`;
+    const idx = url.indexOf(marker);
+    if (idx !== -1) {
+      return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+    }
   }
   return null;
+}
+
+async function signRenderEntries(
+  entries: Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>
+): Promise<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>> {
+  if (!supabase || entries.length === 0) return entries;
+  const pathsSet = new Set<string>();
+  for (const r of entries) {
+    const p = extractStoragePathFromUrl(r.url, r.filePath);
+    if (p) pathsSet.add(p);
+  }
+  const paths = Array.from(pathsSet);
+  if (paths.length === 0) return entries;
+
+  try {
+    const signedMap = new Map<string, string>();
+    for (let i = 0; i < paths.length; i += 100) {
+      const chunk = paths.slice(i, i + 100);
+      const { data: signedList, error } = await supabase.storage.from(BUCKET_NAME).createSignedUrls(chunk, 3600);
+      if (!error && Array.isArray(signedList)) {
+        for (const entry of signedList) {
+          if (entry.path && entry.signedUrl) signedMap.set(entry.path, entry.signedUrl);
+        }
+      }
+    }
+    if (signedMap.size === 0) return entries;
+    return entries.map((r) => {
+      const p = extractStoragePathFromUrl(r.url, r.filePath);
+      const signedUrl = p ? signedMap.get(p) : undefined;
+      return signedUrl ? { ...r, filePath: r.filePath || p || undefined, url: signedUrl } : r;
+    });
+  } catch {
+    return entries;
+  }
 }
 
 /**
@@ -189,7 +225,39 @@ export async function getPlanById(planId: string): Promise<PromotionPlan | null>
     console.warn('Error refrescando plano desde Supabase:', error);
     return null;
   }
-  return data || null;
+  if (!data) return null;
+
+  const meta = data.metadata || {};
+  if (Array.isArray(meta.renders) && meta.renders.length > 0) {
+    const signedRenders = await signRenderEntries(meta.renders);
+    return {
+      ...data,
+      metadata: {
+        ...meta,
+        renderUrl: signedRenders[0]?.url || meta.renderUrl,
+        renders: signedRenders
+      }
+    };
+  }
+  if (meta.renderUrl) {
+    const signedSingle = await signRenderEntries([
+      {
+        id: 'render_1',
+        url: meta.renderUrl,
+        filePath: meta.renderFilePath,
+        createdAt: meta.renderedAt || new Date().toISOString()
+      }
+    ]);
+    return {
+      ...data,
+      metadata: {
+        ...meta,
+        renderUrl: signedSingle[0]?.url || meta.renderUrl
+      }
+    };
+  }
+
+  return data;
 }
 
 function sanitizeConfigForMetadata(rawConfig: any): any {
@@ -290,15 +358,43 @@ async function createPlanRecord(planData: {
 }
 
 /**
- * Elimina un plano individual de la base de datos y de Storage.
+ * Elimina un plano individual de la base de datos y todos sus archivos asociados en Storage.
  */
 export async function deletePlan(planId: string, filePath: string): Promise<void> {
   if (!supabase) return;
 
+  const pathsToRemove = new Set<string>();
+  if (filePath) pathsToRemove.add(filePath);
+
   try {
-    await supabase.storage.from(BUCKET_NAME).remove([filePath]);
-  } catch (err) {
-    console.warn('No se pudo borrar archivo físico de storage:', err);
+    const { data: currentPlan } = await supabase
+      .from('plans')
+      .select('location_plan_file_path, metadata')
+      .eq('id', planId)
+      .maybeSingle();
+
+    if (currentPlan?.location_plan_file_path) {
+      pathsToRemove.add(currentPlan.location_plan_file_path);
+    }
+    const meta = currentPlan?.metadata || {};
+    const mainRenderPath = extractStoragePathFromUrl(meta.renderUrl, meta.renderFilePath);
+    if (mainRenderPath) pathsToRemove.add(mainRenderPath);
+    if (Array.isArray(meta.renders)) {
+      for (const r of meta.renders) {
+        const rp = extractStoragePathFromUrl(r?.url, r?.filePath);
+        if (rp) pathsToRemove.add(rp);
+      }
+    }
+  } catch (lookupErr) {
+    console.warn('No se pudieron listar archivos asociados al plano antes de borrar:', lookupErr);
+  }
+
+  if (pathsToRemove.size > 0) {
+    try {
+      await supabase.storage.from(BUCKET_NAME).remove(Array.from(pathsToRemove));
+    } catch (err) {
+      console.warn('No se pudo borrar archivo físico de storage:', err);
+    }
   }
 
   const { error } = await supabase
@@ -310,6 +406,207 @@ export async function deletePlan(planId: string, filePath: string): Promise<void
     console.error('Error al eliminar registro de plano:', error);
     throw error;
   }
+}
+
+/**
+ * Elimina TODOS los renders almacenados de un plano (Storage + metadata),
+ * conservando intacto el plano base y sus estancias en Supabase.
+ */
+export async function deleteAllPlanRenders(planId: string): Promise<PromotionPlan | null> {
+  if (!supabase) throw new Error('Supabase no está configurado');
+
+  const { data: currentPlan, error: fetchError } = await supabase
+    .from('plans')
+    .select('*')
+    .eq('id', planId)
+    .single();
+
+  if (fetchError) {
+    console.error('Error obteniendo plano para borrar renders:', fetchError);
+    throw fetchError;
+  }
+
+  const existingMeta = currentPlan?.metadata || {};
+  const pathsToRemove = new Set<string>();
+  const mainRenderPath = extractStoragePathFromUrl(existingMeta.renderUrl, existingMeta.renderFilePath);
+  if (mainRenderPath) pathsToRemove.add(mainRenderPath);
+
+  if (Array.isArray(existingMeta.renders)) {
+    for (const r of existingMeta.renders) {
+      const rp = extractStoragePathFromUrl(r?.url, r?.filePath);
+      if (rp) pathsToRemove.add(rp);
+    }
+  }
+
+  if (pathsToRemove.size > 0) {
+    try {
+      await supabase.storage.from(BUCKET_NAME).remove(Array.from(pathsToRemove));
+    } catch (storageErr) {
+      console.warn('Advertencia borrando renders en Storage:', storageErr);
+    }
+  }
+
+  const newMeta: Record<string, any> = { ...existingMeta, hasRender: false };
+  delete newMeta.renderUrl;
+  delete newMeta.renderFilePath;
+  delete newMeta.renders;
+  delete newMeta.renderedAt;
+
+  const { data: updatedPlan, error: updateError } = await supabase
+    .from('plans')
+    .update({ metadata: newMeta })
+    .eq('id', planId)
+    .select('*')
+    .maybeSingle();
+
+  if (updateError) {
+    console.error('Error limpiando metadatos de renders:', updateError);
+    throw updateError;
+  }
+  if (!updatedPlan) {
+    throw new Error('Supabase no permitió actualizar el plano. Revisa las políticas RLS.');
+  }
+
+  return updatedPlan;
+}
+
+/**
+ * Elimina una o varias versiones renderizadas almacenadas de un plano.
+ * Si quedan otras versiones, promueve la siguiente como render principal.
+ */
+export async function deleteMultipleRendersFromPlan(
+  planId: string,
+  targets: Array<{ id?: string; url: string; filePath?: string }>
+): Promise<{
+  updatedPlan: PromotionPlan | null;
+  remainingRenders: Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>;
+}> {
+  if (!supabase) throw new Error('Supabase no está configurado');
+  if (targets.length === 0) {
+    const current = await getPlanById(planId);
+    const list = Array.isArray(current?.metadata?.renders) ? current!.metadata.renders : [];
+    return { updatedPlan: current, remainingRenders: list };
+  }
+
+  const { data: currentPlan, error: fetchError } = await supabase
+    .from('plans')
+    .select('*')
+    .eq('id', planId)
+    .single();
+
+  if (fetchError) {
+    console.error('Error obteniendo plano para borrar versión de render:', fetchError);
+    throw fetchError;
+  }
+
+  const existingMeta = currentPlan?.metadata || {};
+  const pathsToRemove = new Set<string>();
+  const targetIds = new Set<string>();
+  const targetUrls = new Set<string>();
+
+  for (const t of targets) {
+    const p = extractStoragePathFromUrl(t.url, t.filePath);
+    if (p) pathsToRemove.add(p);
+    if (t.id) targetIds.add(t.id);
+    if (t.url) targetUrls.add(t.url);
+  }
+
+  if (pathsToRemove.size > 0) {
+    try {
+      await supabase.storage.from(BUCKET_NAME).remove(Array.from(pathsToRemove));
+    } catch (storageErr) {
+      console.warn('Advertencia borrando render(s) en Storage:', storageErr);
+    }
+  }
+
+  const currentRenders: Array<any> = Array.isArray(existingMeta.renders)
+    ? existingMeta.renders
+    : existingMeta.renderUrl
+    ? [
+        {
+          id: 'render_1',
+          url: existingMeta.renderUrl,
+          filePath: existingMeta.renderFilePath,
+          createdAt: existingMeta.renderedAt || new Date().toISOString()
+        }
+      ]
+    : [];
+
+  const remainingRaw = currentRenders.filter((r) => {
+    const rPath = extractStoragePathFromUrl(r?.url, r?.filePath);
+    if (rPath && pathsToRemove.has(rPath)) return false;
+    if (r?.id && targetIds.has(r.id)) return false;
+    if (r?.url && targetUrls.has(r.url)) return false;
+    return true;
+  });
+
+  const newMeta: Record<string, any> = { ...existingMeta };
+  if (remainingRaw.length > 0) {
+    newMeta.hasRender = true;
+    newMeta.renderUrl = remainingRaw[0].url;
+    newMeta.renderFilePath = remainingRaw[0].filePath;
+    newMeta.renderedAt = remainingRaw[0].createdAt || new Date().toISOString();
+    newMeta.renders = remainingRaw;
+  } else {
+    newMeta.hasRender = false;
+    delete newMeta.renderUrl;
+    delete newMeta.renderFilePath;
+    delete newMeta.renders;
+    delete newMeta.renderedAt;
+  }
+
+  const { data: updatedPlan, error: updateError } = await supabase
+    .from('plans')
+    .update({ metadata: newMeta })
+    .eq('id', planId)
+    .select('*')
+    .maybeSingle();
+
+  if (updateError) {
+    console.error('Error actualizando renders tras borrado:', updateError);
+    throw updateError;
+  }
+  if (!updatedPlan) {
+    throw new Error('Supabase no permitió actualizar el plano. Revisa las políticas RLS.');
+  }
+
+  const remainingRenders = await signRenderEntries(remainingRaw);
+  return { updatedPlan, remainingRenders };
+}
+
+/**
+ * Elimina una única versión renderizada almacenada de un plano.
+ */
+export async function deleteSinglePlanRender(
+  planId: string,
+  target: { id?: string; url: string; filePath?: string }
+): Promise<{
+  updatedPlan: PromotionPlan | null;
+  remainingRenders: Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>;
+}> {
+  return deleteMultipleRendersFromPlan(planId, [target]);
+}
+
+/**
+ * Elimina en lote todos los renders almacenados de múltiples planos seleccionados.
+ */
+export async function deleteBulkPlanRenders(
+  planIds: string[]
+): Promise<{ deletedPlanIds: string[]; failedCount: number }> {
+  const deletedPlanIds: string[] = [];
+  let failedCount = 0;
+
+  for (const id of planIds) {
+    try {
+      await deleteAllPlanRenders(id);
+      deletedPlanIds.push(id);
+    } catch (err) {
+      console.error(`Error borrando renders del plano ${id}:`, err);
+      failedCount++;
+    }
+  }
+
+  return { deletedPlanIds, failedCount };
 }
 
 /**
@@ -431,7 +728,7 @@ export async function saveRenderToPlan({
   mimeType?: string;
   roomMarkers?: any[];
   config?: any;
-}): Promise<{ renderUrl: string }> {
+}): Promise<{ renderUrl: string; renderFilePath: string; signedRenderUrl?: string }> {
   if (!supabase) throw new Error('Supabase no está configurado');
 
   // Convertir base64 a Blob
@@ -516,7 +813,12 @@ export async function saveRenderToPlan({
     throw new Error('Supabase no permitió actualizar el plano (0 filas modificadas). Revisa las políticas RLS de UPDATE en la tabla plans.');
   }
 
-  return { renderUrl };
+  const [signedEntry] = await signRenderEntries([newRenderEntry]);
+  return {
+    renderUrl,
+    renderFilePath,
+    signedRenderUrl: signedEntry?.url || renderUrl
+  };
 }
 
 /**
