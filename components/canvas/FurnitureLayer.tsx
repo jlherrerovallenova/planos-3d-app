@@ -141,6 +141,7 @@ export function FurnitureLayer({
               transformOrigin: 'center center'
             }}
             onPointerDown={(e) => handlePointerDownItem(e, item)}
+            onClick={(e) => e.stopPropagation()}
             className={`absolute pointer-events-auto cursor-grab active:cursor-grabbing transition-shadow group ${
               isSelected
                 ? 'ring-2 ring-blue-600 ring-offset-2 ring-offset-white shadow-2xl z-50'

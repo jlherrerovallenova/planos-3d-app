@@ -269,6 +269,7 @@ function App() {
   // 5. Historial y Modales
   const [history, setHistory] = useState<RenderHistoryItem[]>([]);
   const [currentVersionNumber, setCurrentVersionNumber] = useState<number>(1);
+  const [activeCloudRenderConfig, setActiveCloudRenderConfig] = useState<RenderConfig | null>(null);
   const [isIntroOpen, setIsIntroOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -289,7 +290,7 @@ function App() {
   const [activePlanId, setActivePlanId] = useState<string>('');
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
-  const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string }>>([]);
+  const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string; config?: RenderConfig }>>([]);
   const [selectedSavedRenderUrl, setSelectedSavedRenderUrl] = useState<string>('');
   const [isDeletingSavedRender, setIsDeletingSavedRender] = useState<boolean>(false);
   const [isSavedRendersModalOpen, setIsSavedRendersModalOpen] = useState<boolean>(false);
@@ -976,7 +977,10 @@ function App() {
         }]
       : [];
     setActivePlanRenders(savedRendersList);
-    setSelectedSavedRenderUrl(savedMeta.renderUrl || savedRendersList[0]?.url || '');
+    const initialRenderUrl = savedMeta.renderUrl || savedRendersList[0]?.url || '';
+    setSelectedSavedRenderUrl(initialRenderUrl);
+    const initialRenderEntry = savedRendersList.find((r: any) => r.url === initialRenderUrl) || savedRendersList[0];
+    setActiveCloudRenderConfig(initialRenderEntry?.config ? normalizeCalidadesModeConfig(initialRenderEntry.config) : null);
 
     const effectiveRenderUrl: string | undefined = savedMeta.renderUrl || savedRendersList[0]?.url;
     const effectiveRenderPath: string | undefined = savedMeta.renderFilePath || savedRendersList[0]?.filePath;
@@ -1022,6 +1026,7 @@ function App() {
     setSelectedSavedRenderUrl(renderUrl);
     const seq = planSelectionSeqRef.current;
     const matched = activePlanRenders.find((r) => r.url === renderUrl);
+    setActiveCloudRenderConfig(matched?.config ? normalizeCalidadesModeConfig(matched.config) : null);
     try {
       const blob = await fetchRenderBlob(renderUrl, matched?.filePath);
       if (planSelectionSeqRef.current !== seq) return;
@@ -1698,19 +1703,25 @@ function App() {
             genRes.mimeType || mimeType
           );
           setRenderedResult(result);
+          setActiveCloudRenderConfig(null);
 
+          const nextRenderVersion =
+            history.length > 0
+              ? Math.max(...history.map((h) => h.versionNumber || 0), history.length) + 1
+              : 1;
+          const snapshotConfig = normalizeCalidadesModeConfig({ ...config });
           const historyItem: RenderHistoryItem = {
             id: `render_${Date.now()}`,
             mediaId: genRes.mediaId || '',
             base64: result.base64,
             mimeType: result.mimeType,
             prompt: currentPrompt,
-            config: { ...config },
+            config: snapshotConfig,
             timestamp: Date.now(),
-            versionNumber: 1,
+            versionNumber: nextRenderVersion,
             appliedInstruction: 'Render inicial'
           };
-          setCurrentVersionNumber(1);
+          setCurrentVersionNumber(nextRenderVersion);
           setHistory((prev) => [historyItem, ...prev].slice(0, 15));
           setGenerationSuccessMessage('¡Render 3D generado con éxito!');
           setIsGenerating(false);
@@ -1829,16 +1840,22 @@ function App() {
           generatedImage.mimeType
         );
         setRenderedResult(finalRender);
+        setActiveCloudRenderConfig(null);
 
+        const nextRenderVersion =
+          history.length > 0
+            ? Math.max(...history.map((h) => h.versionNumber || 0), history.length) + 1
+            : 1;
+        const snapshotConfig = normalizeCalidadesModeConfig({ ...config, seed: effectiveSeed });
         const historyItem: RenderHistoryItem = {
           id: `render_${Date.now()}`,
           mediaId: 'gemini_image',
           base64: finalRender.base64,
           mimeType: finalRender.mimeType,
           prompt: currentPrompt,
-          config: { ...config, seed: effectiveSeed },
+          config: snapshotConfig,
           timestamp: Date.now(),
-          versionNumber: 1,
+          versionNumber: nextRenderVersion,
           appliedInstruction: 'Render inicial',
           usedEngine: usedEngineName,
           seed: effectiveSeed
@@ -1846,7 +1863,7 @@ function App() {
         if (config.seed !== effectiveSeed) {
           setConfig((prev) => ({ ...prev, seed: effectiveSeed }));
         }
-        setCurrentVersionNumber(1);
+        setCurrentVersionNumber(nextRenderVersion);
         setHistory((prev) => [historyItem, ...prev].slice(0, 15));
         setGenerationSuccessMessage(
           `¡Render completado con éxito! (Motor: ${usedEngineName.replace('gemini-', '')} | Semilla: #${effectiveSeed})`
@@ -1932,7 +1949,10 @@ function App() {
     );
 
 
-    const nextVersion = (history.length > 0 ? (history[0].versionNumber || history.length) : 1) + 1;
+    const nextVersion =
+      history.length > 0
+        ? Math.max(...history.map((h) => h.versionNumber || 0), history.length) + 1
+        : 2;
 
     try {
       // 2. Si Flow SDK está disponible
@@ -1964,6 +1984,7 @@ function App() {
             genRes.mimeType || mimeType
           );
           setRenderedResult(result);
+          setActiveCloudRenderConfig(null);
           setCurrentVersionNumber(nextVersion);
 
           const historyItem: RenderHistoryItem = {
@@ -1972,7 +1993,7 @@ function App() {
             base64: result.base64,
             mimeType: result.mimeType,
             prompt: targetedPrompt,
-            config: { ...config, roomMarkers: updatedMarkers },
+            config: normalizeCalidadesModeConfig({ ...config, roomMarkers: updatedMarkers }),
             timestamp: Date.now(),
             versionNumber: nextVersion,
             appliedInstruction: instruction,
@@ -2099,6 +2120,7 @@ function App() {
           generatedImage.mimeType
         );
         setRenderedResult(finalRender);
+        setActiveCloudRenderConfig(null);
         setCurrentVersionNumber(nextVersion);
 
         const historyItem: RenderHistoryItem = {
@@ -2107,11 +2129,12 @@ function App() {
           base64: finalRender.base64,
           mimeType: finalRender.mimeType,
           prompt: targetedPrompt,
-          config: { ...config, roomMarkers: updatedMarkers },
+          config: normalizeCalidadesModeConfig({ ...config, roomMarkers: updatedMarkers }),
           timestamp: Date.now(),
           versionNumber: nextVersion,
           appliedInstruction: instruction,
           usedEngine: usedEngineName,
+          seed: effectiveSeed,
           defectMark: defectMark || null
         };
         setHistory((prev) => [historyItem, ...prev].slice(0, 15));
@@ -2276,7 +2299,7 @@ function App() {
 
   // Restaurar versión específica del historial
   const handleRestoreVersion = (item: RenderHistoryItem) => {
-
+    setActiveCloudRenderConfig(null);
     setRenderedResult({
       base64: item.base64,
       mimeType: item.mimeType
@@ -2874,6 +2897,7 @@ function App() {
             history={history}
             currentVersion={currentVersionNumber}
             onSelectVersion={handleRestoreVersion}
+            activeRenderConfig={normalizeCalidadesModeConfig(activeCloudRenderConfig || config)}
             projectTitle={projectTitle}
             unitIdentifier={config.unitIdentifier || 'Portal 9 · Letra A'}
             orientation={config.orientation}

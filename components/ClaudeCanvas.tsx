@@ -1,7 +1,7 @@
 import { parseNavyBrochureTitles } from '../services/navyTitleHelper';
 import { getOrientationInfo } from '../services/orientationHelper';
 import React, { useState, useRef, useEffect } from 'react';
-import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate } from '../types';
+import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate, RenderConfig } from '../types';
 import { SurfaceScheduleTable } from './SurfaceScheduleTable';
 import { categorizeRoomsForSchedule } from '../services/roomSorter';
 import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_NAVY } from '../services/defaultPromotionLogo';
@@ -11,6 +11,7 @@ import { DEFAULT_BUILDING_SKETCH } from '../services/defaultBuildingSketch';
 import { DEFAULT_ENERGY_RATING_LOGO } from '../services/defaultEnergyRatingLogo';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
 import { BrochureScaledPlan } from './canvas/BrochureScaledPlan';
+import { RenderConfigCard } from './canvas/RenderConfigCard';
 
 export type CanvasViewMode = 'plano' | 'amueblado' | 'comparar' | 'ficha';
 
@@ -39,6 +40,7 @@ interface ClaudeCanvasProps {
   history: RenderHistoryItem[];
   currentVersion: number;
   onSelectVersion: (item: RenderHistoryItem) => void;
+  activeRenderConfig?: RenderConfig;
   // Datos del proyecto y cartela
   projectTitle: string;
   unitIdentifier: string;
@@ -88,6 +90,7 @@ export function ClaudeCanvas({
   history,
   currentVersion,
   onSelectVersion,
+  activeRenderConfig,
   projectTitle,
   unitIdentifier,
   orientation,
@@ -114,6 +117,12 @@ export function ClaudeCanvas({
 
   // Herramienta de anotación de error: pincel o pin puntual
   const [annotationTool, setAnnotationTool] = useState<'brush' | 'pin'>('brush');
+  const [showRenderConfigPanel, setShowRenderConfigPanel] = useState<boolean>(false);
+
+  const activeHistoryItem = renderedResult
+    ? history.find((h) => h.base64 === renderedResult.base64)
+    : undefined;
+  const inspectedConfig = activeHistoryItem?.config || activeRenderConfig;
 
   // Trazo actual de brocha
   const [currentStroke, setCurrentStroke] = useState<{ x: number; y: number }[]>([]);
@@ -294,6 +303,21 @@ export function ClaudeCanvas({
               download
             </span>
             <span>Guardar / Exportar</span>
+          </button>
+        )}
+
+        {renderedResult && viewMode === 'amueblado' && inspectedConfig && (
+          <button
+            onClick={() => setShowRenderConfigPanel((prev) => !prev)}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-md ${
+              showRenderConfigPanel
+                ? 'bg-[#0B253A] text-white ring-2 ring-[#0B253A]/30'
+                : 'bg-white/95 backdrop-blur-md border border-slate-200/90 text-slate-700 hover:text-[#0B253A] hover:border-slate-300'
+            }`}
+            title="Ver estilo, interiorismo, gama de color y calidades de este render"
+          >
+            <span className="material-symbols-outlined text-[17px]">info</span>
+            <span>Config. render</span>
           </button>
         )}
 
@@ -816,8 +840,30 @@ export function ClaudeCanvas({
             ) : (
               /* Vista Estándar (Plano o Amueblado) */
               <div
-                className={`relative ${isPinningMode ? 'cursor-crosshair' : ''}`}
+                className={`relative ${
+                  isPinningMode
+                    ? 'cursor-crosshair'
+                    : viewMode === 'amueblado' && renderedResult && !isEraserMode && !isPaintingMode
+                      ? 'cursor-pointer'
+                      : ''
+                }`}
                 onPointerDown={handlePointerDown}
+                onClick={() => {
+                  if (
+                    viewMode === 'amueblado' &&
+                    renderedResult &&
+                    !isPinningMode &&
+                    !isEraserMode &&
+                    !isPaintingMode
+                  ) {
+                    setShowRenderConfigPanel((prev) => !prev);
+                  }
+                }}
+                title={
+                  viewMode === 'amueblado' && renderedResult && !isPinningMode && !isEraserMode && !isPaintingMode
+                    ? 'Pulsa sobre el render para ver su estilo, interiorismo, gama de color y calidades'
+                    : undefined
+                }
               >
                 <img
                   ref={imageRef}
@@ -900,6 +946,7 @@ export function ClaudeCanvas({
                         onSelectMarker(marker.id);
                         setDraggingMarkerId(marker.id);
                       }}
+                      onClick={(e) => e.stopPropagation()}
                       style={{
                         left: `${marker.x}%`,
                         top: `${marker.y}%`,
@@ -995,7 +1042,10 @@ export function ClaudeCanvas({
         <div className="absolute bottom-5 z-20 flex items-center gap-2 bg-white/90 backdrop-blur-md border border-slate-200/90 rounded-2xl p-1.5 shadow-md">
           {/* Miniatura Plano Base */}
           <button
-            onClick={() => onChangeViewMode('plano')}
+            onClick={() => {
+              onChangeViewMode('plano');
+              setShowRenderConfigPanel(false);
+            }}
             className={`flex flex-col items-center gap-1 p-1 rounded-xl transition cursor-pointer border ${
               viewMode === 'plano'
                 ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50/40'
@@ -1024,13 +1074,14 @@ export function ClaudeCanvas({
                 onClick={() => {
                   onSelectVersion(hist);
                   onChangeViewMode('amueblado');
+                  setShowRenderConfigPanel(true);
                 }}
                 className={`flex flex-col items-center gap-1 p-1 rounded-xl transition cursor-pointer border ${
                   isCurrent && viewMode === 'amueblado'
                     ? 'border-blue-600 ring-2 ring-blue-500/30 bg-blue-50/40'
                     : 'border-slate-200 hover:border-slate-300'
                 }`}
-                title={`Versión v${vNum}`}
+                title={`Versión v${vNum} — Pulsa para ver su configuración`}
               >
                 <div className="w-12 h-9 bg-slate-100 rounded-lg overflow-hidden flex items-center justify-center border border-slate-200">
                   <img
@@ -1043,6 +1094,21 @@ export function ClaudeCanvas({
               </button>
             );
           })}
+        </div>
+      )}
+
+      {/* 3.5 Panel flotante con configuración exacta del render seleccionado */}
+      {showRenderConfigPanel && viewMode === 'amueblado' && renderedResult && inspectedConfig && (
+        <div className="absolute top-16 left-5 z-30">
+          <RenderConfigCard
+            config={inspectedConfig}
+            versionNumber={activeHistoryItem?.versionNumber || currentVersion}
+            usedEngine={activeHistoryItem?.usedEngine}
+            seed={activeHistoryItem?.seed || inspectedConfig.seed}
+            appliedInstruction={activeHistoryItem?.appliedInstruction}
+            timestamp={activeHistoryItem?.timestamp}
+            onClose={() => setShowRenderConfigPanel(false)}
+          />
         </div>
       )}
 
