@@ -573,64 +573,68 @@ export function ClaudeCanvas({
 
                       {/* Área Derecha: Logo Lubens centrado arriba + Plano sombra esquina sup. derecha + Orientación + Plano + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
-                        {/* Logotipo LUBENS — ARROYO — centrado arriba + Fase 1 / Dirección */}
-                        <div className="w-full flex flex-col items-center justify-start pt-0.5 pb-1 shrink-0 z-10 text-center">
-                          <img
-                            src={DEFAULT_PROMOTION_LOGO_NAVY}
-                            alt="LUBENS — ARROYO —"
-                            className="h-14 w-auto object-contain select-none pointer-events-none"
-                          />
-                          <div className="mt-3.5 space-y-1.5 leading-tight flex flex-col items-center">
-                            <div className="text-[14px] font-bold tracking-[0.22em] pl-[0.22em] text-[#0F2338] uppercase text-center">
-                              FASE 1
-                            </div>
-                            <div className="text-[10px] font-semibold tracking-[0.14em] pl-[0.14em] text-slate-600 uppercase text-center">
-                              CALLE SEVERO OCHOA - TORRES QUEVEDO
+                        {/* Bloque superior: título centrado + ubicación/orientación en flujo para evitar cualquier solape con el plano */}
+                        <div className="relative w-full shrink-0 min-h-[124px] flex justify-end items-start">
+                          <div className="absolute left-1/2 -translate-x-1/2 top-0 pt-0.5 pb-1 z-10 text-center flex flex-col items-center pointer-events-none">
+                            <img
+                              src={DEFAULT_PROMOTION_LOGO_NAVY}
+                              alt="LUBENS — ARROYO —"
+                              className="h-14 w-auto object-contain select-none pointer-events-none"
+                            />
+                            <div className="mt-3.5 space-y-1.5 leading-tight flex flex-col items-center">
+                              <div className="text-[14px] font-bold tracking-[0.22em] pl-[0.22em] text-[#0F2338] uppercase text-center">
+                                FASE 1
+                              </div>
+                              <div className="text-[10px] font-semibold tracking-[0.14em] pl-[0.14em] text-slate-600 uppercase text-center whitespace-nowrap">
+                                CALLE SEVERO OCHOA - TORRES QUEVEDO
+                              </div>
                             </div>
                           </div>
+
+                          {/* Esquina superior derecha: Plano de planta con sombra + Orientación con brújula */}
+                          {(locationPlanSrc || orientation) && (() => {
+                            const oriInfo = getOrientationInfo(orientation);
+                            return (
+                              <div className="relative z-20 flex flex-col items-center gap-2 pointer-events-none select-none max-w-[242px]">
+                                {locationPlanSrc && (
+                                  <img
+                                    src={locationPlanSrc}
+                                    alt="Plano con sombra de ubicación"
+                                    className="max-w-[238px] max-h-[152px] w-auto h-auto object-contain mix-blend-multiply"
+                                  />
+                                )}
+                                {oriInfo && (
+                                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F2338]/5 border border-[#0F2338]/15">
+                                    <svg
+                                      viewBox="0 0 24 24"
+                                      className="w-4 h-4 shrink-0"
+                                      aria-hidden="true"
+                                    >
+                                      <circle cx="12" cy="12" r="9.5" fill="none" stroke="#0F2338" strokeWidth="1.5" />
+                                      <g transform={`rotate(${oriInfo.angleDeg} 12 12)`}>
+                                        <polygon points="12,3.5 14.4,12 12,10.5 9.6,12" fill="#0F2338" />
+                                        <polygon points="12,20.5 14.4,12 12,13.5 9.6,12" fill="#94A3B8" />
+                                      </g>
+                                    </svg>
+                                    <span className="text-[10px] font-bold tracking-wide text-[#0F2338] uppercase whitespace-nowrap">
+                                      Orientación: {oriInfo.label}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </div>
 
-                        {/* Esquina superior derecha: Plano de planta con sombra + Orientación con brújula */}
-                        {(locationPlanSrc || orientation) && (() => {
-                          const oriInfo = getOrientationInfo(orientation);
-                          return (
-                            <div className="absolute top-6 right-6 z-20 flex flex-col items-center gap-2 pointer-events-none select-none max-w-[260px]">
-                              {locationPlanSrc && (
-                                <img
-                                  src={locationPlanSrc}
-                                  alt="Plano con sombra de ubicación"
-                                  className="max-w-[252px] max-h-[168px] w-auto h-auto object-contain mix-blend-multiply"
-                                />
-                              )}
-                              {oriInfo && (
-                                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F2338]/5 border border-[#0F2338]/15">
-                                  <svg
-                                    viewBox="0 0 24 24"
-                                    className="w-4 h-4 shrink-0"
-                                    aria-hidden="true"
-                                  >
-                                    <circle cx="12" cy="12" r="9.5" fill="none" stroke="#0F2338" strokeWidth="1.5" />
-                                    <g transform={`rotate(${oriInfo.angleDeg} 12 12)`}>
-                                      <polygon points="12,3.5 14.4,12 12,10.5 9.6,12" fill="#0F2338" />
-                                      <polygon points="12,20.5 14.4,12 12,13.5 9.6,12" fill="#94A3B8" />
-                                    </g>
-                                  </svg>
-                                  <span className="text-[10px] font-bold tracking-wide text-[#0F2338] uppercase whitespace-nowrap">
-                                    Orientación: {oriInfo.label}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-                          );
-                        })()}
-                        <div className="bg-white rounded-2xl flex items-center justify-center relative flex-1 min-h-0 overflow-hidden">
+                        {/* Área segura del plano: siempre centrada debajo de cabecera/orientación y encima de certificación A/pie legal */}
+                        <div className="bg-white rounded-2xl flex items-center justify-center relative flex-1 min-h-0 overflow-hidden mt-2 mb-[86px]">
                           {activeImage ? (
                             <BrochureScaledPlan
                               image={activeImage}
                               planScale={brochurePlanScale}
                               roomMarkers={roomMarkers}
-                              padPx={14}
-                              fallbackSize={{ w: 690, h: 490 }}
+                              padPx={12}
+                              fallbackSize={{ w: 690, h: 380 }}
                             />
                           ) : (
                             <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>

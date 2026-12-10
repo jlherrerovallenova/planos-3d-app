@@ -155,8 +155,10 @@ export function computePlanLayoutInBox({
 
   const fitScale = Math.min(maxAvailableW / contentW, maxAvailableH / contentH);
   const scaleMultiplier = typeof planScale === 'number' && Number.isFinite(planScale) ? planScale : 1.0;
-  // 100% ("Normal") -> 0.70 del área disponible; 130% -> 0.91; 150% -> 1.05; 160% -> 1.12
-  const factor = Math.max(0.4, Math.min(1.6, scaleMultiplier * 0.7));
+  // Escalado proporcional estrictamente contenido dentro del área segura (nunca sobrepasa 1.00):
+  // 80% -> 0.56 | 100% ("Normal") -> 0.67 | 115% -> 0.75 | 125% -> 0.81 | 130% -> 0.84 | 150% -> 0.95 | 160% -> 1.00
+  const clampedScale = Math.max(0.6, Math.min(1.6, scaleMultiplier));
+  const factor = Math.max(0.45, Math.min(1.0, 0.56 + (clampedScale - 0.8) * (0.44 / 0.8)));
   const appliedScale = fitScale * factor;
 
   const drawW = safeImgW * appliedScale;

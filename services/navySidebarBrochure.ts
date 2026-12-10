@@ -321,12 +321,54 @@ export function drawNavySidebarBrochureCanvas(
   ctx.letterSpacing = '0px';
   ctx.textAlign = 'left';
 
-  // Cuadro contenedor del plano debajo del logo y subtítulo superior
+  // Calcular cotas reales de esquina superior derecha (ubicación + orientación) y logo energético inferior
+  // ANTES de definir el área del plano, para garantizar contención estricta sin solapamientos.
+  const locRightX = width - 68 * scale;
+  const locTopY = 72 * scale;
+  let locBottomY = locTopY;
+  let locCenterX = locRightX - 180 * scale;
+  let locMetrics: { x: number; y: number; w: number; h: number } | null = null;
+
+  if (locationPlanImg && (locationPlanImg.naturalWidth || locationPlanImg.width) > 0) {
+    const locW = locationPlanImg.naturalWidth || locationPlanImg.width;
+    const locH = locationPlanImg.naturalHeight || locationPlanImg.height;
+    const locAspect = locW / locH;
+    const maxLocW = 760 * scale;
+    const maxLocH = 485 * scale;
+
+    let drawLocW = maxLocW;
+    let drawLocH = drawLocW / locAspect;
+    if (drawLocH > maxLocH) {
+      drawLocH = maxLocH;
+      drawLocW = drawLocH * locAspect;
+    }
+    const locX = locRightX - drawLocW;
+    const locY = locTopY;
+    locMetrics = { x: locX, y: locY, w: drawLocW, h: drawLocH };
+    locBottomY = locY + drawLocH + 14 * scale;
+    locCenterX = locX + drawLocW / 2;
+  }
+
+  const oriInfo = getOrientationInfo(orientation);
+  const pillH = 52 * scale;
+  const topRightBottomY = oriInfo
+    ? locBottomY + pillH
+    : locMetrics
+      ? locMetrics.y + locMetrics.h
+      : 0;
+
+  const hasEnergyLogo = Boolean(energyRatingLogoImg && (energyRatingLogoImg.naturalWidth || energyRatingLogoImg.width) > 0);
+  const logoY = height - 118 * scale;
+  const enH = 225 * scale;
+  const enY = logoY - enH - 28 * scale;
+  const safeBottomY = hasEnergyLogo ? enY - 24 * scale : height - 165 * scale;
+
+  // Cuadro contenedor del plano estrictamente entre cabecera/orientación arriba y logo energético/pie abajo
   const boxMarginX = 60 * scale;
   const boxX = planAreaX + boxMarginX;
-  const boxY = 342 * scale;
+  const boxY = Math.max(342 * scale, topRightBottomY > 0 ? topRightBottomY + 26 * scale : 0);
   const boxW = planAreaW - boxMarginX * 2;
-  const boxH = planAreaH - boxY - 30 * scale;
+  const boxH = Math.max(200 * scale, safeBottomY - boxY);
 
   // Fondo sutil redondeado para enmarcar el plano
   ctx.fillStyle = '#FFFFFF';
@@ -384,37 +426,13 @@ export function drawNavySidebarBrochureCanvas(
   ctx.restore();
 
   // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
-  const locRightX = width - 68 * scale;
-  const locTopY = 72 * scale;
-  let locBottomY = locTopY;
-  let locCenterX = locRightX - 180 * scale;
-
-  if (locationPlanImg && (locationPlanImg.naturalWidth || locationPlanImg.width) > 0) {
-    const locW = locationPlanImg.naturalWidth || locationPlanImg.width;
-    const locH = locationPlanImg.naturalHeight || locationPlanImg.height;
-    const locAspect = locW / locH;
-    const maxLocW = 760 * scale;
-    const maxLocH = 485 * scale;
-
-    let drawLocW = maxLocW;
-    let drawLocH = drawLocW / locAspect;
-    if (drawLocH > maxLocH) {
-      drawLocH = maxLocH;
-      drawLocW = drawLocH * locAspect;
-    }
-    const locX = locRightX - drawLocW;
-    const locY = locTopY;
-
+  if (locationPlanImg && locMetrics) {
     ctx.save();
     ctx.globalCompositeOperation = 'multiply';
-    ctx.drawImage(locationPlanImg, locX, locY, drawLocW, drawLocH);
+    ctx.drawImage(locationPlanImg, locMetrics.x, locMetrics.y, locMetrics.w, locMetrics.h);
     ctx.restore();
-
-    locBottomY = locY + drawLocH + 14 * scale;
-    locCenterX = locX + drawLocW / 2;
   }
 
-  const oriInfo = getOrientationInfo(orientation);
   if (oriInfo) {
     const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
     ctx.font = '700 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
@@ -424,7 +442,6 @@ export function drawNavySidebarBrochureCanvas(
     const totalW = compassR * 2 + gap + textW;
     const pillPadX = 24 * scale;
     const pillW = totalW + pillPadX * 2;
-    const pillH = 52 * scale;
     const pillX = Math.min(locRightX - pillW, locCenterX - pillW / 2);
     const pillY = locBottomY;
 
@@ -475,7 +492,6 @@ export function drawNavySidebarBrochureCanvas(
   // 4. Pie de Página Inferior Derecho (Certificación Energética A + Notas Legales + Promueve)
   const rightEdgeX = boxX + boxW;
   const promH = 96 * scale;
-  const logoY = height - 118 * scale;
   const footerCenterY = logoY + promH / 2;
 
   const hasPromueveImg = Boolean(promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0);
@@ -485,14 +501,12 @@ export function drawNavySidebarBrochureCanvas(
   const promW = promH * promAspect;
   const promLogoX = rightEdgeX - promW;
 
-  if (energyRatingLogoImg && (energyRatingLogoImg.naturalWidth || energyRatingLogoImg.width) > 0) {
-    const enAspect = (energyRatingLogoImg.naturalWidth || 984) / (energyRatingLogoImg.naturalHeight || 636);
-    const enH = 225 * scale;
+  if (hasEnergyLogo) {
+    const enAspect = (energyRatingLogoImg!.naturalWidth || 984) / (energyRatingLogoImg!.naturalHeight || 636);
     const enW = enH * enAspect;
     // Centrado sobre el centro visual del logo LUBENS Proyecto S.L. (496/1024 = 0.4844)
     const enX = hasPromueveImg ? promLogoX + promW * 0.4844 - enW / 2 : rightEdgeX - enW;
-    const enY = logoY - enH - 28 * scale;
-    ctx.drawImage(energyRatingLogoImg, enX, enY, enW, enH);
+    ctx.drawImage(energyRatingLogoImg!, enX, enY, enW, enH);
   }
 
   let promueveBlockLeftX = width - boxMarginX - 580 * scale;

@@ -305,10 +305,52 @@ export async function exportNavySidebarBrochurePDF({
         doc.setTextColor(71, 85, 105);
         drawCenteredSpacedPdf('CALLE SEVERO OCHOA - TORRES QUEVEDO', rightCenterX, 30.6, 0.45);
 
+        // Calcular cotas de esquina superior derecha (ubicación + orientación) y logo energético inferior
+        // antes de definir la caja del plano para asegurar que jamás se solapen.
+        const locRightX = pageWidth - 6;
+        const locTopY = 7.5;
+        let locBottomY = locTopY;
+        let locCenterX = locRightX - 18;
+        let locMetrics: { x: number; y: number; w: number; h: number } | null = null;
+
+        if (locationPlanSrc && locImgEl && (locImgEl.naturalWidth || locImgEl.width) > 0) {
+          const locW = locImgEl.naturalWidth || locImgEl.width;
+          const locH = locImgEl.naturalHeight || locImgEl.height;
+          const locAspect = locW / locH;
+          const maxLocW = 64; // mm
+          const maxLocH = 41; // mm
+
+          let drawLocW = maxLocW;
+          let drawLocH = drawLocW / locAspect;
+          if (drawLocH > maxLocH) {
+            drawLocH = maxLocH;
+            drawLocW = drawLocH * locAspect;
+          }
+          const locX = locRightX - drawLocW;
+          const locY = locTopY;
+          locMetrics = { x: locX, y: locY, w: drawLocW, h: drawLocH };
+          locBottomY = locY + drawLocH + 2.2;
+          locCenterX = locX + drawLocW / 2;
+        }
+
+        const oriInfo = getOrientationInfo(orientation);
+        const pillH = 5.2;
+        const topRightBottomMm = oriInfo
+          ? locBottomY + pillH
+          : locMetrics
+            ? locMetrics.y + locMetrics.h
+            : 0;
+
+        const promH = 9.6; // mm (ampliado)
+        const promLogoY = pageHeight - 11.4;
+        const enH = 19.5; // mm
+        const enY = promLogoY - enH - 3.0;
+        const safeBottomMm = Math.min(pageHeight - 18, enY - 2.5);
+
         const boxX = planAreaX + planPad;
-        const boxY = 33.2;
+        const boxY = Math.max(33.2, topRightBottomMm > 0 ? topRightBottomMm + 2.5 : 0);
         const boxW = planAreaW - planPad * 2;
-        const boxH = pageHeight - boxY - 17;
+        const boxH = Math.max(30, safeBottomMm - boxY);
 
         // Marco redondeado tenue con borde limpio
         doc.setFillColor(255, 255, 255); // #FFFFFF
@@ -316,7 +358,7 @@ export async function exportNavySidebarBrochurePDF({
 
         const imgNaturalW = img.naturalWidth || img.width || 1920;
         const imgNaturalH = img.naturalHeight || img.height || 1080;
-        const padSafety = 6;
+        const padSafety = 4;
         const contentBounds = measurePlanContentBounds(img);
         const { drawX, drawY, drawW, drawH } = computePlanLayoutInBox({
           boxX,
@@ -377,36 +419,13 @@ export async function exportNavySidebarBrochurePDF({
         });
 
         // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
-        const locRightX = pageWidth - 6;
-        const locTopY = 7.5;
-        let locBottomY = locTopY;
-        let locCenterX = locRightX - 18;
-
-        if (locationPlanSrc && locImgEl && (locImgEl.naturalWidth || locImgEl.width) > 0) {
+        if (locationPlanSrc && locMetrics) {
           try {
-            const locW = locImgEl.naturalWidth || locImgEl.width;
-            const locH = locImgEl.naturalHeight || locImgEl.height;
-            const locAspect = locW / locH;
-            const maxLocW = 64; // mm
-            const maxLocH = 41; // mm
-
-            let drawLocW = maxLocW;
-            let drawLocH = drawLocW / locAspect;
-            if (drawLocH > maxLocH) {
-              drawLocH = maxLocH;
-              drawLocW = drawLocH * locAspect;
-            }
-            const locX = locRightX - drawLocW;
-            const locY = locTopY;
             const isLocPng = locationPlanSrc.startsWith('data:image/png') || !locationPlanSrc.startsWith('data:image/jpeg');
-            doc.addImage(locationPlanSrc, isLocPng ? 'PNG' : 'JPEG', locX, locY, drawLocW, drawLocH, undefined, 'FAST');
-
-            locBottomY = locY + drawLocH + 2.2;
-            locCenterX = locX + drawLocW / 2;
+            doc.addImage(locationPlanSrc, isLocPng ? 'PNG' : 'JPEG', locMetrics.x, locMetrics.y, locMetrics.w, locMetrics.h, undefined, 'FAST');
           } catch {}
         }
 
-        const oriInfo = getOrientationInfo(orientation);
         if (oriInfo) {
           const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
           doc.setFont(fontMain, 'bold');
@@ -416,7 +435,6 @@ export async function exportNavySidebarBrochurePDF({
           const gap = 1.6;
           const padX = 2.6;
           const pillW = padX * 2 + compassR * 2 + gap + textW;
-          const pillH = 5.2;
           const pillX = Math.min(locRightX - pillW, locCenterX - pillW / 2);
           const pillY = locBottomY;
 
@@ -448,18 +466,14 @@ export async function exportNavySidebarBrochurePDF({
 
         // 4. Pie de página inferior derecho (Certificación Energética A + notas + PROMUEVE)
         const rightEdgeX = pageWidth - planPad;
-        const promH = 9.6; // mm (ampliado)
         const promW = promH * (1024 / 210);
         const promLogoX = rightEdgeX - promW;
-        const promLogoY = pageHeight - 11.4;
         const footerCenterY = promLogoY + promH / 2;
 
         try {
-          const enH = 19.5; // mm
           const enW = enH * (984 / 636);
           // Centrado exactamente sobre el centro visual del logo LUBENS Proyecto S.L. (496/1024 = 0.4844)
           const enX = promLogoX + promW * 0.4844 - enW / 2;
-          const enY = promLogoY - enH - 3.0;
           doc.addImage(DEFAULT_ENERGY_RATING_LOGO, 'PNG', enX, enY, enW, enH);
         } catch {}
 
