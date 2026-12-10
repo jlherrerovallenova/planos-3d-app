@@ -573,7 +573,7 @@ export function ClaudeCanvas({
 
                       {/* Área Derecha: Logo Lubens centrado arriba + Plano sombra esquina sup. derecha + Orientación + Plano + Pie Legal */}
                       <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
-                        {/* Bloque superior: título centrado + ubicación/orientación en flujo para evitar cualquier solape con el plano */}
+                        {/* Bloque superior: título centrado + ubicación/orientación */}
                         <div className="relative w-full shrink-0 min-h-[124px] flex justify-end items-start">
                           <div className="absolute left-1/2 -translate-x-1/2 top-0 pt-0.5 pb-1 z-10 text-center flex flex-col items-center pointer-events-none">
                             <img
@@ -595,12 +595,12 @@ export function ClaudeCanvas({
                           {(locationPlanSrc || orientation) && (() => {
                             const oriInfo = getOrientationInfo(orientation);
                             return (
-                              <div className="relative z-20 flex flex-col items-center gap-2 pointer-events-none select-none max-w-[242px]">
+                              <div className="relative z-20 flex flex-col items-center gap-1.5 pointer-events-none select-none max-w-[242px]">
                                 {locationPlanSrc && (
                                   <img
                                     src={locationPlanSrc}
                                     alt="Plano con sombra de ubicación"
-                                    className="max-w-[238px] max-h-[152px] w-auto h-auto object-contain mix-blend-multiply"
+                                    className="max-w-[238px] max-h-[144px] w-auto h-auto object-contain mix-blend-multiply"
                                   />
                                 )}
                                 {oriInfo && (
@@ -626,15 +626,15 @@ export function ClaudeCanvas({
                           })()}
                         </div>
 
-                        {/* Área segura del plano: siempre centrada debajo de cabecera/orientación y encima de certificación A/pie legal */}
-                        <div className="bg-white rounded-2xl flex items-center justify-center relative flex-1 min-h-0 overflow-hidden mt-2 mb-[86px]">
+                        {/* Área segura del plano (zona roja): centrada a la izquierda de Orientación/Certificación A y debajo de cabecera/ubicación */}
+                        <div className="absolute top-[22.5%] bottom-[14%] left-[2%] right-[21.5%] bg-white rounded-2xl flex items-center justify-center overflow-hidden">
                           {activeImage ? (
                             <BrochureScaledPlan
                               image={activeImage}
                               planScale={brochurePlanScale}
                               roomMarkers={roomMarkers}
-                              padPx={12}
-                              fallbackSize={{ w: 690, h: 380 }}
+                              padPx={8}
+                              fallbackSize={{ w: 600, h: 480 }}
                             />
                           ) : (
                             <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>

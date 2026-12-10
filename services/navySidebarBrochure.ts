@@ -322,7 +322,7 @@ export function drawNavySidebarBrochureCanvas(
   ctx.textAlign = 'left';
 
   // Calcular cotas reales de esquina superior derecha (ubicación + orientación) y logo energético inferior
-  // ANTES de definir el área del plano, para garantizar contención estricta sin solapamientos.
+  // ANTES de definir el área roja segura del plano, para garantizar contención y centrado estrictos.
   const locRightX = width - 68 * scale;
   const locTopY = 72 * scale;
   let locBottomY = locTopY;
@@ -334,7 +334,7 @@ export function drawNavySidebarBrochureCanvas(
     const locH = locationPlanImg.naturalHeight || locationPlanImg.height;
     const locAspect = locW / locH;
     const maxLocW = 760 * scale;
-    const maxLocH = 485 * scale;
+    const maxLocH = 450 * scale;
 
     let drawLocW = maxLocW;
     let drawLocH = drawLocW / locAspect;
@@ -351,23 +351,47 @@ export function drawNavySidebarBrochureCanvas(
 
   const oriInfo = getOrientationInfo(orientation);
   const pillH = 52 * scale;
-  const topRightBottomY = oriInfo
-    ? locBottomY + pillH
-    : locMetrics
-      ? locMetrics.y + locMetrics.h
-      : 0;
+  let oriMetrics: { badgeText: string; compassR: number; gap: number; pillPadX: number; pillW: number; pillX: number; pillY: number } | null = null;
+  if (oriInfo && oriMetrics) {
+    const { badgeText, compassR, gap, pillPadX, pillW, pillX, pillY } = oriMetrics;
+    ctx.font = '700 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
+    oriMetrics = { badgeText, compassR, gap, pillPadX, pillW, pillX, pillY };
+  }
+
+  const boxMarginX = 60 * scale;
+  const rightEdgeX = width - boxMarginX;
+  const promH = 96 * scale;
+  const logoY = height - 118 * scale;
+  const footerCenterY = logoY + promH / 2;
+
+  const hasPromueveImg = Boolean(promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0);
+  const promAspect = hasPromueveImg
+    ? (promueveLogoImg!.naturalWidth || 1024) / (promueveLogoImg!.naturalHeight || 210)
+    : 1024 / 210;
+  const promW = promH * promAspect;
+  const promLogoX = rightEdgeX - promW;
 
   const hasEnergyLogo = Boolean(energyRatingLogoImg && (energyRatingLogoImg.naturalWidth || energyRatingLogoImg.width) > 0);
-  const logoY = height - 118 * scale;
   const enH = 225 * scale;
   const enY = logoY - enH - 28 * scale;
-  const safeBottomY = hasEnergyLogo ? enY - 24 * scale : height - 165 * scale;
+  const enAspect = hasEnergyLogo
+    ? (energyRatingLogoImg!.naturalWidth || 984) / (energyRatingLogoImg!.naturalHeight || 636)
+    : 984 / 636;
+  const enW = enH * enAspect;
+  const enX = hasPromueveImg ? promLogoX + promW * 0.4844 - enW / 2 : rightEdgeX - enW;
 
-  // Cuadro contenedor del plano estrictamente entre cabecera/orientación arriba y logo energético/pie abajo
-  const boxMarginX = 60 * scale;
-  const boxX = planAreaX + boxMarginX;
-  const boxY = Math.max(342 * scale, topRightBottomY > 0 ? topRightBottomY + 26 * scale : 0);
-  const boxW = planAreaW - boxMarginX * 2;
+  // Cuadro contenedor del plano (área roja segura):
+  // Izquierda: margen limpio tras franja azul (29.1%) | Derecha: a la izquierda de Orientación y sello energético (<= 84.6%)
+  // Arriba: debajo de cabecera y ubicación (22.4%) | Abajo: encima de nota legal (86.0%)
+  const boxX = sidebarWidth + 52 * scale;
+  const boxRight = Math.min(
+    width * 0.846,
+    oriMetrics ? oriMetrics.pillX - 24 * scale : width,
+    hasEnergyLogo ? enX - 24 * scale : width
+  );
+  const boxY = 555 * scale;
+  const boxW = Math.max(400 * scale, boxRight - boxX);
+  const safeBottomY = height * 0.86;
   const boxH = Math.max(200 * scale, safeBottomY - boxY);
 
   // Fondo sutil redondeado para enmarcar el plano
@@ -379,7 +403,7 @@ export function drawNavySidebarBrochureCanvas(
   // Calcular dimensiones del plano centrando el contenido útil real y escalando sin tope en 1.0
   const imgW = img.naturalWidth || img.width;
   const imgH = img.naturalHeight || img.height;
-  const padBox = 36 * scale;
+  const padBox = 24 * scale;
   const contentBounds = measurePlanContentBounds(img);
   const { drawX, drawY, drawW, drawH } = computePlanLayoutInBox({
     boxX,
@@ -433,17 +457,9 @@ export function drawNavySidebarBrochureCanvas(
     ctx.restore();
   }
 
-  if (oriInfo) {
-    const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
+  if (oriInfo && oriMetrics) {
+    const { badgeText, compassR, gap, pillPadX, pillW, pillX, pillY } = oriMetrics;
     ctx.font = '700 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
-    const textW = ctx.measureText(badgeText).width;
-    const compassR = 16 * scale;
-    const gap = 14 * scale;
-    const totalW = compassR * 2 + gap + textW;
-    const pillPadX = 24 * scale;
-    const pillW = totalW + pillPadX * 2;
-    const pillX = Math.min(locRightX - pillW, locCenterX - pillW / 2);
-    const pillY = locBottomY;
 
     ctx.fillStyle = '#F3F6FA';
     ctx.strokeStyle = 'rgba(15, 35, 56, 0.16)';
@@ -490,22 +506,7 @@ export function drawNavySidebarBrochureCanvas(
   }
 
   // 4. Pie de Página Inferior Derecho (Certificación Energética A + Notas Legales + Promueve)
-  const rightEdgeX = boxX + boxW;
-  const promH = 96 * scale;
-  const footerCenterY = logoY + promH / 2;
-
-  const hasPromueveImg = Boolean(promueveLogoImg && (promueveLogoImg.naturalWidth || promueveLogoImg.width) > 0);
-  const promAspect = hasPromueveImg
-    ? (promueveLogoImg!.naturalWidth || 1024) / (promueveLogoImg!.naturalHeight || 210)
-    : 1024 / 210;
-  const promW = promH * promAspect;
-  const promLogoX = rightEdgeX - promW;
-
   if (hasEnergyLogo) {
-    const enAspect = (energyRatingLogoImg!.naturalWidth || 984) / (energyRatingLogoImg!.naturalHeight || 636);
-    const enW = enH * enAspect;
-    // Centrado sobre el centro visual del logo LUBENS Proyecto S.L. (496/1024 = 0.4844)
-    const enX = hasPromueveImg ? promLogoX + promW * 0.4844 - enW / 2 : rightEdgeX - enW;
     ctx.drawImage(energyRatingLogoImg!, enX, enY, enW, enH);
   }
 

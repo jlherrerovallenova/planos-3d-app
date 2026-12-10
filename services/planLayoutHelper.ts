@@ -40,7 +40,7 @@ export function measurePlanContentBounds(img: HTMLImageElement): PlanContentBoun
   if (cached) return cached;
 
   try {
-    const maxSampleDim = 256;
+    const maxSampleDim = 320;
     const scale = Math.min(1, maxSampleDim / Math.max(imgW, imgH));
     const sw = Math.max(16, Math.round(imgW * scale));
     const sh = Math.max(16, Math.round(imgH * scale));
@@ -56,10 +56,8 @@ export function measurePlanContentBounds(img: HTMLImageElement): PlanContentBoun
     ctx.drawImage(img, 0, 0, sw, sh);
 
     const { data } = ctx.getImageData(0, 0, sw, sh);
-    let minX = sw;
-    let minY = sh;
-    let maxX = -1;
-    let maxY = -1;
+    const colCounts = new Int32Array(sw);
+    const rowCounts = new Int32Array(sh);
 
     for (let y = 0; y < sh; y++) {
       const rowOffset = y * sw * 4;
@@ -70,11 +68,10 @@ export function measurePlanContentBounds(img: HTMLImageElement): PlanContentBoun
         const r = data[idx];
         const g = data[idx + 1];
         const b = data[idx + 2];
-        if (r < 242 || g < 242 || b < 242) {
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
+        // Umbral ligeramente más estricto (< 236) para ignorar compresión JPEG o fondos crema/grises tenues
+        if (r < 236 || g < 236 || b < 236) {
+          colCounts[x]++;
+          rowCounts[y]++;
         }
       }
     }
@@ -82,9 +79,61 @@ export function measurePlanContentBounds(img: HTMLImageElement): PlanContentBoun
     canvas.width = 0;
     canvas.height = 0;
 
-    if (maxX < minX || maxY < minY) {
+    // Agrupa índices activos tolerando pequeños huecos internos y descarta motas/etiquetas diminutas aisladas en los bordes
+    const findDenseSpan = (counts: Int32Array, length: number): [number, number] | null => {
+      const minPerLine = 2;
+      const maxGap = Math.max(4, Math.round(length * 0.08));
+      const segments: Array<{ start: number; end: number; mass: number }> = [];
+      let curStart = -1;
+      let curEnd = -1;
+      let curMass = 0;
+      let gap = 0;
+
+      for (let i = 0; i < length; i++) {
+        if (counts[i] >= minPerLine) {
+          if (curStart === -1) {
+            curStart = i;
+            curMass = counts[i];
+          } else {
+            curMass += counts[i];
+          }
+          curEnd = i;
+          gap = 0;
+        } else if (curStart !== -1) {
+          gap++;
+          if (gap > maxGap) {
+            segments.push({ start: curStart, end: curEnd, mass: curMass });
+            curStart = -1;
+            curEnd = -1;
+            curMass = 0;
+            gap = 0;
+          }
+        }
+      }
+      if (curStart !== -1) {
+        segments.push({ start: curStart, end: curEnd, mass: curMass });
+      }
+      if (segments.length === 0) return null;
+
+      const totalMass = segments.reduce((s, seg) => s + seg.mass, 0);
+      const minUsefulMass = Math.max(8, totalMass * 0.008);
+      const minUsefulSpan = Math.max(2, length * 0.015);
+
+      const mainSegments = segments.filter(
+        (seg) => seg.mass >= minUsefulMass || (seg.end - seg.start + 1) >= minUsefulSpan
+      );
+      const active = mainSegments.length > 0 ? mainSegments : segments;
+      return [active[0].start, active[active.length - 1].end];
+    };
+
+    const spanX = findDenseSpan(colCounts, sw);
+    const spanY = findDenseSpan(rowCounts, sh);
+    if (!spanX || !spanY) {
       return FULL_BOUNDS;
     }
+
+    const [minX, maxX] = spanX;
+    const [minY, maxY] = spanY;
 
     const rawWidthRatio = (maxX - minX + 1) / sw;
     const rawHeightRatio = (maxY - minY + 1) / sh;
@@ -92,7 +141,7 @@ export function measurePlanContentBounds(img: HTMLImageElement): PlanContentBoun
       return FULL_BOUNDS;
     }
 
-    const padMargin = 0.015;
+    const padMargin = 0.012;
     const left = Math.max(0, minX / sw - padMargin);
     const top = Math.max(0, minY / sh - padMargin);
     const right = Math.min(1, (maxX + 1) / sw + padMargin);
