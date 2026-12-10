@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { RenderConfig } from '../../types';
 import {
   INTERIOR_STYLES,
@@ -24,6 +24,7 @@ interface RenderConfigCardProps {
   appliedInstruction?: string;
   timestamp?: number;
   onClose: () => void;
+  onCloneStyle?: (configToClone: RenderConfig) => void;
 }
 
 const CAMERA_LABELS: Record<string, string> = {
@@ -47,8 +48,10 @@ export function RenderConfigCard({
   seed,
   appliedInstruction,
   timestamp,
-  onClose
+  onClose,
+  onCloneStyle
 }: RenderConfigCardProps) {
+  const [justCloned, setJustCloned] = useState(false);
   const interiorStyleInfo = INTERIOR_STYLES.find((s) => s.id === config.interiorStyle);
   const paletteInfo = COLOR_PALETTE_SCHEMES.find((p) => p.id === config.colorPalette);
   const isLubensLocked = isLubensArroyoCalidades(config);
@@ -242,6 +245,31 @@ export function RenderConfigCard({
             </div>
           )}
         </div>
+
+        {/* Botón Clonar este estilo */}
+        {onCloneStyle && (
+          <div className="pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                onCloneStyle(config);
+                setJustCloned(true);
+                setTimeout(() => setJustCloned(false), 2000);
+              }}
+              className={`w-full py-2.5 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer shadow-xs ${
+                justCloned
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-[#0B253A] hover:bg-slate-900 text-white'
+              }`}
+              title="Copiar este estilo, interiorismo, gama de color y calidades para aplicarlo a cualquier plano o lote"
+            >
+              <span className="material-symbols-outlined text-[16px]">
+                {justCloned ? 'check_circle' : 'content_copy'}
+              </span>
+              <span>{justCloned ? '¡Estilo clonado!' : 'Clonar este estilo'}</span>
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

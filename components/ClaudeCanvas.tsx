@@ -41,6 +41,7 @@ interface ClaudeCanvasProps {
   currentVersion: number;
   onSelectVersion: (item: RenderHistoryItem) => void;
   activeRenderConfig?: RenderConfig;
+  onCloneRenderStyle?: (configToClone: RenderConfig) => void;
   // Datos del proyecto y cartela
   projectTitle: string;
   unitIdentifier: string;
@@ -91,6 +92,7 @@ export function ClaudeCanvas({
   currentVersion,
   onSelectVersion,
   activeRenderConfig,
+  onCloneRenderStyle,
   projectTitle,
   unitIdentifier,
   orientation,
@@ -1108,6 +1110,7 @@ export function ClaudeCanvas({
             appliedInstruction={activeHistoryItem?.appliedInstruction}
             timestamp={activeHistoryItem?.timestamp}
             onClose={() => setShowRenderConfigPanel(false)}
+            onCloneStyle={onCloneRenderStyle}
           />
         </div>
       )}

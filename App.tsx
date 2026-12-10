@@ -14,6 +14,7 @@ import { generateDefaultFurnitureForRooms, compositePlanWithFurniture } from './
 import {
   DEFAULT_PRESETS,
   SAMPLE_PLANS,
+  INTERIOR_STYLES,
   isLubensArroyoCalidades,
   enforceLubensArroyoCalidades
 } from './constants';
@@ -1645,6 +1646,46 @@ function App() {
     }
   };
 
+  const handleCloneRenderStyle = (clonedSource: RenderConfig) => {
+    const normalizedSource = normalizeCalidadesModeConfig(clonedSource);
+    const nextConfig: RenderConfig = normalizeCalidadesModeConfig({
+      ...config,
+      ...normalizedSource,
+      roomMarkers: config.roomMarkers,
+      unitIdentifier: config.unitIdentifier,
+      orientation: config.orientation,
+      customTotalUsefulArea: config.customTotalUsefulArea,
+      promotionLogo: config.promotionLogo || normalizedSource.promotionLogo,
+      promotorLogo: config.promotorLogo || normalizedSource.promotorLogo,
+      commercialAgencyLogo: config.commercialAgencyLogo || normalizedSource.commercialAgencyLogo
+    });
+
+    const styleLabel =
+      INTERIOR_STYLES.find((s) => s.id === nextConfig.interiorStyle)?.label ||
+      nextConfig.interiorStyle;
+    const calidadesTag = isLubensArroyoCalidades(nextConfig) ? 'Lubens Arroyo' : 'Libre';
+    const presetName = `Clonado — ${styleLabel} (${calidadesTag})`;
+    const newPreset: PresetConfig = {
+      id: `preset_clone_${Date.now()}`,
+      name: presetName,
+      createdAt: Date.now(),
+      config: { ...nextConfig, roomMarkers: [] }
+    };
+
+    setPresets((prev) => [newPreset, ...prev.filter((p) => p.name !== presetName)]);
+    setActivePresetId(newPreset.id);
+    setConfig(nextConfig);
+    try {
+      localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(nextConfig)));
+      localStorage.setItem('planos3d_active_preset_id', newPreset.id);
+    } catch {}
+
+    setGenerationSuccessMessage(
+      `Estilo "${styleLabel}" (${calidadesTag}) clonado y guardado en Estilos guardados.`
+    );
+    setTimeout(() => setGenerationSuccessMessage(null), 4000);
+  };
+
   // Generación con IA
   const handleGenerate = async () => {
     if (isGenerating || isGeneratingBusyRef.current) return;
@@ -2898,6 +2939,7 @@ function App() {
             currentVersion={currentVersionNumber}
             onSelectVersion={handleRestoreVersion}
             activeRenderConfig={normalizeCalidadesModeConfig(activeCloudRenderConfig || config)}
+            onCloneRenderStyle={handleCloneRenderStyle}
             projectTitle={projectTitle}
             unitIdentifier={config.unitIdentifier || 'Portal 9 · Letra A'}
             orientation={config.orientation}
