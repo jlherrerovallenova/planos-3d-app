@@ -71,10 +71,11 @@ A separate kitchen flooring is STRICTLY AND EXCLUSIVELY permitted if and only if
    - The shower tray MUST STAND OUT as a sharp, clean, high-contrast solid pure white rectangle against the ${selectedBathGres60.previewColor} floor tiles.
 4. Always frame the white shower tray with a thin, transparent glass partition screen line and a minimal chrome/white drain circle.`;
 
-  // Detección temprana del estilo oficial blindado Lubens Arroyo
+  // Detección de calidades blindadas Lubens Arroyo (independiente del Estilo seleccionado)
   const isLubensArroyoStyle =
-    config.interiorStyle === 'estilo_lubens_arroyo' ||
-    config.colorPalette === 'lubens_arroyo_oficial';
+    config.calidadesMode === 'lubens_arroyo' ||
+    (config.interiorStyle as string) === 'estilo_lubens_arroyo' ||
+    (config.colorPalette as string) === 'lubens_arroyo_oficial';
 
   // REGLA CRÍTICA ESTRICTA DE COCINAS
   const kitchenMinimalistRule = isLubensArroyoStyle
@@ -240,8 +241,8 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
         .trim()
     : '';
 
-  // DIRECTIVA ESTRICTA PARA ESTILO VECTORIAL COMERCIAL (ESTILO FOLLETOS NIRA, NUBA, VEGA)
-  const isVectorialStyle = config.interiorStyle === 'estilo_vectorial' || config.colorPalette === 'vectorial_navy_pure';
+  // DIRECTIVA ESTRICTA PARA ESTILO VECTORIAL COMERCIAL (se suprimen acabados propios si calidades Lubens Arroyo está blindado)
+  const isVectorialStyle = !isLubensArroyoStyle && (config.interiorStyle === 'estilo_vectorial' || config.colorPalette === 'vectorial_navy_pure');
   const vectorBrochureDirective = isVectorialStyle ? `CRITICAL MANDATE — ESTILO VECTORIAL COMMERCIAL BROCHURE GRAPHICS (ESTILO VECTORIAL REAL ESTATE DOSSIER):
 1. STRUCTURAL WALLS: ALL structural exterior walls and interior partitions MUST be rendered as SOLID OPAQUE DARK NAVY BLUE (#0B253A) or ARCHITECTURAL TECHNICAL BLUE (#1E3A8A). Walls must have crisp, razor-sharp straight vector boundaries with zero internal textures, zero noise, and zero gradients.
 2. FLOORS (LIVING ROOM, BEDROOMS, HALLS): 100% PURE UNBROKEN SOLID WHITE (#FFFFFF). Absolutely zero wood grain, zero concrete noise, zero shadows, zero glare.
@@ -255,7 +256,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 10. PRESENTATION: Clean, professional commercial property brochure vector floor plan (as seen in Edificio NIRA and NUBA Gardens dossiers).` : '';
 
   // DIRECTIVAS ESTRICTAS PARA ESTILOS PROMOTORES PRYCONSA Y METROVACESA
-  const isPryconsaStyle = config.interiorStyle === 'estilo_pryconsa' || config.colorPalette === 'pryconsa_roble_teja';
+  const isPryconsaStyle = !isLubensArroyoStyle && (config.interiorStyle === 'estilo_pryconsa' || config.colorPalette === 'pryconsa_roble_teja');
   const pryconsaBrochureDirective = isPryconsaStyle ? `CRITICAL MANDATE — ESTILO PRYCONSA COMMERCIAL BROCHURE GRAPHICS (ESTILO PRYCONSA RESIDENCIAL SANTA VICTORIA / CAMPUS):
 1. STRUCTURAL WALLS: All exterior perimeter walls and interior partitions MUST be rendered in solid dark graphite/anthracite (#4A4D52) with crisp, razor-sharp straight vector boundaries.
 2. LIVING ROOM, BEDROOMS & CORRIDORS: Warm light blonde natural oak laminate flooring rendered with clear, delicate, continuous VERTICAL PLANK LINES (#F2EAD8) running longitudinally across each room. If the kitchen is open-plan / integrated with the living room, this exact same vertical oak flooring continues seamlessly across the kitchen area.
@@ -265,7 +266,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 6. FURNITURE: Minimalist crisp white 2D vector silhouettes with thin dark outlines.
 7. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) everywhere outside the perimeter walls (never cream, beige, grey, or warm paper).` : '';
 
-  const isMetrovacesaStyle = config.interiorStyle === 'estilo_metrovacesa' || config.colorPalette === 'metrovacesa_azul_pastel';
+  const isMetrovacesaStyle = !isLubensArroyoStyle && (config.interiorStyle === 'estilo_metrovacesa' || config.colorPalette === 'metrovacesa_azul_pastel');
   const metrovacesaBrochureDirective = isMetrovacesaStyle ? `CRITICAL MANDATE — ESTILO METROVACESA COMMERCIAL BROCHURE GRAPHICS (ESTILO METROVACESA ALYSSA / MESENA 80):
 1. STRUCTURAL WALLS: All structural exterior and interior partition walls MUST be rendered in solid dark slate grey (#484C51) with clean, sharp edges.
 2. DRY ZONES FLOOR (LIVING ROOM, BEDROOMS, VESTIBULE, HALLWAYS): Continuous, smooth, seamless light alabaster / off-white floor (#F4F5F7) without joints, clean and uniform.
@@ -297,7 +298,8 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 8. TERRACE / BALCONY (ONLY IF PRESENT ON BLUEPRINT):
    - Terrace floor: DARK GREY 60x60cm outdoor porcelain tiles (#4B5563).
    - Terrace enclosure: 1.2m tall clear TEMPERED SAFETY GLASS railing with a slim ALUMINUM profile (cerramiento de cristal de seguridad de 1,2m con perfil de aluminio). ABSOLUTE PROHIBITION of vertical bars (barrotes), balusters, grilles, or masonry parapets.
-9. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) outside the apartment perimeter walls.` : '';
+9. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) outside the apartment perimeter walls.
+10. GRAPHIC & FURNITURE STYLING: Render the furniture silhouettes, decor textiles, and graphic line styling matching "${selectedStyle.label}" and color mood "${selectedPalette.label}", WITHOUT ever overriding or altering ANY of the locked Lubens Arroyo walls, floors, doors, windows, kitchen, bathroom, or terrace specifications above.` : '';
 
   const hasSpecificBrochureStyle = isLubensArroyoStyle || isVectorialStyle || isPryconsaStyle || isMetrovacesaStyle;
   const strictStyleConsistencyMandate = 'CRITICAL ARCHITECTURAL CONSISTENCY & BRANDING ANCHOR: Exactly replicate the established style palette, line weights, wall fill color, and material finishes across all floor plans of this project. Absolute zero stylistic drift, zero creative reinterpretation, and zero material substitutions between floor plans.';
@@ -557,8 +559,9 @@ export function buildTargetedCorrectionPrompt(
   }
 
   const isLubensArroyoCorrection =
-    config.interiorStyle === 'estilo_lubens_arroyo' ||
-    config.colorPalette === 'lubens_arroyo_oficial';
+    config.calidadesMode === 'lubens_arroyo' ||
+    (config.interiorStyle as string) === 'estilo_lubens_arroyo' ||
+    (config.colorPalette as string) === 'lubens_arroyo_oficial';
 
   return [
     `IMAGE-TO-IMAGE TARGETED ARCHITECTURAL RETOUCH AND EDITING:`,
@@ -636,8 +639,9 @@ export function buildFirstPersonInteriorPrompt(
   const isTerrace = marker.category === 'terraza_balcon' || marker.name.toLowerCase().includes('terraza');
 
   const isLubensArroyoFp =
-    config.interiorStyle === 'estilo_lubens_arroyo' ||
-    config.colorPalette === 'lubens_arroyo_oficial';
+    config.calidadesMode === 'lubens_arroyo' ||
+    (config.interiorStyle as string) === 'estilo_lubens_arroyo' ||
+    (config.colorPalette as string) === 'lubens_arroyo_oficial';
 
   let roomMaterialSpecs = '';
   if (isKitchen) {

@@ -312,14 +312,6 @@ export const COLOR_PALETTE_SCHEMES: {
   promptKeyword: string;
 }[] = [
     {
-      id: 'lubens_arroyo_oficial',
-      label: 'Lubens Arroyo (Oficial Blindado)',
-      badge: 'Blindado',
-      desc: 'Muros azul oscuro, tarima roble, cocina blanca con encimera gris claro, baños gris medio 60x60 y terraza gris oscuro 60x60.',
-      colors: ['#0B253A', '#DFC6A3', '#8E9298', '#4B5563'],
-      promptKeyword: 'Lubens Arroyo official locked residential brochure palette: solid dark navy blue perimeter and interior walls (#0B253A), continuous natural oak floating laminate flooring, white kitchen cabinetry with light grey countertop, medium grey 60x60 bathroom floors with white walls and white showers, dark grey 60x60 terrace floor with 1.2m clear safety glass and aluminum profile'
-    },
-    {
       id: 'pryconsa_roble_teja',
       label: 'Pryconsa: Roble & Teja',
       badge: 'Pryconsa',
@@ -449,14 +441,6 @@ export const INTERIOR_STYLES: {
   palette: string[];
   promptKeyword: string;
 }[] = [
-    {
-      id: 'estilo_lubens_arroyo',
-      label: 'Estilo Lubens Arroyo (Blindado)',
-      badge: 'Promoción Oficial',
-      desc: 'Muros azul oscuro, tarima roble, cocina blanca/encimera gris claro, duchas blancas sin bañeras y terraza cristal 1,2m aluminio con suelo gris oscuro 60x60.',
-      palette: ['#0B253A', '#DFC6A3', '#8E9298', '#FFFFFF'],
-      promptKeyword: 'Lubens Arroyo exclusive locked commercial floor plan style: solid dark navy blue walls (#0B253A), natural oak laminate floors, white doors & wardrobes, anthracite tilt-and-turn fixed+operable windows, white kitchen with light grey countertop, medium grey 60x60 bathroom floors with white walls and white shower trays (no bathtubs), and dark grey 60x60 terrace with 1.2m safety glass and aluminum profile'
-    },
     {
       id: 'estilo_pryconsa',
       label: 'Estilo Pryconsa Promotor',
@@ -1076,12 +1060,9 @@ export const WALL_COLOR_OPTIONS: {
     }
   ];
 // Presets arquitectónicos predeterminados
-// Configuración blindada oficial para la promoción Lubens Arroyo (inmutable)
-export const LUBENS_ARROYO_LOCKED_FIELDS: Partial<RenderConfig> = {
-  cameraAngle: 'plan_2d_furnished',
-  colorPalette: 'lubens_arroyo_oficial',
-  interiorStyle: 'estilo_lubens_arroyo',
-  lighting: 'ambient_studio',
+// Calidades blindadas oficiales de Lubens Arroyo (independientes del Estilo elegido)
+export const LUBENS_ARROYO_CALIDADES_FIELDS: Partial<RenderConfig> = {
+  calidadesMode: 'lubens_arroyo',
   flooringLiving: 'light_oak_wood',
   flooringKitchen: 'gres_porcelanico_cocina',
   kitchenGresColor: 'gres_60_gris_lubens',
@@ -1092,76 +1073,21 @@ export const LUBENS_ARROYO_LOCKED_FIELDS: Partial<RenderConfig> = {
   windowFrames: 'black_anthracite_metal',
   doorFinish: 'white_lacquer',
   interiorWallColor: 'azul_marino_vectorial',
-  exteriorWallColor: 'azul_marino_vectorial',
-  markerBadgeColor: '#0B253A',
-  strictBlueprintFidelity: true,
-  seed: 42,
-  lockSeed: true,
-  generationTemperature: 0.02,
-  extraDetails: ''
+  exteriorWallColor: 'azul_marino_vectorial'
 };
 
-export function isLubensArroyoPromotion(promotionName?: string | null): boolean {
-  if (!promotionName) return false;
-  return /lubens\s*[-–—]?\s*arroyo/i.test(promotionName);
+export function isLubensArroyoCalidades(cfg?: Partial<RenderConfig> | null): boolean {
+  return cfg?.calidadesMode === 'lubens_arroyo';
 }
 
-export function isLubensArroyoLocked(cfg?: Partial<RenderConfig> | null, promotionName?: string | null): boolean {
-  return Boolean(
-    isLubensArroyoPromotion(promotionName) ||
-      cfg?.interiorStyle === 'estilo_lubens_arroyo' ||
-      cfg?.colorPalette === 'lubens_arroyo_oficial'
-  );
-}
-
-export function enforceLubensArroyoConfig(cfg: RenderConfig): RenderConfig {
+export function enforceLubensArroyoCalidades(cfg: RenderConfig): RenderConfig {
   return {
     ...cfg,
-    ...LUBENS_ARROYO_LOCKED_FIELDS
+    ...LUBENS_ARROYO_CALIDADES_FIELDS
   };
 }
 
 export const DEFAULT_PRESETS: PresetConfig[] = [
-  {
-    id: 'preset_lubens_arroyo_oficial',
-    name: 'LUBENS ARROYO — Estilo Único Oficial (Blindado)',
-    createdAt: -1,
-    isDefault: true,
-    config: {
-      cameraAngle: 'plan_2d_furnished',
-      isometricOrientation: 'south_west',
-      isometricRotationAngle: 0,
-      colorPalette: 'lubens_arroyo_oficial',
-      interiorStyle: 'estilo_lubens_arroyo',
-      lighting: 'ambient_studio',
-      aspectRatio: '16:9',
-      flooringLiving: 'light_oak_wood',
-      flooringKitchen: 'gres_porcelanico_cocina',
-      kitchenGresColor: 'gres_60_gris_lubens',
-      kitchenCountertop: 'quartz_light_grey_lubens',
-      flooringBathroomGres60: 'gres_60_gris_medio_lubens',
-      flooringTerrace: 'gres_60_gris_oscuro_terraza',
-      windowType: 'oscilobatiente',
-      windowFrames: 'black_anthracite_metal',
-      doorFinish: 'white_lacquer',
-      interiorWallColor: 'azul_marino_vectorial',
-      exteriorWallColor: 'azul_marino_vectorial',
-      roomMarkers: [],
-      markerBadgeColor: '#0B253A',
-      promotionLogo: DEFAULT_PROMOTION_LOGO,
-      promotorLogo: DEFAULT_PROMUEVE_LOGO,
-      commercialAgencyLogo: DEFAULT_AGENCY_LOGO,
-      agencyPhone: '983 34 21 32',
-      brochureTemplate: 'lubens_navy_sidebar',
-      unitIdentifier: 'LUBENS ARROYO',
-      extraDetails: '',
-      strictBlueprintFidelity: true,
-      renderEngine: 'auto',
-      seed: 42,
-      lockSeed: true,
-      generationTemperature: 0.02
-    }
-  },
   {
     id: 'preset_estilo_vectorial_nira',
     name: 'ESTILO VECTORIAL — Edificio Nira (Azul Marino & Blanco)',

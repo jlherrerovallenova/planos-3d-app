@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
 import { BatchFailedItem } from '../services/batchRenderPipeline';
-import { enforceLubensArroyoConfig, isLubensArroyoLocked } from '../constants';
+import { enforceLubensArroyoCalidades, isLubensArroyoCalidades } from '../constants';
 
 export interface BatchRenderResultItem {
   planId: string;
@@ -28,7 +28,6 @@ interface BatchFurnishModalProps {
   failedItems?: BatchFailedItem[];
   batchError?: string | null;
   onDownloadZip?: () => void;
-  promotionName?: string;
 }
 
 export function BatchFurnishModal({
@@ -46,24 +45,25 @@ export function BatchFurnishModal({
   completedResults,
   failedItems = [],
   batchError,
-  onDownloadZip,
-  promotionName
+  onDownloadZip
 }: BatchFurnishModalProps) {
-  const isPromotionLocked = isLubensArroyoLocked(currentConfig, promotionName);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('current');
   const [useReferenceStyle, setUseReferenceStyle] = useState<boolean>(Boolean(referenceRender));
+  const [useLubensArroyoCalidades, setUseLubensArroyoCalidades] = useState<boolean>(
+    isLubensArroyoCalidades(currentConfig)
+  );
 
   useEffect(() => {
     if (isOpen && !isProcessing && (!completedResults || completedResults.length === 0)) {
-      setSelectedPresetId(isPromotionLocked ? 'preset_lubens_arroyo_oficial' : 'current');
+      setSelectedPresetId('current');
       setUseReferenceStyle(Boolean(referenceRender));
+      setUseLubensArroyoCalidades(isLubensArroyoCalidades(currentConfig));
     }
-  }, [isOpen, referenceRender, isProcessing, completedResults, isPromotionLocked]);
+  }, [isOpen, referenceRender, isProcessing, completedResults, currentConfig]);
 
   if (!isOpen) return null;
 
   const handleSelectPreset = (id: string) => {
-    if (isPromotionLocked) return;
     setSelectedPresetId(id);
     // Si cambia a otro preset distinto de la configuración actual, desactivar la referencia visual del lienzo para no mezclar estilos
     setUseReferenceStyle(id === 'current' && Boolean(referenceRender));
@@ -77,9 +77,9 @@ export function BatchFurnishModal({
         chosenConfig = { ...found.config, roomMarkers: [] };
       }
     }
-    if (isPromotionLocked || chosenConfig.interiorStyle === 'estilo_lubens_arroyo') {
-      chosenConfig = enforceLubensArroyoConfig(chosenConfig);
-    }
+    chosenConfig = useLubensArroyoCalidades
+      ? enforceLubensArroyoCalidades(chosenConfig)
+      : { ...chosenConfig, calidadesMode: 'libre' };
     onStartBatch(selectedPlans, chosenConfig, useReferenceStyle && Boolean(referenceRender));
   };
 
@@ -259,18 +259,10 @@ export function BatchFurnishModal({
 
               {/* Selector de Estilo / Preset */}
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="text-xs font-bold text-slate-800 block">
-                    Estilo de amueblado para todo el lote
-                  </label>
-                  {isPromotionLocked && (
-                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
-                      <span className="material-symbols-outlined text-[12px]">lock</span>
-                      Lubens Arroyo Blindado
-                    </span>
-                  )}
-                </div>
-                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1 ${isPromotionLocked ? 'opacity-70 pointer-events-none' : ''}`}>
+                <label className="text-xs font-bold text-slate-800 block">
+                  Estilo de amueblado para todo el lote
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
                   <button
                     type="button"
                     onClick={() => handleSelectPreset('current')}
@@ -306,8 +298,27 @@ export function BatchFurnishModal({
                 </div>
               </div>
 
+              {/* Selector de Calidades para el lote */}
+              <label className="p-3 rounded-xl border border-slate-200 bg-slate-50 flex items-center gap-3 cursor-pointer hover:bg-slate-100/70 transition">
+                <input
+                  type="checkbox"
+                  checked={useLubensArroyoCalidades}
+                  onChange={(e) => setUseLubensArroyoCalidades(e.target.checked)}
+                  className="w-4 h-4 accent-[#0B253A] rounded shrink-0 cursor-pointer"
+                />
+                <div className="min-w-0 flex-1">
+                  <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-[14px] text-[#0B253A]">lock</span>
+                    <span>Aplicar Calidades Lubens Arroyo (Blindada)</span>
+                  </span>
+                  <span className="text-[10px] text-slate-500 block leading-tight mt-0.5">
+                    Si se desmarca, el lote usará las calidades de elección libre del estilo seleccionado.
+                  </span>
+                </div>
+              </label>
+
               {/* Anclaje Visual de Estilo Unificado */}
-              {referenceRender && (selectedPresetId === 'current' || isPromotionLocked) ? (
+              {referenceRender && selectedPresetId === 'current' ? (
                 <label className="p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center gap-3 cursor-pointer hover:bg-blue-50 transition">
                   <input
                     type="checkbox"

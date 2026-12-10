@@ -12,20 +12,20 @@ import {
   DoorFinish,
   WallColorType
 } from '../../types';
+import { enforceLubensArroyoCalidades } from '../../constants';
 
 interface TabCalidadesProps {
   config: RenderConfig;
   onChangeConfig: React.Dispatch<React.SetStateAction<RenderConfig>>;
   onApplyChangesInstant: () => void;
-  isLocked?: boolean;
 }
 
 export function TabCalidades({
   config,
   onChangeConfig,
-  onApplyChangesInstant,
-  isLocked = false
+  onApplyChangesInstant
 }: TabCalidadesProps) {
+  const isLubensArroyoLocked = config.calidadesMode === 'lubens_arroyo';
   // Swatches visuales con texturas/colores CSS
   const salonFlooringSwatches: { id: FlooringType; label: string; bg: string }[] = [
     { id: 'light_oak_wood', label: 'Tarima roble claro', bg: '#dfc6a3' },
@@ -145,21 +145,69 @@ export function TabCalidades({
         </p>
       </div>
 
-      {/* Banner de bloqueo si es estilo único Lubens Arroyo */}
-      {isLocked && (
+      {/* Selector de modo de calidades: Lubens Arroyo (Blindada) vs Elección libre */}
+      <div className="space-y-2">
+        <label className="text-xs font-bold text-slate-800 block">
+          Selección de calidades
+        </label>
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => onChangeConfig((prev) => enforceLubensArroyoCalidades(prev))}
+            className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-1 ${
+              isLubensArroyoLocked
+                ? 'bg-[#0B253A] text-white border-[#0B253A] ring-2 ring-[#0B253A]/30 shadow-xs'
+                : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-bold">Lubens Arroyo</span>
+              <span className={`material-symbols-outlined text-[15px] ${isLubensArroyoLocked ? 'text-amber-300' : 'text-slate-400'}`}>
+                lock
+              </span>
+            </div>
+            <span className={`text-[10px] leading-tight ${isLubensArroyoLocked ? 'text-slate-200' : 'text-slate-500'}`}>
+              Calidades blindadas de promoción
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onChangeConfig((prev) => ({ ...prev, calidadesMode: 'libre' }))}
+            className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-1 ${
+              !isLubensArroyoLocked
+                ? 'bg-blue-50/70 text-slate-900 border-blue-600 ring-2 ring-blue-500/20 shadow-xs'
+                : 'bg-white text-slate-800 border-slate-200 hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs font-bold">Elección libre</span>
+              <span className={`material-symbols-outlined text-[15px] ${!isLubensArroyoLocked ? 'text-blue-600' : 'text-slate-400'}`}>
+                tune
+              </span>
+            </div>
+            <span className="text-[10px] leading-tight text-slate-500">
+              Personalizar cada material
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Banner de bloqueo si está activa la memoria blindada Lubens Arroyo */}
+      {isLubensArroyoLocked && (
         <div className="p-3 bg-[#0B253A] text-white rounded-xl space-y-1.5 shadow-xs border border-slate-700">
           <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
             <span className="material-symbols-outlined text-[16px]">lock</span>
-            <span>Calidades Blindadas — Lubens Arroyo</span>
+            <span>Calidades Lubens Arroyo (Blindada)</span>
           </div>
           <p className="text-[11px] text-slate-200 leading-snug">
-            Memoria fija no modificable: muros azul oscuro, tarima roble (gres gris 60x60 en cocina cerrada), cocina blanca con encimera gris claro (vitro, fregadero y frigorífico), baños gris medio 60x60 con paredes blancas, duchas blancas sin bañera, puertas blancas, ventanas antracita (fija + móvil) y terraza gris oscuro 60x60 con cristal 1,2 m y aluminio.
+            Memoria bloqueada (compatible con cualquier Estilo): muros azul oscuro, tarima roble (gres gris 60x60 en cocina cerrada), cocina blanca con encimera gris claro (solo vitro, fregadero y perfil frigorífico), baños gris medio 60x60 con paredes blancas, duchas blancas sin bañeras (mampara fija/corredera), sanitarios blancos, lavabo 1 seno con mueble a medida, puertas blancas, ventanas antracita (fija + móvil) y terraza gris oscuro 60x60 con cristal 1,2 m y aluminio.
           </p>
         </div>
       )}
 
       {/* Banner de aviso / aplicar cambios */}
-      {!isLocked && (
+      {!isLubensArroyoLocked && (
         <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl flex items-center justify-between gap-3 shadow-2xs">
           <p className="text-xs text-blue-900 leading-snug">
             Los cambios de estilo y calidades se aplican al instante, sin coste de IA.
@@ -175,7 +223,7 @@ export function TabCalidades({
       )}
 
       {/* Contenedor bloqueable de calidades */}
-      <div className={`space-y-5 ${isLocked ? 'opacity-65 pointer-events-none select-none' : ''}`}>
+      <div className={`space-y-5 ${isLubensArroyoLocked ? 'opacity-65 pointer-events-none select-none' : ''}`}>
 
       {/* 1. SECCIÓN PAVIMENTOS */}
       <div className="space-y-4">

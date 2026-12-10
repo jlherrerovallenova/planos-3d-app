@@ -1,6 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { RenderConfig, PresetConfig, CameraAngle, InteriorStyle } from '../../types';
-import { COLOR_PALETTE_SCHEMES, enforceLubensArroyoConfig } from '../../constants';
+import { COLOR_PALETTE_SCHEMES } from '../../constants';
 
 interface TabEstiloProps {
   config: RenderConfig;
@@ -13,7 +13,6 @@ interface TabEstiloProps {
   onApplyChangesInstant: () => void;
   onImportPresetJson?: (importedData: any, filename?: string) => void;
   onExportCurrentJson?: () => void;
-  isPromotionLocked?: boolean;
 }
 
 export function TabEstilo({
@@ -26,10 +25,8 @@ export function TabEstilo({
   onDeletePreset,
   onApplyChangesInstant,
   onImportPresetJson,
-  onExportCurrentJson,
-  isPromotionLocked = false
+  onExportCurrentJson
 }: TabEstiloProps) {
-  const isLubensArroyoActive = config.interiorStyle === 'estilo_lubens_arroyo' || isPromotionLocked;
   const [newPresetName, setNewPresetName] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -87,12 +84,6 @@ export function TabEstilo({
     desc: string;
     chips: string[];
   }[] = [
-    {
-      id: 'estilo_lubens_arroyo',
-      title: 'Lubens Arroyo (Blindado)',
-      desc: 'Estilo único oficial bloqueado de la promoción',
-      chips: ['#0B253A', '#DFC6A3', '#8E9298', '#4B5563']
-    },
     {
       id: 'estilo_pryconsa',
       title: 'Estilo Pryconsa',
@@ -163,23 +154,6 @@ export function TabEstilo({
         </p>
       </div>
 
-      {/* Banner de estilo blindado Lubens Arroyo */}
-      {isLubensArroyoActive && (
-        <div className="p-3 bg-[#0B253A] text-white rounded-xl flex items-start gap-2.5 shadow-xs border border-slate-700">
-          <span className="material-symbols-outlined text-[18px] text-amber-300 shrink-0 mt-0.5">lock</span>
-          <div className="text-[11px] leading-snug">
-            <strong className="block text-xs text-amber-200">
-              {isPromotionLocked ? 'Promoción Lubens Arroyo · Estilo Blindado' : 'Estilo Único Lubens Arroyo (Blindado)'}
-            </strong>
-            <span className="text-slate-200">
-              {isPromotionLocked
-                ? 'Esta promoción tiene su memoria gráfica y calidades bloqueadas: no se puede cambiar de estilo ni modificar sus materiales.'
-                : 'Las calidades y gama cromática de este estilo están bloqueadas para evitar alteraciones.'}
-            </span>
-          </div>
-        </div>
-      )}
-
       {/* Banner de aviso / aplicar cambios */}
       <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl flex items-center justify-between gap-3 shadow-2xs">
         <p className="text-xs text-blue-900 leading-snug">
@@ -201,13 +175,12 @@ export function TabEstilo({
         </label>
         <div className="flex items-center gap-2">
           <select
-            disabled={isPromotionLocked}
             value={activePresetId || ''}
             onChange={(e) => {
               const selected = presets.find((p) => p.id === e.target.value);
               if (selected) onApplyPreset(selected);
             }}
-            className="flex-1 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 px-3 py-2 focus:outline-none focus:border-blue-600 shadow-2xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="flex-1 bg-white border border-slate-200 rounded-xl text-xs font-medium text-slate-800 px-3 py-2 focus:outline-none focus:border-blue-600 shadow-2xs cursor-pointer"
           >
             {presets.map((preset) => (
               <option key={preset.id} value={preset.id}>
@@ -217,12 +190,11 @@ export function TabEstilo({
           </select>
 
           <button
-            disabled={isPromotionLocked}
             onClick={() => {
               const p = presets.find((pr) => pr.id === activePresetId);
               if (p) onApplyPreset(p);
             }}
-            className="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition shrink-0 flex items-center gap-1 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-3 py-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl shadow-2xs transition shrink-0 flex items-center gap-1 cursor-pointer"
           >
             <span className="material-symbols-outlined text-[16px] text-emerald-600">check</span>
             <span>Aplicar</span>
@@ -233,15 +205,14 @@ export function TabEstilo({
         <form onSubmit={handleSavePresetClick} className="flex items-center gap-2 mt-1">
           <input
             type="text"
-            disabled={isPromotionLocked}
             value={newPresetName}
             onChange={(e) => setNewPresetName(e.target.value)}
-            placeholder={isPromotionLocked ? 'Estilo oficial bloqueado' : 'Guardar el estilo actual como...'}
-            className="flex-1 bg-slate-50 border border-slate-200 rounded-xl text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white disabled:opacity-60"
+            placeholder="Guardar el estilo actual como..."
+            className="flex-1 bg-slate-50 border border-slate-200 rounded-xl text-xs px-3 py-1.5 text-slate-800 focus:outline-none focus:border-blue-500 focus:bg-white"
           />
           <button
             type="submit"
-            disabled={isPromotionLocked || !newPresetName.trim()}
+            disabled={!newPresetName.trim()}
             className="p-1.5 text-slate-500 hover:text-blue-700 hover:bg-blue-50 rounded-lg transition disabled:opacity-40 cursor-pointer"
             title="Guardar nuevo preset"
           >
@@ -262,10 +233,9 @@ export function TabEstilo({
         <div className="flex items-center gap-2 pt-1">
           <button
             type="button"
-            disabled={isPromotionLocked}
             onClick={() => fileInputRef.current?.click()}
-            className="flex-1 py-1.5 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs border border-slate-200/80 disabled:opacity-50 disabled:cursor-not-allowed"
-            title={isPromotionLocked ? 'Bloqueado en promoción Lubens Arroyo' : 'Importar un archivo de configuración o preset .json'}
+            className="flex-1 py-1.5 px-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs border border-slate-200/80"
+            title="Importar un archivo de configuración o preset .json"
           >
             <span className="material-symbols-outlined text-[16px] text-blue-600">upload_file</span>
             <span>Cargar .JSON</span>
@@ -380,29 +350,20 @@ export function TabEstilo({
         <div className="grid grid-cols-2 gap-2">
           {interiorThemes.map((theme) => {
             const isSelected = config.interiorStyle === theme.id;
-            const isLockedCard = isPromotionLocked && theme.id !== 'estilo_lubens_arroyo';
             return (
               <button
                 key={theme.id}
-                disabled={isLockedCard}
-                onClick={() => {
-                  if (isPromotionLocked) return;
-                  if (theme.id === 'estilo_lubens_arroyo') {
-                    onChangeConfig((prev) => enforceLubensArroyoConfig(prev));
-                    return;
-                  }
+                onClick={() =>
                   onChangeConfig((prev) => ({
                     ...prev,
                     interiorStyle: theme.id,
                     extraDetails: prev.interiorStyle === theme.id ? prev.extraDetails : ''
-                  }));
-                }}
-                className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-1.5 transition ${
-                  isLockedCard ? 'opacity-45 cursor-not-allowed bg-slate-50 border-slate-200' : 'cursor-pointer ' + (
+                  }))
+                }
+                className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-1.5 transition cursor-pointer ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500/30'
                     : 'border-slate-200 bg-white hover:border-slate-300'
-                  )
                 }`}
               >
                 {/* Barra superior de paleta con chips */}
@@ -430,29 +391,17 @@ export function TabEstilo({
 
       {/* Gama de color */}
       <div className="space-y-2.5 pt-2 border-t border-slate-100">
-        <div className="flex items-center justify-between">
-          <label className="text-xs font-bold text-slate-800 block">
-            Gama de color
-          </label>
-          {isLubensArroyoActive && (
-            <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full flex items-center gap-1">
-              <span className="material-symbols-outlined text-[12px]">lock</span>
-              Blindada
-            </span>
-          )}
-        </div>
+        <label className="text-xs font-bold text-slate-800 block">
+          Gama de color
+        </label>
 
-        <div className={`grid grid-cols-3 gap-2 ${isLubensArroyoActive ? 'opacity-60 pointer-events-none select-none' : ''}`}>
+        <div className="grid grid-cols-3 gap-2">
           {COLOR_PALETTE_SCHEMES.slice(0, 9).map((palette) => {
             const isSelected = activeColorPalette === palette.id;
             return (
               <button
                 key={palette.id}
-                disabled={isLubensArroyoActive}
-                onClick={() => {
-                  if (isLubensArroyoActive) return;
-                  onChangeConfig((prev) => ({ ...prev, colorPalette: palette.id }));
-                }}
+                onClick={() => onChangeConfig((prev) => ({ ...prev, colorPalette: palette.id }))}
                 className={`p-2 rounded-xl border text-left flex flex-col gap-1.5 transition cursor-pointer ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500/30'

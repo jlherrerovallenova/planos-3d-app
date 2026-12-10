@@ -9,7 +9,6 @@ export type IsometricOrientation =
   | 'north'      // N (Posterior directa)
   | 'west';      // O (Lateral izquierda)
 export type InteriorStyle =
-  | 'estilo_lubens_arroyo'
   | 'estilo_vectorial'
   | 'estilo_pryconsa'
   | 'estilo_metrovacesa'
@@ -26,7 +25,6 @@ export type RenderEngine =
   | 'gemini-2.5-flash-image'
   | 'gemini-3.1-flash-lite-image';
 export type ColorPaletteScheme =
-  | 'lubens_arroyo_oficial'
   | 'vectorial_navy_pure'
   | 'pryconsa_roble_teja'
   | 'metrovacesa_azul_pastel'
@@ -211,6 +209,8 @@ export type PlanOrientation =
   | 'OESTE'
   | 'NOROESTE';
 
+export type CalidadesMode = 'libre' | 'lubens_arroyo';
+
 export interface RenderConfig {
   // 1. General
   cameraAngle: CameraAngle;
@@ -220,7 +220,8 @@ export interface RenderConfig {
   interiorStyle: InteriorStyle;
   lighting: 'daylight_warm' | 'golden_hour' | 'ambient_studio' | 'night_architectural';
   aspectRatio: '16:9' | '4:3' | '1:1' | '3:4';
-  // 2. Pavimento de Vivienda
+  // 2. Pavimento y Calidades de Vivienda
+  calidadesMode?: CalidadesMode;         // 'libre' (elección libre) o 'lubens_arroyo' (calidades Lubens Arroyo blindadas)
   flooringLiving: FlooringType;          // 2.1 Salón & Habitaciones
   flooringKitchen: KitchenFlooringType;  // 2.2 Cocina
   kitchenGresColor: KitchenGresColor;    // 2.2 Color para material de GRES en Cocina
