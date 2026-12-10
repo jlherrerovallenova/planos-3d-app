@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
 import { BatchFailedItem } from '../services/batchRenderPipeline';
+import { enforceLubensArroyoConfig, isLubensArroyoLocked } from '../constants';
 
 export interface BatchRenderResultItem {
   planId: string;
@@ -27,6 +28,7 @@ interface BatchFurnishModalProps {
   failedItems?: BatchFailedItem[];
   batchError?: string | null;
   onDownloadZip?: () => void;
+  promotionName?: string;
 }
 
 export function BatchFurnishModal({
@@ -44,21 +46,24 @@ export function BatchFurnishModal({
   completedResults,
   failedItems = [],
   batchError,
-  onDownloadZip
+  onDownloadZip,
+  promotionName
 }: BatchFurnishModalProps) {
+  const isPromotionLocked = isLubensArroyoLocked(currentConfig, promotionName);
   const [selectedPresetId, setSelectedPresetId] = useState<string>('current');
   const [useReferenceStyle, setUseReferenceStyle] = useState<boolean>(Boolean(referenceRender));
 
   useEffect(() => {
     if (isOpen && !isProcessing && (!completedResults || completedResults.length === 0)) {
-      setSelectedPresetId('current');
+      setSelectedPresetId(isPromotionLocked ? 'preset_lubens_arroyo_oficial' : 'current');
       setUseReferenceStyle(Boolean(referenceRender));
     }
-  }, [isOpen, referenceRender, isProcessing, completedResults]);
+  }, [isOpen, referenceRender, isProcessing, completedResults, isPromotionLocked]);
 
   if (!isOpen) return null;
 
   const handleSelectPreset = (id: string) => {
+    if (isPromotionLocked) return;
     setSelectedPresetId(id);
     // Si cambia a otro preset distinto de la configuración actual, desactivar la referencia visual del lienzo para no mezclar estilos
     setUseReferenceStyle(id === 'current' && Boolean(referenceRender));
@@ -71,6 +76,9 @@ export function BatchFurnishModal({
       if (found) {
         chosenConfig = { ...found.config, roomMarkers: [] };
       }
+    }
+    if (isPromotionLocked || chosenConfig.interiorStyle === 'estilo_lubens_arroyo') {
+      chosenConfig = enforceLubensArroyoConfig(chosenConfig);
     }
     onStartBatch(selectedPlans, chosenConfig, useReferenceStyle && Boolean(referenceRender));
   };
@@ -251,10 +259,18 @@ export function BatchFurnishModal({
 
               {/* Selector de Estilo / Preset */}
               <div className="space-y-2">
-                <label className="text-xs font-bold text-slate-800 block">
-                  Estilo de amueblado para todo el lote
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                <div className="flex items-center justify-between">
+                  <label className="text-xs font-bold text-slate-800 block">
+                    Estilo de amueblado para todo el lote
+                  </label>
+                  {isPromotionLocked && (
+                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <span className="material-symbols-outlined text-[12px]">lock</span>
+                      Lubens Arroyo Blindado
+                    </span>
+                  )}
+                </div>
+                <div className={`grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1 ${isPromotionLocked ? 'opacity-70 pointer-events-none' : ''}`}>
                   <button
                     type="button"
                     onClick={() => handleSelectPreset('current')}
@@ -291,7 +307,7 @@ export function BatchFurnishModal({
               </div>
 
               {/* Anclaje Visual de Estilo Unificado */}
-              {referenceRender && selectedPresetId === 'current' ? (
+              {referenceRender && (selectedPresetId === 'current' || isPromotionLocked) ? (
                 <label className="p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center gap-3 cursor-pointer hover:bg-blue-50 transition">
                   <input
                     type="checkbox"

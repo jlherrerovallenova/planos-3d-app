@@ -15,11 +15,16 @@ import {
   RoomCategory,
   PresetConfig,
   IsometricOrientation,
-  RenderEngine
+  RenderEngine,
+  RenderConfig
 } from './types';
 import { DEFAULT_PROMOTION_LOGO } from './services/defaultPromotionLogo';
 import { DEFAULT_AGENCY_LOGO } from './services/defaultAgencyLogo';
 import { DEFAULT_PROMUEVE_LOGO } from './services/defaultPromueveLogo';
+// Regla arquitectónica inmutable para cerramientos de terraza en todos los planos
+export const IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE =
+  'IMMUTABLE TERRACE & BALCONY ENCLOSURE MANDATE (FIXED ACROSS ALL PLANS, CANNOT BE CHANGED): Whenever a terrace or balcony exists on the blueprint, its perimeter enclosure/railing MUST ALWAYS BE continuous clear tempered glass panels framed strictly by a sleek, minimal steel profile/handrail (cerramiento de cristal con perfil de acero). ABSOLUTE PROHIBITION of vertical bars (barrotes), balusters, metal pickets/spindles, grilles, lattice, solid masonry/brick/concrete parapet walls, or wooden railings — NEVER render bars or any other railing material.';
+
 // Categorías de Estancias para el Identificador
 export const ROOM_CATEGORIES: {
   id: RoomCategory;
@@ -83,7 +88,7 @@ export const ROOM_CATEGORIES: {
       icon: 'deck',
       color: '#16A34A',
       bgLight: '#DCFCE7',
-      promptDesc: 'Exterior Terrace / Balcony with outdoor chairs, small coffee table and open railing view'
+      promptDesc: 'Exterior Terrace / Balcony with outdoor chairs, small coffee table, and ALWAYS enclosed by a continuous clear glass balustrade with a sleek steel profile (strictly NO vertical bars/barrotes, NO spindles, and NO solid masonry parapet)'
     },
     {
       id: 'lavadero_galeria',
@@ -307,6 +312,14 @@ export const COLOR_PALETTE_SCHEMES: {
   promptKeyword: string;
 }[] = [
     {
+      id: 'lubens_arroyo_oficial',
+      label: 'Lubens Arroyo (Oficial Blindado)',
+      badge: 'Blindado',
+      desc: 'Muros azul oscuro, tarima roble, cocina blanca con encimera gris claro, baños gris medio 60x60 y terraza gris oscuro 60x60.',
+      colors: ['#0B253A', '#DFC6A3', '#8E9298', '#4B5563'],
+      promptKeyword: 'Lubens Arroyo official locked residential brochure palette: solid dark navy blue perimeter and interior walls (#0B253A), continuous natural oak floating laminate flooring, white kitchen cabinetry with light grey countertop, medium grey 60x60 bathroom floors with white walls and white showers, dark grey 60x60 terrace floor with 1.2m clear safety glass and aluminum profile'
+    },
+    {
       id: 'pryconsa_roble_teja',
       label: 'Pryconsa: Roble & Teja',
       badge: 'Pryconsa',
@@ -437,6 +450,14 @@ export const INTERIOR_STYLES: {
   promptKeyword: string;
 }[] = [
     {
+      id: 'estilo_lubens_arroyo',
+      label: 'Estilo Lubens Arroyo (Blindado)',
+      badge: 'Promoción Oficial',
+      desc: 'Muros azul oscuro, tarima roble, cocina blanca/encimera gris claro, duchas blancas sin bañeras y terraza cristal 1,2m aluminio con suelo gris oscuro 60x60.',
+      palette: ['#0B253A', '#DFC6A3', '#8E9298', '#FFFFFF'],
+      promptKeyword: 'Lubens Arroyo exclusive locked commercial floor plan style: solid dark navy blue walls (#0B253A), natural oak laminate floors, white doors & wardrobes, anthracite tilt-and-turn fixed+operable windows, white kitchen with light grey countertop, medium grey 60x60 bathroom floors with white walls and white shower trays (no bathtubs), and dark grey 60x60 terrace with 1.2m safety glass and aluminum profile'
+    },
+    {
       id: 'estilo_pryconsa',
       label: 'Estilo Pryconsa Promotor',
       badge: 'Santa Victoria / Campus',
@@ -544,6 +565,13 @@ export const KITCHEN_GRES_COLORS: {
   promptKeyword: string;
 }[] = [
     {
+      id: 'gres_60_gris_lubens',
+      label: 'Gres Gris 60x60cm (Lubens Arroyo)',
+      desc: 'Baldosa cuadrada gris neutro de 60x60 cm para cocinas cerradas.',
+      previewColor: '#9CA3AF',
+      promptKeyword: 'square 60x60cm neutral grey rectified porcelain gres floor tiles (#9CA3AF) with clean joints in closed kitchen'
+    },
+    {
       id: 'gres_blanco_nieve',
       label: 'Blanco Nieve / Satinado',
       desc: 'Gres blanco luminoso y limpio con juntas rectificadas finas.',
@@ -595,6 +623,14 @@ export const KITCHEN_COUNTERTOP_OPTIONS: {
   colorPreview: string;
   promptKeyword: string;
 }[] = [
+    {
+      id: 'quartz_light_grey_lubens',
+      label: 'Cuarzo Gris Claro (Lubens Arroyo)',
+      material: 'Cuarzo / Porcelánico Gris Claro',
+      desc: 'Encimera gris claro uniforme para cocina, isla o península.',
+      colorPreview: '#D1D5DB',
+      promptKeyword: 'smooth matte light grey compact quartz kitchen countertop (#D1D5DB), applied identically to any kitchen island or peninsula'
+    },
     {
       id: 'quartz_calacatta_white',
       label: 'Cuarzo / Silestone Blanco Calacatta',
@@ -681,6 +717,13 @@ export const BATHROOM_GRES_60X60_TONES: {
   promptKeyword: string;
 }[] = [
     {
+      id: 'gres_60_gris_medio_lubens',
+      label: 'Gris Medio 60x60cm (Lubens Arroyo)',
+      desc: 'Pavimento gres 60x60 cm gris medio en baños y aseos.',
+      previewColor: '#8E9298',
+      promptKeyword: 'square 60x60cm medium neutral grey porcelain gres floor tiles (#8E9298) with thin grout lines in bathrooms and guest toilets'
+    },
+    {
       id: 'gres_gris_medio_pryconsa',
       label: 'Gris Cemento Medio (Pryconsa)',
       desc: 'Pavimento cerámico gris neutro de catálogo promotor.',
@@ -745,6 +788,13 @@ export const TERRACE_FLOORING_OPTIONS: {
   previewColor: string;
   promptKeyword: string;
 }[] = [
+    {
+      id: 'gres_60_gris_oscuro_terraza',
+      label: 'Gres Gris Oscuro 60x60cm (Lubens Arroyo)',
+      desc: 'Baldosa exterior gris oscuro 60x60 cm antideslizante.',
+      previewColor: '#4B5563',
+      promptKeyword: 'square 60x60cm dark grey non-slip outdoor porcelain gres tiles (#4B5563) on exterior terrace floor'
+    },
     {
       id: 'terracota_teja_pryconsa',
       label: 'Gres / Tarima Teja Tostada (Pryconsa)',
@@ -1026,7 +1076,92 @@ export const WALL_COLOR_OPTIONS: {
     }
   ];
 // Presets arquitectónicos predeterminados
+// Configuración blindada oficial para la promoción Lubens Arroyo (inmutable)
+export const LUBENS_ARROYO_LOCKED_FIELDS: Partial<RenderConfig> = {
+  cameraAngle: 'plan_2d_furnished',
+  colorPalette: 'lubens_arroyo_oficial',
+  interiorStyle: 'estilo_lubens_arroyo',
+  lighting: 'ambient_studio',
+  flooringLiving: 'light_oak_wood',
+  flooringKitchen: 'gres_porcelanico_cocina',
+  kitchenGresColor: 'gres_60_gris_lubens',
+  kitchenCountertop: 'quartz_light_grey_lubens',
+  flooringBathroomGres60: 'gres_60_gris_medio_lubens',
+  flooringTerrace: 'gres_60_gris_oscuro_terraza',
+  windowType: 'oscilobatiente',
+  windowFrames: 'black_anthracite_metal',
+  doorFinish: 'white_lacquer',
+  interiorWallColor: 'azul_marino_vectorial',
+  exteriorWallColor: 'azul_marino_vectorial',
+  markerBadgeColor: '#0B253A',
+  strictBlueprintFidelity: true,
+  seed: 42,
+  lockSeed: true,
+  generationTemperature: 0.02,
+  extraDetails: ''
+};
+
+export function isLubensArroyoPromotion(promotionName?: string | null): boolean {
+  if (!promotionName) return false;
+  return /lubens\s*[-–—]?\s*arroyo/i.test(promotionName);
+}
+
+export function isLubensArroyoLocked(cfg?: Partial<RenderConfig> | null, promotionName?: string | null): boolean {
+  return Boolean(
+    isLubensArroyoPromotion(promotionName) ||
+      cfg?.interiorStyle === 'estilo_lubens_arroyo' ||
+      cfg?.colorPalette === 'lubens_arroyo_oficial'
+  );
+}
+
+export function enforceLubensArroyoConfig(cfg: RenderConfig): RenderConfig {
+  return {
+    ...cfg,
+    ...LUBENS_ARROYO_LOCKED_FIELDS
+  };
+}
+
 export const DEFAULT_PRESETS: PresetConfig[] = [
+  {
+    id: 'preset_lubens_arroyo_oficial',
+    name: 'LUBENS ARROYO — Estilo Único Oficial (Blindado)',
+    createdAt: -1,
+    isDefault: true,
+    config: {
+      cameraAngle: 'plan_2d_furnished',
+      isometricOrientation: 'south_west',
+      isometricRotationAngle: 0,
+      colorPalette: 'lubens_arroyo_oficial',
+      interiorStyle: 'estilo_lubens_arroyo',
+      lighting: 'ambient_studio',
+      aspectRatio: '16:9',
+      flooringLiving: 'light_oak_wood',
+      flooringKitchen: 'gres_porcelanico_cocina',
+      kitchenGresColor: 'gres_60_gris_lubens',
+      kitchenCountertop: 'quartz_light_grey_lubens',
+      flooringBathroomGres60: 'gres_60_gris_medio_lubens',
+      flooringTerrace: 'gres_60_gris_oscuro_terraza',
+      windowType: 'oscilobatiente',
+      windowFrames: 'black_anthracite_metal',
+      doorFinish: 'white_lacquer',
+      interiorWallColor: 'azul_marino_vectorial',
+      exteriorWallColor: 'azul_marino_vectorial',
+      roomMarkers: [],
+      markerBadgeColor: '#0B253A',
+      promotionLogo: DEFAULT_PROMOTION_LOGO,
+      promotorLogo: DEFAULT_PROMUEVE_LOGO,
+      commercialAgencyLogo: DEFAULT_AGENCY_LOGO,
+      agencyPhone: '983 34 21 32',
+      brochureTemplate: 'lubens_navy_sidebar',
+      unitIdentifier: 'LUBENS ARROYO',
+      extraDetails: '',
+      strictBlueprintFidelity: true,
+      renderEngine: 'auto',
+      seed: 42,
+      lockSeed: true,
+      generationTemperature: 0.02
+    }
+  },
   {
     id: 'preset_estilo_vectorial_nira',
     name: 'ESTILO VECTORIAL — Edificio Nira (Azul Marino & Blanco)',

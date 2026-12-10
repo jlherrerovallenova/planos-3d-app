@@ -12,7 +12,8 @@ import {
   DOOR_FINISH_OPTIONS,
   WALL_COLOR_OPTIONS,
   ROOM_CATEGORIES,
-  KITCHEN_COUNTERTOP_OPTIONS
+  KITCHEN_COUNTERTOP_OPTIONS,
+  IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE
 } from '../constants';
 export function buildArchitecturalPrompt(config: RenderConfig): string {
   const selectedPalette = COLOR_PALETTE_SCHEMES.find(p => p.id === config.colorPalette) || COLOR_PALETTE_SCHEMES[0];
@@ -70,8 +71,24 @@ A separate kitchen flooring is STRICTLY AND EXCLUSIVELY permitted if and only if
    - The shower tray MUST STAND OUT as a sharp, clean, high-contrast solid pure white rectangle against the ${selectedBathGres60.previewColor} floor tiles.
 4. Always frame the white shower tray with a thin, transparent glass partition screen line and a minimal chrome/white drain circle.`;
 
-  // REGLA CRÍTICA ESTRICTA DE COCINAS: ÚNICAMENTE VITROCERÁMICA Y FREGADERO (EL RESTO ES EXCLUSIVAMENTE ENCIMERA)
-  const kitchenMinimalistRule = `CRITICAL ARCHITECTURAL STANDARD FOR ALL KITCHENS (REGLA ESTRICTA DE COCINA: ÚNICAMENTE VITROCERÁMICA Y FREGADERO, EL RESTO EXCLUSIVAMENTE ENCIMERA LIMPIA):
+  // Detección temprana del estilo oficial blindado Lubens Arroyo
+  const isLubensArroyoStyle =
+    config.interiorStyle === 'estilo_lubens_arroyo' ||
+    config.colorPalette === 'lubens_arroyo_oficial';
+
+  // REGLA CRÍTICA ESTRICTA DE COCINAS
+  const kitchenMinimalistRule = isLubensArroyoStyle
+    ? `CRITICAL ARCHITECTURAL STANDARD FOR LUBENS ARROYO KITCHENS (REGLA ESTRICTA DE COCINA LUBENS ARROYO):
+In all kitchens, open-plan kitchens, islands, and peninsulas (in both 2D floor plans and 3D views):
+1. KITCHEN CABINETRY & ISLAND/PENINSULA: ALL base and tall kitchen cabinets MUST be pure clean WHITE (#FFFFFF). If an island or peninsula exists, it MUST use the exact same LIGHT GREY countertop (#D1D5DB) and white cabinetry as the main kitchen.
+2. COUNTERTOP: Smooth matte LIGHT GREY compact quartz countertop (#D1D5DB), completely clean and bare.
+3. STRICTLY VISIBLE KITCHEN ELEMENTS (SOLO ESTOS 3 ELEMENTOS): The ONLY elements visible in the kitchen are:
+   - The flush ceramic/induction cooktop (placa vitrocerámica).
+   - The sink and faucet (fregadero y grifo).
+   - The refrigerator outline/profile (perfil del frigorífico).
+4. ABSOLUTE PROHIBITION of any other visible appliances or countertop clutter: DO NOT draw microwaves, ovens above the counter, range hoods, coffee makers, toasters, blenders, dish drainers, food, pots, or clutter.
+5. PARTITION WALL PRESERVATION: Keep all blueprint kitchen walls intact; NEVER demolish partition walls unless the blueprint itself is open-plan.`
+    : `CRITICAL ARCHITECTURAL STANDARD FOR ALL KITCHENS (REGLA ESTRICTA DE COCINA: ÚNICAMENTE VITROCERÁMICA Y FREGADERO, EL RESTO EXCLUSIVAMENTE ENCIMERA LIMPIA):
 In all kitchens and open-plan kitchen areas (in both 2D floor plans and 3D cutaway renders):
 1. The ONLY kitchen elements and fixtures that must be visible on the kitchen worktop are:
    - The flush/integrated ceramic or induction cooktop (placa vitrocerámica o inducción enrasada).
@@ -112,6 +129,13 @@ STRICT MANDATE: In kitchens, ONLY the vitrocerámica and the fregadero are visib
       const vPos = marker.y < 35 ? 'north' : marker.y > 65 ? 'south' : 'middle';
       const specificNotes = marker.notes ? ` with ${marker.notes}` : '';
       const isKitchen = marker.category === 'cocina' || marker.name.toLowerCase().includes('cocina');
+      const isBathroomOrToilet =
+        marker.category === 'bano_principal' ||
+        marker.category === 'aseo_cortesia' ||
+        /ba[ñn]o|aseo/i.test(marker.name);
+      const isTerraceMarker =
+        marker.category === 'terraza_balcon' ||
+        /terraza|balc[oó]n|porche|solarium/i.test(marker.name);
       const areaDesc = marker.areaSqMeters && marker.areaSqMeters > 0
         ? ` (${marker.areaSqMeters.toFixed(2)} m² useful area)`
         : '';
@@ -124,10 +148,21 @@ STRICT MANDATE: In kitchens, ONLY the vitrocerámica and the fregadero are visib
               ? ' with generous modular sofa, coffee table, entertainment console, and 6-person dining table'
               : ''
         : '';
+      const effectivePromptDesc = isLubensArroyoStyle
+        ? isBathroomOrToilet
+          ? 'Bathroom / Guest Toilet with medium grey 60x60cm floor (#8E9298), white painted walls, strictly solid pure white (#FFFFFF) shower tray ONLY (NEVER a bathtub), fixed glass screen on large showers / sliding glass screen on small showers, white single-basin sink (1 seno) on a vanity cabinet of exact basin width, and white toilet'
+          : isTerraceMarker
+            ? 'Exterior Terrace / Balcony with dark grey 60x60cm outdoor porcelain floor (#4B5563), outdoor furniture, and 1.2m clear safety glass enclosure with slim aluminum profile (strictly NO vertical bars)'
+            : isKitchen
+              ? 'Kitchen with white cabinetry, light grey countertop (#D1D5DB, same on any island or peninsula), and ONLY ceramic cooktop, sink, and refrigerator profile visible (open kitchen uses continuous oak laminate floor; closed kitchen uses 60x60cm grey gres floor)'
+              : (cat?.promptDesc || 'functional room')
+        : (cat?.promptDesc || 'functional room');
       const kitchenConstraint = isKitchen
-        ? ' (strictly bare clean countertop with solely induction cooktop and sink visible)'
+        ? isLubensArroyoStyle
+          ? ' (white cabinetry, light grey countertop, strictly solely cooktop, sink, and refrigerator profile visible)'
+          : ' (strictly bare clean countertop with solely induction cooktop and sink visible)'
         : '';
-      return `Space #${idx + 1} "${marker.name}"${areaDesc} (${hPos}-${vPos}): layout as ${cat?.promptDesc || 'functional room'}${scaleGuideline}${specificNotes}${kitchenConstraint}.`;
+      return `Space #${idx + 1} "${marker.name}"${areaDesc} (${hPos}-${vPos}): layout as ${effectivePromptDesc}${scaleGuideline}${specificNotes}${kitchenConstraint}.`;
     }).join(' ');
     roomsIdentificationClause = `Interior furnishing layout: ${roomDescriptions} All furniture must be strictly scaled in realistic ergonomic proportion to each room area (leaving clear 70-80cm circulation paths around beds, doors, and tables). All floors are clean, continuous architectural materials with furniture only.`;
   }
@@ -240,7 +275,31 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 6. WARDROBES: Simple straight parallel lines for clothes hanging rail, strictly no triangular hangers.
 7. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) everywhere outside the apartment perimeter walls — the light alabaster (#F4F5F7) applies ONLY to interior dry-zone floors, NEVER to the outer canvas background.` : '';
 
-  const hasSpecificBrochureStyle = isVectorialStyle || isPryconsaStyle || isMetrovacesaStyle;
+  // DIRECTIVA ESTRICTA INMUTABLE PARA PROMOCIÓN LUBENS ARROYO (ESTILO ÚNICO BLINDADO)
+  const lubensArroyoDirective = isLubensArroyoStyle ? `CRITICAL IMMUTABLE MANDATE — LUBENS ARROYO LOCKED ARCHITECTURAL STYLE (ESTILO ÚNICO BLINDADO LUBENS ARROYO — NO ALTERABLE):
+1. PERIMETER & INTERIOR WALLS: ALL structural exterior perimeter walls AND all interior partition walls MUST be solid opaque DARK NAVY BLUE (#0B253A) with crisp, razor-sharp straight vector boundaries.
+2. FLOORS (LIVING, DINING, BEDROOMS, HALLWAYS): Continuous natural OAK FLOATING LAMINATE flooring (tarima flotante tipo roble claro) across all living rooms, dining rooms, bedrooms, corridors, and entrance halls.
+3. KITCHEN FLOOR (OPEN vs. CLOSED RULE):
+   - If the kitchen is open-plan / integrated with the living room, the kitchen area MUST use the EXACT SAME continuous oak floating laminate flooring as the living room with zero threshold or material change.
+   - If the kitchen is a closed separate room, the kitchen floor MUST be 60x60cm GREY porcelain gres tiles (#9CA3AF).
+4. KITCHEN CABINETS, COUNTERTOP, ISLAND & APPLIANCES:
+   - ALL kitchen cabinets are pure WHITE (#FFFFFF).
+   - Countertop is smooth LIGHT GREY (#D1D5DB). If there is a kitchen island or peninsula, it MUST have the exact same LIGHT GREY countertop and white cabinetry.
+   - ONLY the ceramic/induction cooktop (vitrocerámica), sink (fregadero), and refrigerator profile/outline (perfil del frigorífico) are visible in the kitchen; zero other appliances or clutter.
+5. BATHROOMS & GUEST TOILETS (BAÑOS Y ASEOS — CERO BAÑERAS):
+   - Floor in ALL bathrooms and guest toilets: MEDIUM GREY 60x60cm porcelain gres tiles (#8E9298).
+   - Bathroom & guest toilet walls (interior wall surfaces in 3D/elevation): WHITE painted walls.
+   - SHOWER TRAYS ONLY (NO BATHTUBS IN ANY CASE): Every bathing area MUST be a solid PURE WHITE (#FFFFFF) shower tray. NEVER render a bathtub (bañera) under any circumstance, even if the CAD drawing depicts one — convert every bath area to a pure white shower tray.
+   - SHOWER SCREENS: Large shower trays have a FIXED clear glass screen (mampara fija); small shower trays have a SLIDING clear glass screen (mampara corredera).
+   - SANITARY FIXTURES & WASHBASINS: ALL toilets/sanitary ware are pure WHITE (#FFFFFF). ALL washbasins are SINGLE-BASIN (1 seno) white sinks mounted on a vanity cabinet matching the exact width of the basin (mueble del tamaño del lavabo).
+6. DOORS & BUILT-IN WARDROBES: ALL passage doors AND ALL built-in wardrobe doors are pure WHITE. In 2D plan view, show clean thin swing arcs for doors and white-framed wardrobes with simple straight parallel CAD hanger lines (| | | | | |, strictly no triangular hangers).
+7. WINDOWS: ALL windows are ANTHRACITE GREY (gris antracita RAL 7016, #2B303A) tilt-and-turn casement windows (oscilobatientes), each clearly divided into ONE FIXED glass panel and ONE OPERABLE tilt-and-turn leaf (una parte fija y otra móvil).
+8. TERRACE / BALCONY (ONLY IF PRESENT ON BLUEPRINT):
+   - Terrace floor: DARK GREY 60x60cm outdoor porcelain tiles (#4B5563).
+   - Terrace enclosure: 1.2m tall clear TEMPERED SAFETY GLASS railing with a slim ALUMINUM profile (cerramiento de cristal de seguridad de 1,2m con perfil de aluminio). ABSOLUTE PROHIBITION of vertical bars (barrotes), balusters, grilles, or masonry parapets.
+9. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) outside the apartment perimeter walls.` : '';
+
+  const hasSpecificBrochureStyle = isLubensArroyoStyle || isVectorialStyle || isPryconsaStyle || isMetrovacesaStyle;
   const strictStyleConsistencyMandate = 'CRITICAL ARCHITECTURAL CONSISTENCY & BRANDING ANCHOR: Exactly replicate the established style palette, line weights, wall fill color, and material finishes across all floor plans of this project. Absolute zero stylistic drift, zero creative reinterpretation, and zero material substitutions between floor plans.';
 
   const lightingPrompt2D = config.furnitureShadows === false
@@ -255,7 +314,9 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     ? 'Even, neutral architectural catalog studio illumination with balanced soft interior shadows, keeping the outer surrounding canvas background strictly pure #FFFFFF white.'
     : 'Warm soft natural daylight streaming through exterior windows with gentle interior ambient occlusion, keeping the outer surrounding canvas background strictly pure #FFFFFF white.';
 
-  const brochure3dDirective = isVectorialStyle
+  const brochure3dDirective = isLubensArroyoStyle
+    ? '3D Architectural Palette (Lubens Arroyo Locked Standard): Solid dark navy blue (#0B253A) cut exterior and interior walls, natural oak floating laminate flooring across living/bedrooms/open kitchen (and 60x60cm grey gres if kitchen is closed), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom/toilet floors with white painted walls, pure white (#FFFFFF) shower trays ONLY (zero bathtubs anywhere, fixed glass screen on large showers / sliding glass screen on small showers), white toilets and single-basin sinks on exact-width vanity cabinets, pure white passage and wardrobe doors, anthracite grey tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace floor enclosed by 1.2m clear safety glass with slim aluminum profile (no bars).'
+    : isVectorialStyle
     ? '3D Architectural Palette (Vectorial Brochure Translation): Solid dark navy blue (#0B253A) cut walls, crisp pure white matte flooring (#FFFFFF), warm champagne-beige (#EAE6DF) upholstered 3D furniture, subtle light-grey bathroom tiles with pure white shower tray, and sand-toned terrace decking.'
     : isPryconsaStyle
     ? '3D Architectural Palette (Pryconsa Translation): Solid dark graphite (#4A4D52) cut walls, light natural blonde oak plank flooring (#F2EAD8), medium neutral grey bathroom ceramic tiles (#8E9298) with pure white shower tray, warm terracotta terrace tiles (#B88D88), and crisp white contemporary 3D furniture.'
@@ -269,6 +330,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       `Zero perspective distortion, completely flat 2D graphic catalog floor plan with furniture symbols placed in top view.`,
       strictStyleConsistencyMandate,
       strictOrthographic2dDirective,
+      lubensArroyoDirective,
       vectorBrochureDirective,
       pryconsaBrochureDirective,
       metrovacesaBrochureDirective,
@@ -290,9 +352,16 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       !hasSpecificBrochureStyle ? `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.` : '',
       `${showerTrayRule}`,
       !hasSpecificBrochureStyle ? terraceDirective : '',
+      isLubensArroyoStyle
+        ? 'TERRACE ENCLOSURE 2D GRAPHIC (LUBENS ARROYO LOCKED): Whenever a terrace or balcony exists, draw its floor in dark grey 60x60cm (#4B5563) and its perimeter enclosure strictly as a slim, clean 1.2m clear safety glass line with a sleek aluminum profile (never vertical bars/barrotes, never thick masonry parapet).'
+        : `${IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE} In 2D plan view, draw any existing terrace/balcony perimeter railing strictly as a slim, clean clear-glass line with a thin dark steel profile handrail (never thick opaque masonry wall, never vertical bars or barred grille).`,
       strictExteriorVoidDirective,
-      `Windows: ${selectedWindowType.promptKeyword} in ${selectedWindowFinish.promptKeyword}.`,
-      `Doors & wardrobes: ${selectedDoor.promptKeyword}.`,
+      isLubensArroyoStyle
+        ? 'Windows (Lubens Arroyo): Anthracite grey (#2B303A) tilt-and-turn windows with one fixed leaf and one operable leaf.'
+        : `Windows: ${selectedWindowType.promptKeyword} in ${selectedWindowFinish.promptKeyword}.`,
+      isLubensArroyoStyle
+        ? 'Doors & wardrobes (Lubens Arroyo): Pure white satin passage doors and white built-in wardrobe doors.'
+        : `Doors & wardrobes: ${selectedDoor.promptKeyword}.`,
       !hasSpecificBrochureStyle ? `Color scheme (applied strictly inside the apartment interior only, NEVER on the outer white background): ${selectedPalette.promptKeyword}.` : '',
       lightingPrompt2D,
       cleanedExtraDetails && !hasSpecificBrochureStyle ? `Extra notes: ${cleanedExtraDetails}.` : '',
@@ -353,9 +422,14 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     !hasSpecificBrochureStyle ? `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.` : '',
     `${showerTrayRule}`,
     !hasSpecificBrochureStyle ? `Terrace flooring: ${selectedTerraceFloor.promptKeyword}.` : '',
+    isLubensArroyoStyle ? lubensArroyoDirective : IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE,
     strictExteriorVoidDirective,
-    `Windows: ${selectedWindowType.promptKeyword} with ${selectedWindowFinish.promptKeyword}.`,
-    `Doors: ${selectedDoor.promptKeyword}.`,
+    isLubensArroyoStyle
+      ? 'Windows (Lubens Arroyo): Anthracite grey (#2B303A) tilt-and-turn windows with one fixed leaf and one operable leaf.'
+      : `Windows: ${selectedWindowType.promptKeyword} with ${selectedWindowFinish.promptKeyword}.`,
+    isLubensArroyoStyle
+      ? 'Doors (Lubens Arroyo): Pure white satin interior passage doors and white built-in wardrobe doors.'
+      : `Doors: ${selectedDoor.promptKeyword}.`,
     config.cameraAngle === 'cenital_90' ? `Built-in wardrobes (armarios empotrados): top-down open cut showing central longitudinal hanging rod with simple straight parallel lines representing hung clothes flush with walls (no triangular hangers).` : '',
     !hasSpecificBrochureStyle ? `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.` : '',
     lightingPrompt3D,
@@ -482,6 +556,10 @@ export function buildTargetedCorrectionPrompt(
     maskClause = `CRITICAL BINARY MASK INSTRUCTIONS (PRECISE INPAINTING): You are provided with a black-and-white MASK image alongside the BASE RENDER image. TASK: Apply the requested modification ("${correctionInstruction}") STRICTLY AND EXCLUSIVELY inside the WHITE areas of the mask. The BLACK areas of the mask are 100% PROTECTED AND MUST REMAIN COMPLETELY UNCHANGED, preserving their exact walls, colors, furniture, and lighting. Seamlessly blend the modified white region into the surrounding black areas.`;
   }
 
+  const isLubensArroyoCorrection =
+    config.interiorStyle === 'estilo_lubens_arroyo' ||
+    config.colorPalette === 'lubens_arroyo_oficial';
+
   return [
     `IMAGE-TO-IMAGE TARGETED ARCHITECTURAL RETOUCH AND EDITING:`,
     `You are editing the provided architectural 3D render image.`,
@@ -491,7 +569,10 @@ export function buildTargetedCorrectionPrompt(
     roomContext,
     `ABSOLUTE PRESERVATION MANDATE: Strictly preserve 100% of the existing camera angle, lighting, 1.2m cutaway wall heights, structural layout, and the flooring, partitions, and furniture in ALL OTHER ROOMS of the house that are not mentioned. Do NOT re-imagine or alter unrelated areas.`,
     `Seamlessly integrate the requested change into the interior style (${config.interiorStyle || 'contemporary'}) with high archviz realism.`,
-    `KITCHEN STANDARD: In all kitchens, strictly ensure ONLY the ceramic cooktop (vitrocerámica) and the sink (fregadero) are visible, and the rest is strictly bare, clean countertop with zero other appliances, zero refrigerators, and zero clutter.`,
+    isLubensArroyoCorrection
+      ? `LUBENS ARROYO IMMUTABLE SPECIFICATION: Keep dark navy blue (#0B253A) walls, oak laminate flooring (and 60x60cm grey gres only in closed kitchens), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom floors with white painted walls, pure white shower trays ONLY (ZERO bathtubs), fixed glass screen on large showers / sliding screen on small showers, white toilets and single-basin sinks on exact-width vanity cabinets, white passage & wardrobe doors, anthracite tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace with 1.2m clear safety glass & aluminum profile (no bars).`
+      : `KITCHEN STANDARD: In all kitchens, strictly ensure ONLY the ceramic cooktop (vitrocerámica) and the sink (fregadero) are visible, and the rest is strictly bare, clean countertop with zero other appliances, zero refrigerators, and zero clutter.`,
+    isLubensArroyoCorrection ? '' : IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE,
     `SURFACE FINISHES: All room floors are seamless, continuous, pristine surfaces with furniture only. No typography or printed labels anywhere on the floor surfaces.`,
     `CAMERA & CANVAS OCCUPANCY: Ensure the entire floor plan fits comfortably within the frame with generous, 100% pure solid white (#FFFFFF / RGB 255,255,255) margins around all perimeter walls (zero off-white, cream, grey, or colored outer background), ensuring no walls, rooms, or furniture touch or spill outside the image borders.`,
     `MANDATORY ZERO-CROPPING RULE: Never crop or cut off any room, bed, desk, or perimeter wall.`,
@@ -554,29 +635,60 @@ export function buildFirstPersonInteriorPrompt(
   const isBathroom = marker.category === 'bano_principal' || marker.category === 'aseo_cortesia' || marker.name.toLowerCase().includes('baño') || marker.name.toLowerCase().includes('aseo');
   const isTerrace = marker.category === 'terraza_balcon' || marker.name.toLowerCase().includes('terraza');
 
+  const isLubensArroyoFp =
+    config.interiorStyle === 'estilo_lubens_arroyo' ||
+    config.colorPalette === 'lubens_arroyo_oficial';
+
   let roomMaterialSpecs = '';
   if (isKitchen) {
-    const kitchenFloor = (config.flooringKitchen === 'gres_porcelanico_cocina' || config.flooringKitchen === 'porcelain_gres_kitchen')
-      ? selectedKitchenGresColor.promptKeyword
-      : `${selectedKitchenFloor.label} flooring`;
-    roomMaterialSpecs = `
+    const kitchenFloor = isLubensArroyoFp
+      ? 'oak floating laminate flooring if open to the living room, or 60x60cm grey porcelain gres tiles (#9CA3AF) if a closed separate kitchen'
+      : (config.flooringKitchen === 'gres_porcelanico_cocina' || config.flooringKitchen === 'porcelain_gres_kitchen')
+        ? selectedKitchenGresColor.promptKeyword
+        : `${selectedKitchenFloor.label} flooring`;
+    roomMaterialSpecs = isLubensArroyoFp
+      ? `
+      ROOM SPECIFICS (LUBENS ARROYO KITCHEN):
+      - Flooring: ${kitchenFloor}.
+      - Cabinetry: Pure white sleek cabinetry; island or peninsula (if any) uses the exact same light grey countertop.
+      - Countertops: Smooth matte light grey countertop (#D1D5DB).
+      - CRITICAL KITCHEN RULE: Show ONLY the integrated ceramic/induction cooktop, sink, and clean refrigerator profile. Zero other clutter.`
+      : `
       ROOM SPECIFICS (KITCHEN):
       - Flooring: ${kitchenFloor}.
       - Countertops: ${selectedCountertop.promptKeyword}.
       - CRITICAL KITCHEN RULE: The kitchen worktop has ONLY the integrated ceramic/induction cooktop and sink. All other countertop surfaces are clean, bare, and uncluttered. Sleek modern cabinetry.`;
   } else if (isBathroom) {
-    roomMaterialSpecs = `
+    roomMaterialSpecs = isLubensArroyoFp
+      ? `
+      ROOM SPECIFICS (LUBENS ARROYO BATHROOM / TOILET):
+      - Flooring: Medium grey 60x60cm porcelain gres tiles (#8E9298).
+      - Walls: White painted bathroom walls.
+      - Shower tray: ALWAYS solid pure white (#FFFFFF) shower tray ONLY (strictly ZERO bathtubs in any case), with a fixed clear glass screen on large showers or sliding clear glass screen on small showers.
+      - Sanitary ware: Pure white toilet, single-basin (1 seno) white sink mounted on a vanity cabinet of the exact same width as the sink, backlit mirror.`
+      : `
       ROOM SPECIFICS (BATHROOM):
       - Flooring: ${selectedBathGres60.promptKeyword} 60x60cm tiles.
       - Shower tray: ALWAYS solid chalk pure white mineral resin tray with a minimalist transparent glass enclosure screen.
       - Vanity unit with modern basin, chrome/matte black tapware, backlit LED mirror.`;
   } else if (isTerrace) {
-    roomMaterialSpecs = `
+    roomMaterialSpecs = isLubensArroyoFp
+      ? `
+      ROOM SPECIFICS (LUBENS ARROYO TERRACE/BALCONY):
+      - Flooring: Dark grey 60x60cm non-slip outdoor porcelain tiles (#4B5563).
+      - Enclosure: 1.2m tall clear tempered safety glass balustrade with a slim aluminum profile ONLY (strictly NO vertical bars/barrotes, NO metal spindles, NO masonry parapet), outdoor lounge furniture, natural exterior daylight.`
+      : `
       ROOM SPECIFICS (TERRACE/BALCONY):
       - Flooring: ${selectedTerraceFloor.promptKeyword}.
-      - Modern glass or aluminum balustrades, outdoor lounge furniture, beautiful natural exterior daylight.`;
+      - Continuous clear tempered glass balustrade with a sleek steel profile/handrail ONLY (strictly NO vertical bars/barrotes, NO metal spindles, NO masonry parapet, and NO other railing types), outdoor lounge furniture, beautiful natural exterior daylight.`;
   } else {
-    roomMaterialSpecs = `
+    roomMaterialSpecs = isLubensArroyoFp
+      ? `
+      ROOM SPECIFICS (LUBENS ARROYO LIVING / BEDROOM):
+      - Flooring: Natural oak floating laminate flooring (tarima flotante tipo roble).
+      - Doors & wardrobes: Pure white satin passage doors and white built-in wardrobe doors.
+      - Windows: Anthracite grey (#2B303A) tilt-and-turn windows with one fixed glass panel and one operable sash.`
+      : `
       ROOM SPECIFICS (LIVING / BEDROOM):
       - Flooring: ${selectedLivingFloor.label} (${selectedLivingFloor.desc}).
       - High-end furniture matching ${selectedStyle.label} style, cozy textured textiles, elegant lighting.`;
@@ -597,9 +709,9 @@ export function buildFirstPersonInteriorPrompt(
     `INTERIOR DESIGN & MATERIAL SPECIFICATIONS:`,
     `- Interior Style: ${selectedStyle.label} (${selectedStyle.desc}).`,
     `- Color Palette: ${selectedPalette.label} (${selectedPalette.desc}).`,
-    `- Walls: ${selectedInteriorWall.promptKeyword}.`,
+    `- Walls: ${isLubensArroyoFp ? (isBathroom ? 'pure matte white painted bathroom walls' : 'clean bright neutral white interior walls') : selectedInteriorWall.promptKeyword}.`,
     `- Doors: ${selectedDoor.promptKeyword}.`,
-    `- Windows: ${selectedWindowType.label} with ${selectedWindowFinish.promptKeyword}.`,
+    `- Windows: ${isLubensArroyoFp ? 'Anthracite grey (#2B303A) tilt-and-turn windows divided into one fixed glass leaf and one operable tilt-and-turn leaf' : `${selectedWindowType.label} with ${selectedWindowFinish.promptKeyword}`}.`,
 
     roomMaterialSpecs,
     `LIGHTING: ${lightingDesc}`,

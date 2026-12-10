@@ -18,7 +18,7 @@ interface PromotionPlansGalleryModalProps {
   onClose: () => void;
   onSelectPlan: (file: File, planInfo: PromotionPlan, promotionName: string) => void;
   onOpenBatchUpload: () => void;
-  onOpenBatchFurnish?: (plans: PromotionPlan[]) => void;
+  onOpenBatchFurnish?: (plans: PromotionPlan[], promotionName?: string) => void;
   onPlanUpdated?: (updatedPlan: PromotionPlan) => void;
   onRendersDeleted?: (deletedPlanIds: string[]) => void;
   activePromotionId?: string;
@@ -164,7 +164,8 @@ export function PromotionPlansGalleryModal({
     const selectedPlansList = plans.filter(p => selectedPlanIds.has(p.id));
     if (selectedPlansList.length === 0) return;
     if (onOpenBatchFurnish) {
-      onOpenBatchFurnish(selectedPlansList);
+      const currentPromoName = promotions.find(p => p.id === selectedPromoId)?.name || '';
+      onOpenBatchFurnish(selectedPlansList, currentPromoName);
     }
   };
 

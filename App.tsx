@@ -13,7 +13,11 @@ import {
 import { generateDefaultFurnitureForRooms, compositePlanWithFurniture } from './services/furnitureManager';
 import {
   DEFAULT_PRESETS,
-  SAMPLE_PLANS
+  SAMPLE_PLANS,
+  IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE,
+  isLubensArroyoPromotion,
+  isLubensArroyoLocked,
+  enforceLubensArroyoConfig
 } from './constants';
 import {
   buildArchitecturalPrompt,
@@ -97,7 +101,7 @@ function rehydrateConfigLogos(cfg: RenderConfig): RenderConfig {
 }
 
 const ARCHITECTURAL_SYSTEM_INSTRUCTION =
-  'You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING & PURE WHITE BACKGROUND MANDATE (ALL STYLES WITHOUT EXCEPTION): The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous margins, and the ENTIRE exterior background outside the apartment perimeter walls MUST ALWAYS be 100% solid pure white (#FFFFFF / RGB 255,255,255) — NEVER off-white, cream, beige, alabaster, grey, dark, or studio-tinted, regardless of interior style, palette, or 2D/3D camera angle. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor.';
+  `You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING & PURE WHITE BACKGROUND MANDATE (ALL STYLES WITHOUT EXCEPTION): The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous margins, and the ENTIRE exterior background outside the apartment perimeter walls MUST ALWAYS be 100% solid pure white (#FFFFFF / RGB 255,255,255) — NEVER off-white, cream, beige, alabaster, grey, dark, or studio-tinted, regardless of interior style, palette, or 2D/3D camera angle. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor. TERRACE ENCLOSURE RULE: Whenever a terrace or balcony exists, it MUST ALWAYS be enclosed with clear tempered safety glass and a sleek metal profile (1.2m glass + aluminum profile in Lubens Arroyo style, or steel profile in other styles) — strictly NO vertical bars (barrotes), balusters, or masonry parapets.`;
 
 const DETERMINISTIC_RENDER_MODELS = [
   'gemini-3.1-flash-image',
@@ -167,7 +171,10 @@ function App() {
       const saved = localStorage.getItem('planos3d_default_config');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed === 'object') return rehydrateConfigLogos(parsed);
+        if (parsed && typeof parsed === 'object') {
+          const rehydrated = rehydrateConfigLogos(parsed);
+          return isLubensArroyoLocked(rehydrated) ? enforceLubensArroyoConfig(rehydrated) : rehydrated;
+        }
       }
     } catch {}
     return DEFAULT_PRESETS[0].config;
@@ -283,6 +290,7 @@ function App() {
   // 4.6.2 Amueblamiento Masivo de Planos
   const [isBatchFurnishOpen, setIsBatchFurnishOpen] = useState<boolean>(false);
   const [batchFurnishPlans, setBatchFurnishPlans] = useState<PromotionPlan[]>([]);
+  const [batchPromotionName, setBatchPromotionName] = useState<string>('');
   const [isBatchProcessing, setIsBatchProcessing] = useState<boolean>(false);
   const [batchProgress, setBatchProgress] = useState<{
     current: number;
@@ -415,10 +423,15 @@ function App() {
     currentPage: number;
   } | null>(null);
 
+  // Estado de blindaje Lubens Arroyo
+  const isPromotionStyleLocked = isLubensArroyoPromotion(activePromotionName);
+  const isLubensArroyoStyleActive = isLubensArroyoLocked(config, activePromotionName);
+
   // Prompt en tiempo real
   const currentPrompt = useMemo(() => {
-    return buildArchitecturalPrompt(config);
-  }, [config]);
+    const effectiveCfg = isLubensArroyoStyleActive ? enforceLubensArroyoConfig(config) : config;
+    return buildArchitecturalPrompt(effectiveCfg);
+  }, [config, isLubensArroyoStyleActive]);
 
   // Limpieza de textos y nombres en plano
   const [isCleaningPlanText, setIsCleaningPlanText] = useState<boolean>(false);
@@ -911,17 +924,23 @@ function App() {
         ? savedMeta.roomMarkers
         : legacyConfigMarkers;
 
-    setConfig((prev) => ({
-      ...prev,
-      ...rawMetaConfig,
-      unitIdentifier: `${freshPlan.portal}${freshPlan.unit_identifier ? ` - ${freshPlan.unit_identifier}` : ''} (${freshPlan.typology})`,
-      orientation: freshPlan.orientation || rawMetaConfig.orientation || undefined,
-      roomMarkers: freshMarkers,
-      customTotalUsefulArea:
-        typeof rawMetaConfig.customTotalUsefulArea === 'number'
-          ? rawMetaConfig.customTotalUsefulArea
-          : undefined
-    }));
+    setConfig((prev) => {
+      const nextCfg: RenderConfig = {
+        ...prev,
+        ...rawMetaConfig,
+        unitIdentifier: `${freshPlan.portal}${freshPlan.unit_identifier ? ` - ${freshPlan.unit_identifier}` : ''} (${freshPlan.typology})`,
+        orientation: freshPlan.orientation || rawMetaConfig.orientation || undefined,
+        roomMarkers: freshMarkers,
+        customTotalUsefulArea:
+          typeof rawMetaConfig.customTotalUsefulArea === 'number'
+            ? rawMetaConfig.customTotalUsefulArea
+            : undefined
+      };
+      return isLubensArroyoPromotion(promoName) ? enforceLubensArroyoConfig(nextCfg) : nextCfg;
+    });
+    if (isLubensArroyoPromotion(promoName)) {
+      setActivePresetId('preset_lubens_arroyo_oficial');
+    }
 
     // Cargar plano de planta con sombra asociado si existe
     setLocationPlanSrc(null);
@@ -1095,8 +1114,9 @@ function App() {
   };
 
   // Amueblamiento masivo de planos seleccionados (pipeline determinista de 3 fases)
-  const handleOpenBatchFurnish = (plansToFurnish: PromotionPlan[]) => {
+  const handleOpenBatchFurnish = (plansToFurnish: PromotionPlan[], promotionName?: string) => {
     setBatchFurnishPlans(plansToFurnish);
+    setBatchPromotionName(promotionName || activePromotionName || '');
     setBatchCompletedResults(null);
     setBatchFailedItems([]);
     setBatchError(null);
@@ -1113,6 +1133,9 @@ function App() {
     useReferenceStyle: boolean = false
   ) => {
     if (plansToProcess.length === 0) return;
+    const effectiveTargetConfig = isLubensArroyoLocked(targetConfig, batchPromotionName || activePromotionName)
+      ? enforceLubensArroyoConfig(targetConfig)
+      : targetConfig;
     batchAbortControllerRef.current?.abort();
     const abortController = new AbortController();
     batchAbortControllerRef.current = abortController;
@@ -1145,7 +1168,7 @@ function App() {
     try {
       const result = await runDeterministicBatchPipeline({
         plansToProcess,
-        targetConfig,
+        targetConfig: effectiveTargetConfig,
         systemInstruction: ARCHITECTURAL_SYSTEM_INSTRUCTION,
         initialStyleAnchor,
         signal: abortController.signal,
@@ -1175,7 +1198,7 @@ function App() {
       }));
 
       batchSessionRef.current = {
-        targetConfig,
+        targetConfig: effectiveTargetConfig,
         styleAnchor: result.styleAnchor,
         lockedModel: result.lockedModel,
         lotAspectRatio: result.lotAspectRatio
@@ -1526,14 +1549,20 @@ function App() {
 
   // Manejo de Presets
   const handleApplyPreset = (preset: PresetConfig) => {
+    if (isPromotionStyleLocked && preset.id !== 'preset_lubens_arroyo_oficial') {
+      setGenerationError('El estilo de la promoción Lubens Arroyo está blindado y no se puede cambiar.');
+      return;
+    }
     setActivePresetId(preset.id);
-    setConfig({
+    const nextCfg: RenderConfig = {
       ...preset.config,
       roomMarkers: config.roomMarkers?.length ? config.roomMarkers : preset.config.roomMarkers
-    });
+    };
+    setConfig(isLubensArroyoLocked(nextCfg, activePromotionName) ? enforceLubensArroyoConfig(nextCfg) : nextCfg);
   };
 
   const handleSavePreset = (name: string, newConfig: RenderConfig) => {
+    if (isPromotionStyleLocked) return;
     const newPreset: PresetConfig = {
       id: `preset_custom_${Date.now()}`,
       name,
@@ -1550,6 +1579,10 @@ function App() {
   };
 
   const handleImportPresetJson = (importedData: any, filename?: string) => {
+    if (isPromotionStyleLocked) {
+      setGenerationError('El estilo de la promoción Lubens Arroyo está blindado y no admite cambios mediante .JSON.');
+      return;
+    }
     try {
       let targetConfig: RenderConfig | null = null;
       let presetName = filename ? filename.replace(/\.json$/i, '').replace(/_/g, ' ') : 'Configuración Importada';
@@ -1577,10 +1610,13 @@ function App() {
       }
 
       // Combinar configuración preservando marcadores de plano actuales si existen
-      const finalConfig: RenderConfig = {
+      const rawFinalConfig: RenderConfig = {
         ...targetConfig,
         roomMarkers: config.roomMarkers?.length ? config.roomMarkers : (targetConfig.roomMarkers || [])
       };
+      const finalConfig: RenderConfig = isLubensArroyoLocked(rawFinalConfig, activePromotionName)
+        ? enforceLubensArroyoConfig(rawFinalConfig)
+        : rawFinalConfig;
 
       const newPreset: PresetConfig = {
         id: `preset_import_${Date.now()}`,
@@ -1896,8 +1932,11 @@ function App() {
       }));
     }
 
+    const effectiveCorrectionCfg = isLubensArroyoStyleActive
+      ? enforceLubensArroyoConfig(config)
+      : config;
     const targetedPrompt = buildTargetedCorrectionPrompt(
-      config,
+      effectiveCorrectionCfg,
       instruction,
       detection.matchedMarker,
       detection.roomIndex,
@@ -2138,7 +2177,8 @@ function App() {
       );
 
       // 2. Construir prompt arquitectónico en primera persona
-      const interiorPrompt = buildFirstPersonInteriorPrompt(config, marker, roomIndex);
+      const effectiveInteriorCfg = isLubensArroyoStyleActive ? enforceLubensArroyoConfig(config) : config;
+      const interiorPrompt = buildFirstPersonInteriorPrompt(effectiveInteriorCfg, marker, roomIndex);
 
       // 3. Motores de imagen Gemini candidatos
       const chosenEngine = config.renderEngine && config.renderEngine !== 'auto' ? config.renderEngine : null;
@@ -2592,6 +2632,7 @@ function App() {
               onSavePreset={(name) => handleSavePreset(name, config)}
               onDeletePreset={handleDeletePreset}
               onImportPresetJson={handleImportPresetJson}
+              isPromotionLocked={isPromotionStyleLocked}
               onExportCurrentJson={() => {
                 downloadJsonConfig(config, `${(config.interiorStyle || 'estilo').toLowerCase()}_config.json`);
                 setGenerationSuccessMessage('Configuración de estilos descargada en .json');
@@ -2608,6 +2649,7 @@ function App() {
             <TabCalidades
               config={config}
               onChangeConfig={setConfig}
+              isLocked={isLubensArroyoStyleActive}
               onApplyChangesInstant={() => {
                 setGenerationSuccessMessage('Memoria de calidades aplicada al instante');
                 setTimeout(() => setGenerationSuccessMessage(null), 3000);
@@ -2973,6 +3015,7 @@ function App() {
         presets={presets}
         currentConfig={config}
         referenceRender={renderedResult}
+        promotionName={batchPromotionName || activePromotionName}
         onStartBatch={handleStartBatchFurnish}
         onCancelBatch={handleCancelBatchFurnish}
         onRetryFailed={handleRetryFailedBatch}

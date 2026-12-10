@@ -17,12 +17,14 @@ interface TabCalidadesProps {
   config: RenderConfig;
   onChangeConfig: React.Dispatch<React.SetStateAction<RenderConfig>>;
   onApplyChangesInstant: () => void;
+  isLocked?: boolean;
 }
 
 export function TabCalidades({
   config,
   onChangeConfig,
-  onApplyChangesInstant
+  onApplyChangesInstant,
+  isLocked = false
 }: TabCalidadesProps) {
   // Swatches visuales con texturas/colores CSS
   const salonFlooringSwatches: { id: FlooringType; label: string; bg: string }[] = [
@@ -44,6 +46,7 @@ export function TabCalidades({
   ];
 
   const kitchenGresColorSwatches: { id: KitchenGresColor; label: string; bg: string }[] = [
+    { id: 'gres_60_gris_lubens', label: 'Gris 60x60 (Lubens)', bg: '#9ca3af' },
     { id: 'gres_blanco_nieve', label: 'Blanco nieve', bg: '#ffffff' },
     { id: 'gres_arena_marfil', label: 'Arena marfil', bg: '#f5ede3' },
     { id: 'gres_greige_calido', label: 'Greige cálido', bg: '#dccfbf' },
@@ -53,6 +56,7 @@ export function TabCalidades({
   ];
 
   const bathroomTones: { id: BathroomFlooring60x60Tone; label: string; bg: string }[] = [
+    { id: 'gres_60_gris_medio_lubens', label: 'Gris medio 60x60', bg: '#8e9298' },
     { id: 'gres_gris_medio_pryconsa', label: 'Gris Pryconsa', bg: '#8e9298' },
     { id: 'metrovacesa_bano_periwinkle', label: 'Azul Metrovacesa', bg: '#d0d7ec' },
     { id: 'gres_60_blanco_puro', label: 'Blanco puro', bg: '#ffffff' },
@@ -64,6 +68,7 @@ export function TabCalidades({
   ];
 
   const terraceFlooringSwatches: { id: TerraceFlooringType; label: string; bg: string }[] = [
+    { id: 'gres_60_gris_oscuro_terraza', label: 'Gris oscuro 60x60', bg: '#4b5563' },
     { id: 'terracota_teja_pryconsa', label: 'Teja tostada (Pryconsa)', bg: '#b88d88' },
     { id: 'teak_deck_wood', label: 'Madera técnica', bg: '#875128' },
     { id: 'grey_outdoor_porcelain', label: 'Porcelánico gris', bg: '#86919c' },
@@ -74,6 +79,7 @@ export function TabCalidades({
   ];
 
   const countertopSwatches: { id: KitchenCountertopType; label: string; bg: string }[] = [
+    { id: 'quartz_light_grey_lubens', label: 'Gris claro (Lubens)', bg: '#d1d5db' },
     { id: 'quartz_calacatta_white', label: 'Cuarzo Calacatta', bg: '#f8fafc' },
     { id: 'granite_black_zimbabwe', label: 'Granito negro', bg: '#18181b' },
     { id: 'ceramic_cement_grey', label: 'Cuarzo gris', bg: '#71717a' },
@@ -110,6 +116,7 @@ export function TabCalidades({
   ];
 
   const interiorWallColors: { id: WallColorType; label: string; bg: string }[] = [
+    { id: 'azul_marino_vectorial', label: 'Azul oscuro', bg: '#0b253a' },
     { id: 'blanco_roto_luz', label: 'Blanco roto', bg: '#faf8f5' },
     { id: 'blanco_puro', label: 'Blanco puro', bg: '#ffffff' },
     { id: 'greige_suave', label: 'Gris cálido', bg: '#ebe5dc' },
@@ -119,6 +126,7 @@ export function TabCalidades({
   ];
 
   const facadeColors: { id: WallColorType; label: string; bg: string }[] = [
+    { id: 'azul_marino_vectorial', label: 'Azul oscuro', bg: '#0b253a' },
     { id: 'gris_niebla', label: 'Gris niebla', bg: '#cbd5e1' },
     { id: 'blanco_roto_luz', label: 'Blanco cal', bg: '#f8fafc' },
     { id: 'arena_calida', label: 'Arena tostada', bg: '#e2d4c0' },
@@ -137,19 +145,37 @@ export function TabCalidades({
         </p>
       </div>
 
+      {/* Banner de bloqueo si es estilo único Lubens Arroyo */}
+      {isLocked && (
+        <div className="p-3 bg-[#0B253A] text-white rounded-xl space-y-1.5 shadow-xs border border-slate-700">
+          <div className="flex items-center gap-2 text-xs font-bold text-amber-200">
+            <span className="material-symbols-outlined text-[16px]">lock</span>
+            <span>Calidades Blindadas — Lubens Arroyo</span>
+          </div>
+          <p className="text-[11px] text-slate-200 leading-snug">
+            Memoria fija no modificable: muros azul oscuro, tarima roble (gres gris 60x60 en cocina cerrada), cocina blanca con encimera gris claro (vitro, fregadero y frigorífico), baños gris medio 60x60 con paredes blancas, duchas blancas sin bañera, puertas blancas, ventanas antracita (fija + móvil) y terraza gris oscuro 60x60 con cristal 1,2 m y aluminio.
+          </p>
+        </div>
+      )}
+
       {/* Banner de aviso / aplicar cambios */}
-      <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl flex items-center justify-between gap-3 shadow-2xs">
-        <p className="text-xs text-blue-900 leading-snug">
-          Los cambios de estilo y calidades se aplican al instante, sin coste de IA.
-        </p>
-        <button
-          onClick={onApplyChangesInstant}
-          className="px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg shadow-xs transition shrink-0 cursor-pointer flex items-center gap-1"
-        >
-          <span className="material-symbols-outlined text-[15px]">sync</span>
-          <span>Aplicar</span>
-        </button>
-      </div>
+      {!isLocked && (
+        <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl flex items-center justify-between gap-3 shadow-2xs">
+          <p className="text-xs text-blue-900 leading-snug">
+            Los cambios de estilo y calidades se aplican al instante, sin coste de IA.
+          </p>
+          <button
+            onClick={onApplyChangesInstant}
+            className="px-3 py-1.5 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-lg shadow-xs transition shrink-0 cursor-pointer flex items-center gap-1"
+          >
+            <span className="material-symbols-outlined text-[15px]">sync</span>
+            <span>Aplicar</span>
+          </button>
+        </div>
+      )}
+
+      {/* Contenedor bloqueable de calidades */}
+      <div className={`space-y-5 ${isLocked ? 'opacity-65 pointer-events-none select-none' : ''}`}>
 
       {/* 1. SECCIÓN PAVIMENTOS */}
       <div className="space-y-4">
@@ -486,6 +512,8 @@ export function TabCalidades({
             })}
           </div>
         </div>
+      </div>
+
       </div>
 
       {/* Reglas fijas de la casa */}

@@ -9,6 +9,7 @@ export type IsometricOrientation =
   | 'north'      // N (Posterior directa)
   | 'west';      // O (Lateral izquierda)
 export type InteriorStyle =
+  | 'estilo_lubens_arroyo'
   | 'estilo_vectorial'
   | 'estilo_pryconsa'
   | 'estilo_metrovacesa'
@@ -25,6 +26,7 @@ export type RenderEngine =
   | 'gemini-2.5-flash-image'
   | 'gemini-3.1-flash-lite-image';
 export type ColorPaletteScheme =
+  | 'lubens_arroyo_oficial'
   | 'vectorial_navy_pure'
   | 'pryconsa_roble_teja'
   | 'metrovacesa_azul_pastel'
@@ -59,6 +61,7 @@ export type KitchenFlooringType =
   | 'white_marble_slab'
   | 'anthracite_slate_kitchen';
 export type KitchenGresColor =
+  | 'gres_60_gris_lubens'
   | 'gres_blanco_nieve'
   | 'gres_arena_marfil'
   | 'gres_greige_calido'
@@ -66,6 +69,7 @@ export type KitchenGresColor =
   | 'gres_cemento_antracita'
   | 'gres_terracota_suave';
 export type KitchenCountertopType =
+  | 'quartz_light_grey_lubens'
   | 'quartz_calacatta_white'
   | 'granite_black_zimbabwe'
   | 'ceramic_cement_grey'
@@ -75,6 +79,7 @@ export type KitchenCountertopType =
   | 'stainless_steel_satin'
   | 'quartz_black_marquina';
 export type BathroomFlooring60x60Tone =
+  | 'gres_60_gris_medio_lubens'
   | 'gres_gris_medio_pryconsa'
   | 'metrovacesa_bano_periwinkle'
   | 'gres_60_blanco_puro'
@@ -84,6 +89,7 @@ export type BathroomFlooring60x60Tone =
   | 'gres_60_beige_travertino'
   | 'gres_60_greige_calido';
 export type TerraceFlooringType =
+  | 'gres_60_gris_oscuro_terraza'
   | 'terracota_teja_pryconsa'
   | 'teak_deck_wood'
   | 'grey_outdoor_porcelain'
