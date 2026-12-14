@@ -20,7 +20,7 @@ import {
 import { analyzeBlueprintRooms } from './planAnalyzer';
 import { sortRoomMarkers } from './roomSorter';
 import { buildArchitecturalPrompt, appendPromptVariation } from './promptBuilder';
-import { extractVisualStyleDna } from './styleProfileHelper';
+import { calibrateStyleConfigFromRender, STYLE_PROFILE_SCHEMA_VERSION } from './styleProfileHelper';
 import { normalizeRenderBackgroundToWhite } from './backgroundNormalizer';
 import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
 
@@ -298,10 +298,15 @@ export async function runDeterministicBatchPipeline({
   let styleAnchor: { base64: string; mimeType: string } | null = initialStyleAnchor
     ? await downscaleImageForApi(initialStyleAnchor.base64, initialStyleAnchor.mimeType, 1400, 'image/jpeg', 0.9)
     : null;
-  let masterStyleDna: string = targetConfig.styleDnaPrompt?.trim() || '';
+  let masterConfig: RenderConfig = { ...targetConfig };
 
-  if (styleAnchor && !masterStyleDna) {
-    masterStyleDna = (await extractVisualStyleDna(styleAnchor.base64, styleAnchor.mimeType, signal)) || '';
+  if (styleAnchor && (!masterConfig.styleDnaPrompt || masterConfig.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION)) {
+    masterConfig = await calibrateStyleConfigFromRender(
+      styleAnchor.base64,
+      styleAnchor.mimeType,
+      masterConfig,
+      signal
+    );
   }
 
   const succeeded: BatchSucceededItem[] = [];
@@ -436,8 +441,7 @@ export async function runDeterministicBatchPipeline({
     );
 
     const perPlanConfig: RenderConfig = {
-      ...targetConfig,
-      ...(masterStyleDna ? { styleDnaPrompt: masterStyleDna } : {}),
+      ...masterConfig,
       aspectRatio: lotAspectRatio,
       roomMarkers: item.planMarkers,
       ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
@@ -544,9 +548,13 @@ export async function runDeterministicBatchPipeline({
             'image/jpeg',
             0.9
           );
-          if (!masterStyleDna) {
-            masterStyleDna =
-              (await extractVisualStyleDna(res.rendered.base64, res.rendered.mimeType, signal)) || '';
+          if (!masterConfig.styleDnaPrompt || masterConfig.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION) {
+            masterConfig = await calibrateStyleConfigFromRender(
+              res.rendered.base64,
+              res.rendered.mimeType,
+              masterConfig,
+              signal
+            );
           }
           const itemResult: BatchSucceededItem = {
             planId: masterCandidate.plan.id,

@@ -83,7 +83,7 @@ import {
   extractStyleProfileConfig,
   applyStyleProfileToCurrentConfig,
   createStyleReferenceThumbnail,
-  extractVisualStyleDna,
+  calibrateStyleConfigFromRender,
   STYLE_PROFILE_SCHEMA_VERSION,
   persistCustomPresetsSafely
 } from './services/styleProfileHelper';
@@ -1610,19 +1610,24 @@ function App() {
       ? await createStyleReferenceThumbnail(sourceRef.base64, sourceRef.mimeType)
       : undefined;
 
-    let styleDnaPrompt = newConfig.styleDnaPrompt;
-    if (sourceRef?.base64 && (!styleDnaPrompt || Boolean(renderedResult?.base64))) {
-      setGenerationSuccessMessage(`Analizando acabado visual para guardar perfil "${name}"...`);
-      const extracted = await extractVisualStyleDna(sourceRef.base64, sourceRef.mimeType);
-      if (extracted) {
-        styleDnaPrompt = extracted;
-      }
+    let calibratedConfig = newConfig;
+    if (
+      sourceRef?.base64 &&
+      (!calibratedConfig.styleDnaPrompt ||
+        calibratedConfig.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION ||
+        Boolean(renderedResult?.base64))
+    ) {
+      setGenerationSuccessMessage(`Calibrando colores reales y materiales para guardar "${name}"...`);
+      calibratedConfig = await calibrateStyleConfigFromRender(
+        sourceRef.base64,
+        sourceRef.mimeType,
+        calibratedConfig
+      );
     }
 
     const profileCfg = extractStyleProfileConfig({
-      ...newConfig,
-      ...(usedEngine ? { renderEngine: usedEngine } : {}),
-      ...(styleDnaPrompt ? { styleDnaPrompt, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
+      ...calibratedConfig,
+      ...(usedEngine ? { renderEngine: usedEngine } : {})
     });
 
     const newPreset: PresetConfig = {
@@ -1647,8 +1652,8 @@ function App() {
     } catch {}
 
     setGenerationSuccessMessage(
-      styleDnaPrompt
-        ? `Perfil "${name}" guardado con firma de estilo visual y calidades exactas.`
+      profileCfg.styleDnaPrompt
+        ? `Perfil "${name}" calibrado y guardado con colores reales y acabados exactos.`
         : `Perfil "${name}" guardado correctamente.`
     );
     setTimeout(() => setGenerationSuccessMessage(null), 4000);
@@ -1710,17 +1715,24 @@ function App() {
         ? await createStyleReferenceThumbnail(importedStyleRef.base64, importedStyleRef.mimeType || 'image/jpeg')
         : undefined;
 
-      let importedStyleDna = targetConfig.styleDnaPrompt;
-      if (compactRef?.base64 && !importedStyleDna) {
-        importedStyleDna = await extractVisualStyleDna(compactRef.base64, compactRef.mimeType);
+      let calibratedTarget = targetConfig;
+      if (
+        compactRef?.base64 &&
+        (!calibratedTarget.styleDnaPrompt ||
+          calibratedTarget.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION)
+      ) {
+        calibratedTarget = await calibrateStyleConfigFromRender(
+          compactRef.base64,
+          compactRef.mimeType,
+          calibratedTarget
+        );
       }
 
       const profileConfig = extractStyleProfileConfig({
-        ...targetConfig,
-        ...(importedEngine && (!targetConfig.renderEngine || targetConfig.renderEngine === 'auto')
+        ...calibratedTarget,
+        ...(importedEngine && (!calibratedTarget.renderEngine || calibratedTarget.renderEngine === 'auto')
           ? { renderEngine: importedEngine }
-          : {}),
-        ...(importedStyleDna ? { styleDnaPrompt: importedStyleDna, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
+          : {})
       });
       const finalConfig = applyStyleProfileToCurrentConfig(config, profileConfig);
 
@@ -1771,19 +1783,19 @@ function App() {
       ? await createStyleReferenceThumbnail(renderedResult.base64, renderedResult.mimeType)
       : undefined;
 
-    let styleDnaPrompt = clonedSource.styleDnaPrompt;
+    let calibratedClone = clonedSource;
     if (renderedResult?.base64) {
-      setGenerationSuccessMessage('Extrayendo firma visual del render para clonar estilo...');
-      const extracted = await extractVisualStyleDna(renderedResult.base64, renderedResult.mimeType);
-      if (extracted) {
-        styleDnaPrompt = extracted;
-      }
+      setGenerationSuccessMessage('Midiendo colores reales de muros, suelos y acabados del render...');
+      calibratedClone = await calibrateStyleConfigFromRender(
+        renderedResult.base64,
+        renderedResult.mimeType,
+        clonedSource
+      );
     }
 
     const cleanProfile = extractStyleProfileConfig({
-      ...clonedSource,
-      ...(usedEngine ? { renderEngine: usedEngine } : {}),
-      ...(styleDnaPrompt ? { styleDnaPrompt, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
+      ...calibratedClone,
+      ...(usedEngine ? { renderEngine: usedEngine } : {})
     });
     const nextConfig = applyStyleProfileToCurrentConfig(config, cleanProfile);
 
@@ -1804,6 +1816,9 @@ function App() {
     setPresets((prev) => [newPreset, ...prev.filter((p) => p.name !== presetName)]);
     setActivePresetId(newPreset.id);
     setConfig(nextConfig);
+    if (activeCloudRenderConfig) {
+      setActiveCloudRenderConfig(nextConfig);
+    }
     setActiveStyleReference(styleReferenceImage ? { ...styleReferenceImage, label: presetName } : null);
     try {
       localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(nextConfig)));
@@ -1847,37 +1862,22 @@ function App() {
     const flowSdk = (window as any).Flow;
 
     try {
-      // Garantizar firma visual no espacial v2 (styleDnaPrompt) si el perfil activo no la tiene o es heredada
+      // Calibrar colores reales y firma visual v3 si el perfil clonado/guardado aún usaba metadatos antiguos o sin calibrar
       let effectiveConfigForPrompt = config;
       if (activeStyleReference?.base64 && (!config.styleDnaPrompt || config.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION)) {
-        const extractedDna = await extractVisualStyleDna(
+        const calibrated = await calibrateStyleConfigFromRender(
           activeStyleReference.base64,
-          activeStyleReference.mimeType
+          activeStyleReference.mimeType,
+          config
         );
-        if (extractedDna) {
-          effectiveConfigForPrompt = {
-            ...config,
-            styleDnaPrompt: extractedDna,
-            styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
-          };
-          setConfig((prev) => ({
-            ...prev,
-            styleDnaPrompt: extractedDna,
-            styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
-          }));
+        if (calibrated !== config) {
+          effectiveConfigForPrompt = applyStyleProfileToCurrentConfig(config, calibrated);
+          setConfig(effectiveConfigForPrompt);
           if (activePresetId) {
+            const calibratedProfile = extractStyleProfileConfig(calibrated);
             setPresets((prev) =>
               prev.map((p) =>
-                p.id === activePresetId
-                  ? {
-                      ...p,
-                      config: {
-                        ...p.config,
-                        styleDnaPrompt: extractedDna,
-                        styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
-                      }
-                    }
-                  : p
+                p.id === activePresetId ? { ...p, config: calibratedProfile } : p
               )
             );
           }
@@ -2883,14 +2883,21 @@ function App() {
                 const styleReferenceImage = sourceRef?.base64
                   ? await createStyleReferenceThumbnail(sourceRef.base64, sourceRef.mimeType)
                   : undefined;
-                let styleDnaPrompt = config.styleDnaPrompt;
-                if (sourceRef?.base64 && !styleDnaPrompt) {
-                  styleDnaPrompt = await extractVisualStyleDna(sourceRef.base64, sourceRef.mimeType);
+                let exportSourceConfig = config;
+                if (
+                  sourceRef?.base64 &&
+                  (!exportSourceConfig.styleDnaPrompt ||
+                    exportSourceConfig.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION)
+                ) {
+                  exportSourceConfig = await calibrateStyleConfigFromRender(
+                    sourceRef.base64,
+                    sourceRef.mimeType,
+                    exportSourceConfig
+                  );
                 }
                 const profileCfg = extractStyleProfileConfig({
-                  ...config,
-                  ...(usedEngine ? { renderEngine: usedEngine } : {}),
-                  ...(styleDnaPrompt ? { styleDnaPrompt, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
+                  ...exportSourceConfig,
+                  ...(usedEngine ? { renderEngine: usedEngine } : {})
                 });
                 const exportPayload = {
                   name: config.interiorStyle || 'Estilo',

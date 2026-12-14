@@ -228,11 +228,11 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
     : `FURNITURE ALIGNMENT: Furnish every room cleanly matching the main CAD furniture orientation and scale (respecting beds, sofa, dining table, kitchen bar, sink, and cooktop anchor positions from the CAD drawing while keeping 70-80cm clear paths).`;
 
   const cleanedStyleDna =
-    config.styleDnaPrompt && config.styleDnaVersion === 2
+    config.styleDnaPrompt && config.styleDnaVersion === 3
       ? config.styleDnaPrompt.trim()
       : '';
   const styleDnaDirective = cleanedStyleDna
-    ? `NON-SPATIAL GRAPHIC STYLE NUANCE (APPLY ONLY TONE, TEXTILE FINISH & LIGHTING MOOD — NEVER OVERRIDE CAMERA PROJECTION OR LAYOUT): ${cleanedStyleDna}`
+    ? `NON-SPATIAL CALIBRATED STYLE FINISH (REPLICATE THIS EXACT WALL HEX, WOOD FINISH, MATERIAL PALETTE & LIGHTING MOOD — NEVER COPY ANY OTHER PLAN'S LAYOUT): ${cleanedStyleDna}`
     : '';
   const cleanedExtraDetails = config.extraDetails
     ? config.extraDetails
@@ -345,7 +345,7 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
       roomsIdentificationClause,
       commercialWardrobes2dDirective,
       !hasSpecificBrochureStyle ? `Interior style (applied ONLY inside the apartment rooms): ${selectedStyle.label}.` : '',
-      !hasSpecificBrochureStyle ? `Walls: ${selectedInteriorWall.promptKeyword} on interior walls, ${selectedExteriorWall.promptKeyword} on perimeter exterior walls.` : '',
+      !hasSpecificBrochureStyle ? `WALL FILL COLOR MANDATE (TOP PRIORITY — OVERRIDES ROOM DECOR PALETTE): Paint ALL interior partition walls strictly in ${selectedInteriorWall.promptKeyword} and ALL exterior perimeter walls strictly in ${selectedExteriorWall.promptKeyword}.` : '',
       !hasSpecificBrochureStyle ? `Flooring living & bedrooms: ${selectedLivingFloor.label}.` : '',
       !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
       !hasSpecificBrochureStyle ? `Kitchen countertop: ${selectedCountertop.promptKeyword}.` : '',
@@ -420,7 +420,7 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
       ? `Low-relief crisp architectural cut walls with razor-sharp vertical edges (NEVER collapse or erase bedroom/corridor/kitchen partition walls next to doorways).`
       : `Walls cut cleanly at 1.2m height showing interior rooms, furniture, and daylight.`,
     brochure3dDirective,
-    !hasSpecificBrochureStyle ? `Interior walls color: ${selectedInteriorWall.promptKeyword}. Exterior facade walls color: ${selectedExteriorWall.promptKeyword}.` : '',
+    !hasSpecificBrochureStyle ? `WALL FILL COLOR MANDATE (TOP PRIORITY — OVERRIDES ROOM DECOR PALETTE): Paint ALL interior partition walls strictly in ${selectedInteriorWall.promptKeyword} and ALL exterior perimeter walls strictly in ${selectedExteriorWall.promptKeyword}.` : '',
     !hasSpecificBrochureStyle ? `Interior style (applied STRICTLY inside the apartment rooms only, NEVER on the outer background): ${selectedStyle.promptKeyword}.` : '',
     !hasSpecificBrochureStyle ? `Living room & bedrooms flooring: ${selectedLivingFloor.label}.` : '',
     !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
