@@ -2,6 +2,8 @@ import { PresetConfig, RenderConfig } from '../types';
 import { enforceLubensArroyoCalidades, isLubensArroyoCalidades } from '../constants';
 import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
 
+export const STYLE_PROFILE_SCHEMA_VERSION = 2;
+
 const STYLE_DNA_EXTRACTION_MODELS = [
   'gemini-3-flash-preview',
   'gemini-2.5-flash'
@@ -33,11 +35,15 @@ export function normalizeCalidadesModeConfig(cfg: RenderConfig): RenderConfig {
     ...(legacyStyle ? { interiorStyle: 'estilo_vectorial' } : {}),
     ...(legacyPalette ? { colorPalette: 'vectorial_navy_pure' } : {})
   };
-  if (legacyStyle || legacyPalette || isLubensArroyoCalidades(normalizedBase)) {
-    return enforceLubensArroyoCalidades(normalizedBase);
+  const cleanedBase: RenderConfig =
+    normalizedBase.styleDnaPrompt && normalizedBase.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION
+      ? { ...normalizedBase, styleDnaPrompt: undefined, styleDnaVersion: undefined }
+      : normalizedBase;
+  if (legacyStyle || legacyPalette || isLubensArroyoCalidades(cleanedBase)) {
+    return enforceLubensArroyoCalidades(cleanedBase);
   }
   return {
-    ...normalizedBase,
+    ...cleanedBase,
     calidadesMode: 'libre'
   };
 }
@@ -134,15 +140,12 @@ export async function extractVisualStyleDna(
   try {
     const compact = await downscaleImageForApi(base64, mimeType, 896, 'image/jpeg', 0.82);
     const instruction = [
-      'Analyze ONLY the visual graphic rendering style, color palette, materials, lighting, and projection angle of this architectural floor plan render.',
-      'STRICTLY FORBIDDEN: Do NOT mention room count, room names, floor plan shape, chamfered corners, diagonal walls, terrace size, balconies, layout, furniture placement, or building footprint geometry.',
-      'Return ONE concise paragraph (maximum 85 words in English) specifying strictly:',
-      '1) Camera projection (strict flat 0-deg 2D orthographic vs raised 3D top-down vs 45-deg isometric) and wall cut depth;',
-      '2) Exact wall fill color/hex tone and wall outline thickness;',
-      '3) Wood/living floor shade, grain, and plank direction;',
-      '4) Bathroom tile tone, kitchen cabinetry/countertop finish, and terrace tile finish;',
-      '5) Furniture rendering style (2D flat vector vs 3D textured), upholstery colors, and shadow softness;',
-      '6) Outer background crisp pure white.'
+      'Analyze ONLY the graphic texture, wood warmth, textile tone, and lighting mood of this architectural floor plan render.',
+      'STRICTLY FORBIDDEN: Do NOT mention camera angle/perspective (2D vs 3D), raised wall height, room count, room names, floor plan shape, chamfered corners, terraces, balconies, bathtubs, or furniture layout.',
+      'Return ONE concise paragraph (maximum 65 words in English) describing strictly:',
+      '1) Wood grain warmth/shade and matte/satin finish;',
+      '2) Upholstery fabric colors and decor palette mood;',
+      '3) Wall outline crispness and shadow softness.'
     ].join(' ');
 
     for (const model of STYLE_DNA_EXTRACTION_MODELS) {

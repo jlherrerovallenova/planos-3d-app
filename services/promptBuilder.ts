@@ -42,40 +42,39 @@ export function buildArchitecturalPrompt(config: RenderConfig): string {
     (config.flooringKitchen === 'matching_living_oak' && !hasSeparateClosedKitchenMarker)
   );
 
-  // DIRECTIVA CRÍTICA UNIVERSAL: SUELO CONTINUO EN COCINAS ABIERTAS / INTEGRADAS CON EL SALÓN (TODOS LOS ESTILOS)
-  const openKitchenUnifiedFlooringDirective = `CRITICAL UNIVERSAL MANDATE FOR OPEN-PLAN KITCHENS (REGLA UNIVERSAL EN TODOS LOS ESTILOS — COCINA INTEGRADA CON EL MISMO SUELO DEL SALÓN):
-If the kitchen is integrated, open-plan, or part of the living/dining room space (cocina abierta, cocina americana, o salón-comedor-cocina sharing the same room without partition walls):
-THE KITCHEN FLOOR MUST 100% ALWAYS HAVE THE EXACT SAME FLOORING AS THE LIVING ROOM (${selectedLivingFloor.label}).
-The living room flooring (${selectedLivingFloor.label}) MUST extend continuously, seamlessly, and uninterrupted throughout the entire open kitchen zone with ZERO floor material changes, ZERO threshold lines, and ZERO tile breaks.
-DO NOT render tiles, microcement, or a contrasting floor in the kitchen if it opens onto or shares space with the living room.
-A separate kitchen flooring is STRICTLY AND EXCLUSIVELY permitted if and only if the kitchen is a 100% closed, separate room completely enclosed by four partition walls and an interior door.`;
-
   // Descripción del suelo de cocina teniendo en cuenta si está abierta al salón o cerrada
   const kitchenFloorPrompt = isOpenKitchen
     ? `Continuous seamless ${selectedLivingFloor.label} (100% matching the living room floor with zero transition across the open-plan living-kitchen)`
     : config.flooringKitchen === 'matching_living_oak'
       ? `Continuous seamless ${selectedLivingFloor.label} (identical to living room floor)`
       : config.flooringKitchen === 'metrovacesa_pastel_blue'
-        ? `Soft pastel periwinkle blue wash floor in closed kitchen (#D0D7EC) (only if closed by walls; if open to living room, strictly use ${selectedLivingFloor.label})`
+        ? `Soft pastel periwinkle blue wash floor in closed kitchen (#D0D7EC)`
         : (config.flooringKitchen === 'gres_porcelanico_cocina' || config.flooringKitchen === 'porcelain_gres_kitchen')
-          ? `${selectedKitchenGresColor.promptKeyword} (only if closed by walls; if open to living room, strictly use ${selectedLivingFloor.label})`
-          : `${selectedKitchenFloor.label} in kitchen floor (only if closed by walls; if open to living room, strictly use ${selectedLivingFloor.label})`;
+          ? `${selectedKitchenGresColor.promptKeyword}`
+          : `${selectedKitchenFloor.label} in closed kitchen floor`;
 
-  // REGLA SUPREMA ESTRICTA: IDENTIFICACIÓN Y PINTADO DE PLATOS DE DUCHA Y BAÑERAS EN BLANCO PURO (#FFFFFF)
-  const showerTrayRule = `CRITICAL MANDATORY SHOWER TRAY & BATHTUB STANDARD (IDENTIFICACIÓN EXACTA Y BLANCO PURO #FFFFFF EN PLATOS DE DUCHA):
-1. SHOWER TRAY & BATHTUB IDENTIFICATION: In all bathrooms and guest half-baths, accurately locate every shower tray (plato de ducha) and bathtub enclosure indicated on the CAD blueprint (typically in corners, marked with a diagonal line, corner drain hole circle, or enclosed by a glass screen line).
-2. 100% SOLID PURE CHALK WHITE COLOR FILL: Every shower tray and bathtub MUST BE RENDERED IN SOLID, OPAQUE, PRISTINE PURE WHITE (#FFFFFF) mineral resin or white acrylic.
-3. ABSOLUTE PROHIBITION OF TILE OR FLOOR COLOR IN SHOWER TRAYS:
-   - NEVER, UNDER ANY CIRCUMSTANCES, paint or extend the bathroom floor tiles, gres, microcement, or floor color into the shower tray!
-   - The shower tray must NEVER match or blend into the bathroom floor tiles.
-   - The shower tray MUST STAND OUT as a sharp, clean, high-contrast solid pure white rectangle against the ${selectedBathGres60.previewColor} floor tiles.
-4. Always frame the white shower tray with a thin, transparent glass partition screen line and a minimal chrome/white drain circle.`;
+  // DIRECTIVA CRÍTICA DE SUELO DE COCINA (ABIERTA VS CERRADA — SIN CONTRADICCIONES)
+  const kitchenRuleDirective = isOpenKitchen
+    ? `OPEN-PLAN KITCHEN FLOOR MANDATE: Because the kitchen is open/integrated with the living room, extend the living room floor (${selectedLivingFloor.label}) seamlessly and continuously across the entire kitchen area with ZERO tile breaks or transitions.`
+    : hasSeparateClosedKitchenMarker
+      ? `CLOSED SEPARATE KITCHEN FLOOR MANDATE: The kitchen is a SEPARATE CLOSED room enclosed by partition walls and doorway(s). NEVER paint living room oak/wood flooring inside this closed kitchen — strictly render the kitchen floor in ${kitchenFloorPrompt}.`
+      : `KITCHEN FLOOR RULE: If open to the living room without walls, continue ${selectedLivingFloor.label}; if enclosed by partition walls and a door, render ${kitchenFloorPrompt}.`;
 
   // Detección de calidades blindadas Lubens Arroyo (independiente del Estilo seleccionado)
   const isLubensArroyoStyle =
     config.calidadesMode === 'lubens_arroyo' ||
     (config.interiorStyle as string) === 'estilo_lubens_arroyo' ||
     (config.colorPalette as string) === 'lubens_arroyo_oficial';
+
+  // REGLA SUPREMA ESTRICTA: IDENTIFICACIÓN Y PINTADO DE PLATOS DE DUCHA EN BLANCO PURO (#FFFFFF)
+  const showerTrayRule = isLubensArroyoStyle
+    ? `CRITICAL BATHROOM SHOWER TRAY MANDATE (LUBENS ARROYO — ZERO BATHTUBS ANYWHERE):
+1. Locate EVERY bathing zone, bathtub symbol, or shower rectangle drawn in ALL bathrooms and guest toilets on the blueprint.
+2. CONVERT EVERY SINGLE BATHTUB INTO A MODERN FLAT SHOWER TRAY (PLATO DE DUCHA): NEVER render a bathtub (bañera), even if the CAD linework shows a tub!
+3. Render EVERY shower tray as 100% SOLID, OPAQUE PURE CHALK WHITE (#FFFFFF) mineral resin contrasting sharply against the medium grey 60x60cm (${selectedBathGres60.previewColor}) bathroom tiles (NEVER extend grey tiles into the shower tray), with a clear tempered glass screen (fixed glass on large showers, sliding glass on small showers), a white toilet, and a white single-basin vanity sink matching exact basin width.`
+    : `CRITICAL MANDATORY SHOWER TRAY & BATHTUB STANDARD (BLANCO PURO #FFFFFF):
+1. Accurately locate every shower tray and bathtub drawn on the CAD blueprint.
+2. Render every shower tray and bathtub in 100% SOLID PURE CHALK WHITE (#FFFFFF) mineral resin/acrylic contrasting cleanly against the ${selectedBathGres60.previewColor} bathroom floor tiles (NEVER extend bathroom tile color inside the shower tray or bathtub). Frame shower trays with a clean transparent glass screen and drain.`;
 
   // REGLA CRÍTICA ESTRICTA DE COCINAS
   const kitchenMinimalistRule = isLubensArroyoStyle
@@ -214,29 +213,26 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
       ? `STRICT PROHIBITION OF EXTERIOR TERRACES OR BALCONIES: This residence has NO terrace or balcony. DO NOT invent, draw, or render ANY outdoor terrace, balcony, veranda, deck, patio, or outdoor furniture anywhere. All areas outside exterior walls MUST REMAIN 100% PURE EMPTY WHITE BACKGROUND.`
       : `Terrace flooring (ONLY if a terrace or balcony is explicitly drawn inside the source blueprint): ${selectedTerraceFloor.promptKeyword}. Never invent terraces outside the drawn footprint; all exterior areas outside the walls MUST remain 100% pure empty white background.`;
 
-  // MANDATO DE FIDELIDAD ESTRUCTURAL 1:1 (CALCO INMUTABLE)
+  // MANDATO DE FIDELIDAD ESTRUCTURAL 1:1 (CALCO INMUTABLE Y PRESERVACIÓN DE TABIQUES Y PUERTAS)
   const strictFidelityMandate = config.strictBlueprintFidelity !== false
-    ? `CRITICAL ARCHITECTURAL MANDATE — ZERO-HALLUCINATION BLUEPRINT FIDELITY (CALCO 1:1 ESTRUCTURAL):
-1. The input image is an official architectural CAD master blueprint. Every wall line, exterior boundary, interior partition, structural column, door opening, and window is 100% FIXED AND UNALTERABLE.
-2. ABSOLUTE PROHIBITION OF HALLUCINATIONS:
-   - DO NOT add walls, DO NOT delete walls, DO NOT knock down kitchen partitions.
-   - DO NOT invent phantom hallways, corridors, or outdoor terraces.
-   - DO NOT change windows into doors, and DO NOT move door openings.
-3. Every room's exact shape, perimeter, and wall thickness must correspond 1:1 with topological precision to the source blueprint.
-4. DO NOT invent extra rooms or exterior spaces that do not exist in the source blueprint.`
-    : `Maintain overall architectural layout and room boundaries from the reference blueprint.`;
+    ? `CRITICAL ARCHITECTURAL MANDATE — ZERO-HALLUCINATION 1:1 BLUEPRINT FIDELITY & DOORWAY WALL LOCK:
+1. TRACE EVERY WALL AND PARTITION 1:1: Every exterior wall AND every thin interior partition wall enclosing bedrooms, corridors, bathrooms, kitchen, and living room is 100% FIXED.
+2. DOORWAY & PARTITION INTEGRITY (NEVER DELETE WALLS NEXT TO DOORS): CAD quarter-circle door swing arcs represent a hinged door leaf framed inside a CONTINUOUS solid partition wall on both sides. NEVER erase, shorten, break, or open up any bedroom, corridor, bathroom, living room, or kitchen partition wall beside a doorway swing! Keep every doorway jamb solid and draw every hinged door cleanly.
+3. FIXTURE & PLUMBING ANCHOR (ZERO SWAPS): Keep kitchen cabinetry runs, kitchen sink, ceramic cooktop, bathroom toilets, washbasins, showers, and built-in wardrobe bays in their EXACT CAD coordinates and alignment (strictly NEVER swap cooktop and sink positions, and NEVER alter room shapes).
+4. ZERO HALLUCINATIONS: Do not add chamfered corners, do not invent extra terraces or balconies, and keep the apartment footprint strictly 1:1 with the CAD blueprint.`
+    : `Maintain overall architectural layout, interior partition walls, doorways, and room boundaries from the reference blueprint.`;
 
   // MANDATO DE MOBILIARIO SEGÚN OPCIÓN DE USUARIO
   const furnitureMandate = config.removeOriginalFurniture === false
-    ? `FURNITURE FIDELITY (CONSERVAR MOBILIARIO CAD ORIGINAL):
-The reference blueprint already contains technical 2D CAD furniture symbols (beds, sofas, tables, sanitarios).
-Render high-end photorealistic materials and textures DIRECTLY OVER these exact indicated furniture locations and orientations.
-DO NOT displace, duplicate, or invent a different furniture layout.`
-    : `FURNITURE STANDARD: Furnish each room cleanly and proportionately according to its architectural designation. Ensure all furniture respects circulation clearances and never obstructs doors or windows.`;
+    ? `FURNITURE FIDELITY (CONSERVAR MOBILIARIO CAD ORIGINAL): Render textures and finishes DIRECTLY over the exact CAD furniture symbols, fixtures, kitchen sink, cooktop, beds, sofas, and dining table without moving them.`
+    : `FURNITURE ALIGNMENT: Furnish every room cleanly matching the main CAD furniture orientation and scale (respecting beds, sofa, dining table, kitchen bar, sink, and cooktop anchor positions from the CAD drawing while keeping 70-80cm clear paths).`;
 
-  const cleanedStyleDna = config.styleDnaPrompt ? config.styleDnaPrompt.trim() : '';
+  const cleanedStyleDna =
+    config.styleDnaPrompt && config.styleDnaVersion === 2
+      ? config.styleDnaPrompt.trim()
+      : '';
   const styleDnaDirective = cleanedStyleDna
-    ? `NON-SPATIAL GRAPHIC STYLE DNA (REPLICATE THIS EXACT VISUAL FINISH, COLORS, PROJECTION & RENDERING TECHNIQUE WITHOUT COPYING ANY OTHER PLAN'S LAYOUT): ${cleanedStyleDna}`
+    ? `NON-SPATIAL GRAPHIC STYLE NUANCE (APPLY ONLY TONE, TEXTILE FINISH & LIGHTING MOOD — NEVER OVERRIDE CAMERA PROJECTION OR LAYOUT): ${cleanedStyleDna}`
     : '';
   const cleanedExtraDetails = config.extraDetails
     ? config.extraDetails
@@ -353,7 +349,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       !hasSpecificBrochureStyle ? `Flooring living & bedrooms: ${selectedLivingFloor.label}.` : '',
       !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
       !hasSpecificBrochureStyle ? `Kitchen countertop: ${selectedCountertop.promptKeyword}.` : '',
-      openKitchenUnifiedFlooringDirective,
+      kitchenRuleDirective,
       kitchenMinimalistRule,
       !hasSpecificBrochureStyle ? `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.` : '',
       `${showerTrayRule}`,
@@ -376,10 +372,11 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       `High-end architectural presentation graphics with clean, pristine, unbroken floor surfaces, top-view furniture, and a 100% pure solid white (#FFFFFF / RGB 255,255,255) outer background outside the perimeter walls.`
     ].filter(Boolean).join(' ');
   }
-  // Vista 3D Dollhouse
+  // Vista 3D / Cenital 90° Realista
   let angleDesc = '3D isometric cutaway dollhouse maquette view (45-degree axonometric angle)';
-  if (config.cameraAngle === 'cenital_90') {
-    angleDesc = 'Top-down 90-degree 3D architectural floor plan view with raised cut walls';
+  const isCenital90 = config.cameraAngle === 'cenital_90';
+  if (isCenital90) {
+    angleDesc = 'Strictly vertical top-down 90-degree architectural floor plan view with subtle crisp low-relief cut walls (ZERO perspective tilt, ZERO camera angle lean, preserving every thin interior partition wall and doorway jamb continuously from corner to corner)';
   } else if (config.cameraAngle === 'isometric_cutaway') {
     angleDesc = 'Sectional 3D cutaway architectural perspective';
   } else if (config.cameraAngle === 'isometric_45') {
@@ -408,8 +405,10 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     angleDesc = `3D isometric cutaway dollhouse maquette view (45-degree axonometric angle, ${directionStr})`;
   }
   return [
-    `Transform this clean architectural blueprint into an ultra-realistic ${angleDesc}.`,
+    `Transform this clean architectural blueprint into ${isCenital90 ? 'a crisp architectural top-down presentation plan' : `an ultra-realistic ${angleDesc}`}.`,
+    isCenital90 ? angleDesc : '',
     strictStyleConsistencyMandate,
+    lubensArroyoDirective,
     strictFidelityMandate,
     furnitureMandate,
     strictSinglePlanMandate,
@@ -417,34 +416,38 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     strictFramingAndOccupancyDirective,
     strictNoTextInRoomsDirective,
     roomsIdentificationClause,
-    `Walls cut cleanly at 1.2m height showing interior rooms, furniture, and daylight.`,
+    isCenital90
+      ? `Low-relief crisp architectural cut walls with razor-sharp vertical edges (NEVER collapse or erase bedroom/corridor/kitchen partition walls next to doorways).`
+      : `Walls cut cleanly at 1.2m height showing interior rooms, furniture, and daylight.`,
     brochure3dDirective,
     !hasSpecificBrochureStyle ? `Interior walls color: ${selectedInteriorWall.promptKeyword}. Exterior facade walls color: ${selectedExteriorWall.promptKeyword}.` : '',
     !hasSpecificBrochureStyle ? `Interior style (applied STRICTLY inside the apartment rooms only, NEVER on the outer background): ${selectedStyle.promptKeyword}.` : '',
     !hasSpecificBrochureStyle ? `Living room & bedrooms flooring: ${selectedLivingFloor.label}.` : '',
     !hasSpecificBrochureStyle ? `Kitchen flooring: ${kitchenFloorPrompt}.` : '',
-    `Kitchen countertop work surfaces: ${selectedCountertop.promptKeyword}.`,
-    openKitchenUnifiedFlooringDirective,
+    !isLubensArroyoStyle ? `Kitchen countertop work surfaces: ${selectedCountertop.promptKeyword}.` : '',
+    kitchenRuleDirective,
     kitchenMinimalistRule,
     !hasSpecificBrochureStyle ? `Bathrooms flooring: ${selectedBathGres60.promptKeyword}.` : '',
     `${showerTrayRule}`,
     !hasSpecificBrochureStyle ? `Terrace flooring: ${selectedTerraceFloor.promptKeyword}.` : '',
-    isLubensArroyoStyle ? lubensArroyoDirective : IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE,
+    !isLubensArroyoStyle ? IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE : '',
     strictExteriorVoidDirective,
     isLubensArroyoStyle
       ? 'Windows (Lubens Arroyo): Anthracite grey (#2B303A) tilt-and-turn windows with one fixed leaf and one operable leaf.'
       : `Windows: ${selectedWindowType.promptKeyword} with ${selectedWindowFinish.promptKeyword}.`,
     isLubensArroyoStyle
-      ? 'Doors (Lubens Arroyo): Pure white satin interior passage doors and white built-in wardrobe doors.'
+      ? 'Doors & wardrobes (Lubens Arroyo): Pure white satin interior passage doors and white built-in wardrobe doors.'
       : `Doors: ${selectedDoor.promptKeyword}.`,
-    config.cameraAngle === 'cenital_90' ? `Built-in wardrobes (armarios empotrados): top-down open cut showing central longitudinal hanging rod with simple straight parallel lines representing hung clothes flush with walls (no triangular hangers).` : '',
+    commercialWardrobes2dDirective,
     !hasSpecificBrochureStyle ? `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.` : '',
-      lightingPrompt3D,
+    lightingPrompt3D,
     config.furnitureShadows === false ? 'Minimal crisp lighting without heavy drop shadows under furniture.' : '',
     styleDnaDirective,
     cleanedExtraDetails ? `Client details: ${cleanedExtraDetails}.` : '',
     strictNoTablesDirective,
-    `Unreal Engine 5 archviz render quality isolated cleanly as a cutout on a 100% pure solid white (#FFFFFF / RGB 255,255,255) background (strictly NO studio grey floor, NO tinted backdrop, NO outer ground plane, NO sky, NO exterior cast shadows outside the perimeter walls), crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`
+    isCenital90
+      ? `Clean high-definition commercial real estate architectural dossier render isolated cleanly on a 100% pure solid white (#FFFFFF / RGB 255,255,255) outer background, preserving 100% continuous partition walls, doorway swings, exact CAD kitchen fixture positions, unbroken floors, and zero text.`
+      : `Unreal Engine 5 archviz render quality isolated cleanly as a cutout on a 100% pure solid white (#FFFFFF / RGB 255,255,255) background (strictly NO studio grey floor, NO tinted backdrop, NO outer ground plane, NO sky, NO exterior cast shadows outside the perimeter walls), crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`
   ].filter(Boolean).join(' ');
 }
 

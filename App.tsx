@@ -84,6 +84,7 @@ import {
   applyStyleProfileToCurrentConfig,
   createStyleReferenceThumbnail,
   extractVisualStyleDna,
+  STYLE_PROFILE_SCHEMA_VERSION,
   persistCustomPresetsSafely
 } from './services/styleProfileHelper';
 
@@ -100,8 +101,8 @@ const ARCHITECTURAL_SYSTEM_INSTRUCTION =
   `You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING & PURE WHITE BACKGROUND MANDATE (ALL STYLES WITHOUT EXCEPTION): The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous margins, and the ENTIRE exterior background outside the apartment perimeter walls MUST ALWAYS be 100% solid pure white (#FFFFFF / RGB 255,255,255) — NEVER off-white, cream, beige, alabaster, grey, dark, or studio-tinted, regardless of interior style, palette, or 2D/3D camera angle. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor. TERRACE ENCLOSURE RULE: Whenever a terrace or balcony exists, it MUST ALWAYS be enclosed with clear tempered safety glass and a sleek metal profile (1.2m glass + aluminum profile in Lubens Arroyo style, or steel profile in other styles) — strictly NO vertical bars (barrotes), balusters, or masonry parapets.`;
 
 const DETERMINISTIC_RENDER_MODELS = [
-  'gemini-3.1-flash-image',
   'gemini-3-pro-image',
+  'gemini-3.1-flash-image',
   'gemini-2.5-flash-image'
 ];
 
@@ -1621,7 +1622,7 @@ function App() {
     const profileCfg = extractStyleProfileConfig({
       ...newConfig,
       ...(usedEngine ? { renderEngine: usedEngine } : {}),
-      ...(styleDnaPrompt ? { styleDnaPrompt } : {})
+      ...(styleDnaPrompt ? { styleDnaPrompt, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
     });
 
     const newPreset: PresetConfig = {
@@ -1719,7 +1720,7 @@ function App() {
         ...(importedEngine && (!targetConfig.renderEngine || targetConfig.renderEngine === 'auto')
           ? { renderEngine: importedEngine }
           : {}),
-        ...(importedStyleDna ? { styleDnaPrompt: importedStyleDna } : {})
+        ...(importedStyleDna ? { styleDnaPrompt: importedStyleDna, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
       });
       const finalConfig = applyStyleProfileToCurrentConfig(config, profileConfig);
 
@@ -1782,7 +1783,7 @@ function App() {
     const cleanProfile = extractStyleProfileConfig({
       ...clonedSource,
       ...(usedEngine ? { renderEngine: usedEngine } : {}),
-      ...(styleDnaPrompt ? { styleDnaPrompt } : {})
+      ...(styleDnaPrompt ? { styleDnaPrompt, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
     });
     const nextConfig = applyStyleProfileToCurrentConfig(config, cleanProfile);
 
@@ -1846,21 +1847,36 @@ function App() {
     const flowSdk = (window as any).Flow;
 
     try {
-      // Garantizar firma visual no espacial (styleDnaPrompt) si el perfil activo solo tenía miniatura heredada
+      // Garantizar firma visual no espacial v2 (styleDnaPrompt) si el perfil activo no la tiene o es heredada
       let effectiveConfigForPrompt = config;
-      if (activeStyleReference?.base64 && !config.styleDnaPrompt) {
+      if (activeStyleReference?.base64 && (!config.styleDnaPrompt || config.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION)) {
         const extractedDna = await extractVisualStyleDna(
           activeStyleReference.base64,
           activeStyleReference.mimeType
         );
         if (extractedDna) {
-          effectiveConfigForPrompt = { ...config, styleDnaPrompt: extractedDna };
-          setConfig((prev) => ({ ...prev, styleDnaPrompt: extractedDna }));
+          effectiveConfigForPrompt = {
+            ...config,
+            styleDnaPrompt: extractedDna,
+            styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
+          };
+          setConfig((prev) => ({
+            ...prev,
+            styleDnaPrompt: extractedDna,
+            styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
+          }));
           if (activePresetId) {
             setPresets((prev) =>
               prev.map((p) =>
                 p.id === activePresetId
-                  ? { ...p, config: { ...p.config, styleDnaPrompt: extractedDna } }
+                  ? {
+                      ...p,
+                      config: {
+                        ...p.config,
+                        styleDnaPrompt: extractedDna,
+                        styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
+                      }
+                    }
                   : p
               )
             );
@@ -2215,7 +2231,7 @@ function App() {
       const chosenEngine = config.renderEngine && config.renderEngine !== 'auto' ? config.renderEngine : null;
       const candidateModels = chosenEngine
         ? [chosenEngine]
-        : ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'];
+        : ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
 
       // Imagen base: priorizar el render actual (Image-to-Image) para preservar contexto arquitectónico
       const baseImgToRefine = renderedResult || sourceImage;
@@ -2403,7 +2419,7 @@ function App() {
       const chosenEngine = config.renderEngine && config.renderEngine !== 'auto' ? config.renderEngine : null;
       const candidateModels = chosenEngine
         ? [chosenEngine]
-        : ['gemini-3.1-flash-image', 'gemini-3-pro-image', 'gemini-2.5-flash-image'];
+        : ['gemini-3-pro-image', 'gemini-3.1-flash-image', 'gemini-2.5-flash-image'];
 
       let generatedInterior: { base64: string; mimeType: string } | null = null;
       let usedEngineName = '';
@@ -2874,7 +2890,7 @@ function App() {
                 const profileCfg = extractStyleProfileConfig({
                   ...config,
                   ...(usedEngine ? { renderEngine: usedEngine } : {}),
-                  ...(styleDnaPrompt ? { styleDnaPrompt } : {})
+                  ...(styleDnaPrompt ? { styleDnaPrompt, styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION } : {})
                 });
                 const exportPayload = {
                   name: config.interiorStyle || 'Estilo',

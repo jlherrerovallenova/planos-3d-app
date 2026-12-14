@@ -56,7 +56,7 @@ export interface BatchPipelineResult {
   cancelled: boolean;
 }
 
-const DEFAULT_BATCH_MODEL = 'gemini-3.1-flash-image';
+const DEFAULT_BATCH_MODEL = 'gemini-3-pro-image';
 
 function readBlobAsDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
