@@ -158,7 +158,17 @@ function App() {
   });
   const [activePresetId, setActivePresetId] = useState<string | null>(() => {
     try {
-      return localStorage.getItem('planos3d_active_preset_id') || DEFAULT_PRESETS[0].id;
+      const migrated = localStorage.getItem('planos3d_lubens_v160_migrated');
+      const stored = localStorage.getItem('planos3d_active_preset_id');
+      if (!migrated) {
+        localStorage.setItem('planos3d_lubens_v160_migrated', '1');
+        if (!stored || stored === 'preset_estilo_vectorial_nira' || stored.startsWith('preset_clone_')) {
+          localStorage.setItem('planos3d_active_preset_id', DEFAULT_PRESETS[0].id);
+          localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(DEFAULT_PRESETS[0].config)));
+          return DEFAULT_PRESETS[0].id;
+        }
+      }
+      return stored || DEFAULT_PRESETS[0].id;
     } catch {
       return DEFAULT_PRESETS[0].id;
     }

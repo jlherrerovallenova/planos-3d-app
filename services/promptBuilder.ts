@@ -278,28 +278,32 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
 
   // DIRECTIVA ESTRICTA INMUTABLE PARA PROMOCIÓN LUBENS ARROYO (ESTILO ÚNICO BLINDADO)
   const lubensArroyoDirective = isLubensArroyoStyle ? `CRITICAL IMMUTABLE MANDATE — LUBENS ARROYO LOCKED ARCHITECTURAL STYLE (ESTILO ÚNICO BLINDADO LUBENS ARROYO — NO ALTERABLE):
-1. PERIMETER & INTERIOR WALLS: ALL structural exterior perimeter walls AND all interior partition walls MUST be solid opaque DARK NAVY BLUE (#0B253A) with crisp, razor-sharp straight vector boundaries.
-2. FLOORS (LIVING, DINING, BEDROOMS, HALLWAYS): Continuous natural OAK FLOATING LAMINATE flooring (tarima flotante tipo roble claro) across all living rooms, dining rooms, bedrooms, corridors, and entrance halls.
+1. PERIMETER & INTERIOR WALLS: ALL structural exterior perimeter walls AND all interior partition walls MUST be solid opaque DARK NAVY BLUE (#0B253A) top fill with clean pure white inner painted room faces along crisp vertical low-relief walls and razor-sharp boundaries.
+2. FLOORS (LIVING, DINING, BEDROOMS, HALLWAYS): Continuous natural OAK FLOATING LAMINATE flooring (tarima flotante tipo roble claro horizontal) across all living rooms, dining rooms, bedrooms, corridors, and entrance halls.
 3. KITCHEN FLOOR (OPEN vs. CLOSED RULE):
    - If the kitchen is open-plan / integrated with the living room, the kitchen area MUST use the EXACT SAME continuous oak floating laminate flooring as the living room with zero threshold or material change.
    - If the kitchen is a closed separate room, the kitchen floor MUST be 60x60cm GREY porcelain gres tiles (#9CA3AF).
 4. KITCHEN CABINETS, COUNTERTOP, ISLAND & APPLIANCES:
    - ALL kitchen cabinets are pure WHITE (#FFFFFF).
    - Countertop is smooth LIGHT GREY (#D1D5DB). If there is a kitchen island or peninsula, it MUST have the exact same LIGHT GREY countertop and white cabinetry.
-   - ONLY the ceramic/induction cooktop (vitrocerámica), sink (fregadero), and refrigerator profile/outline (perfil del frigorífico) are visible in the kitchen; zero other appliances or clutter.
+   - ONLY the ceramic/induction cooktop (vitrocerámica), sink (fregadero), and refrigerator profile/outline (perfil del frigorífico) are visible in the kitchen in their exact CAD positions; zero other appliances or clutter.
 5. BATHROOMS & GUEST TOILETS (BAÑOS Y ASEOS — CERO BAÑERAS):
-   - Floor in ALL bathrooms and guest toilets: MEDIUM GREY 60x60cm porcelain gres tiles (#8E9298).
-   - Bathroom & guest toilet walls (interior wall surfaces in 3D/elevation): WHITE painted walls.
-   - SHOWER TRAYS ONLY (NO BATHTUBS IN ANY CASE): Every bathing area MUST be a solid PURE WHITE (#FFFFFF) shower tray. NEVER render a bathtub (bañera) under any circumstance, even if the CAD drawing depicts one — convert every bath area to a pure white shower tray.
+   - Floor in ALL bathrooms and guest toilets: MEDIUM GREY 60x60cm porcelain gres tiles (#8E9298) with subtle thin grout grid.
+   - Bathroom & guest toilet walls (interior wall surfaces): WHITE painted walls.
+   - SHOWER TRAYS ONLY (NO BATHTUBS IN ANY CASE): Every bathing area MUST be a solid PURE WHITE (#FFFFFF) flat walk-in shower tray. NEVER render a bathtub (bañera) under any circumstance, even if the CAD drawing depicts one — convert every bath area to a pure white shower tray.
    - SHOWER SCREENS: Large shower trays have a FIXED clear glass screen (mampara fija); small shower trays have a SLIDING clear glass screen (mampara corredera).
    - SANITARY FIXTURES & WASHBASINS: ALL toilets/sanitary ware are pure WHITE (#FFFFFF). ALL washbasins are SINGLE-BASIN (1 seno) white sinks mounted on a vanity cabinet matching the exact width of the basin (mueble del tamaño del lavabo).
-6. DOORS & BUILT-IN WARDROBES: ALL passage doors AND ALL built-in wardrobe doors are pure WHITE. In 2D plan view, show clean thin swing arcs for doors and white-framed wardrobes with simple straight parallel CAD hanger lines (| | | | | |, strictly no triangular hangers).
+6. DOORS & BUILT-IN WARDROBES: ALL passage doors AND ALL built-in wardrobe doors are pure WHITE with crisp thin white 90-degree swing arcs. Inside wardrobes show strictly straight vertical parallel CAD hanger lines (| | | | | |) OR clean closed white cabinet doors — ABSOLUTE PROHIBITION of triangular or zig-zag (/\\/\\/\\) coat hangers.
 7. WINDOWS: ALL windows are ANTHRACITE GREY (gris antracita RAL 7016, #2B303A) tilt-and-turn casement windows (oscilobatientes), each clearly divided into ONE FIXED glass panel and ONE OPERABLE tilt-and-turn leaf (una parte fija y otra móvil).
 8. TERRACE / BALCONY (ONLY IF PRESENT ON BLUEPRINT):
-   - Terrace floor: DARK GREY 60x60cm outdoor porcelain tiles (#4B5563).
+   - Terrace floor: NEUTRAL/DARK GREY 60x60cm outdoor porcelain tiles (#4B5563 / #6B7280).
    - Terrace enclosure: 1.2m tall clear TEMPERED SAFETY GLASS railing with a slim ALUMINUM profile (cerramiento de cristal de seguridad de 1,2m con perfil de aluminio). ABSOLUTE PROHIBITION of vertical bars (barrotes), balusters, grilles, or masonry parapets.
 9. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) outside the apartment perimeter walls.
-10. GRAPHIC & FURNITURE STYLING: Render the furniture silhouettes, decor textiles, and graphic line styling matching "${selectedStyle.label}" and color mood "${selectedPalette.label}", WITHOUT ever overriding or altering ANY of the locked Lubens Arroyo walls, floors, doors, windows, kitchen, bathroom, or terrace specifications above.` : '';
+10. GRAPHIC & FURNITURE STYLING: ${
+    config.interiorStyle === 'estilo_lubens_arroyo'
+      ? 'Soft warm sand-greige (#D6CFC7) linen sectional sofas, lounge chairs, and upholstered bed headboards, crisp stone-white bedding, natural brushed oak dining/coffee tables and TV console, subtle warm late-afternoon diagonal daylight shadows across rooms — keeping every locked Lubens Arroyo material above 100% immutable.'
+      : `Render furniture silhouettes, decor textiles, and line styling matching "${selectedStyle.label}" and color mood "${selectedPalette.label}", WITHOUT overriding or altering ANY locked Lubens Arroyo walls, floors, doors, windows, kitchen, bathroom, or terrace specifications above.`
+  }` : '';
 
   const hasSpecificBrochureStyle = isLubensArroyoStyle || isVectorialStyle || isPryconsaStyle || isMetrovacesaStyle;
   const strictStyleConsistencyMandate = 'CRITICAL ARCHITECTURAL CONSISTENCY & BRANDING ANCHOR: Exactly replicate the established style palette, line weights, wall fill color, and material finishes across all floor plans of this project. Absolute zero stylistic drift, zero creative reinterpretation, and zero material substitutions between floor plans.';

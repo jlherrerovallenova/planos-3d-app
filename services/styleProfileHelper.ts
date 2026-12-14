@@ -14,7 +14,11 @@ import {
   WallColorType,
   WindowFrameFinish
 } from '../types';
-import { enforceLubensArroyoCalidades, isLubensArroyoCalidades } from '../constants';
+import {
+  enforceLubensArroyoCalidades,
+  isLubensArroyoCalidades,
+  LUBENS_ARROYO_MASTER_STYLE_DNA
+} from '../constants';
 import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
 
 export const STYLE_PROFILE_SCHEMA_VERSION = 3;
@@ -130,6 +134,7 @@ const VALID_LIGHTING = new Set<RenderConfig['lighting']>([
 ]);
 
 const VALID_INTERIOR_STYLES = new Set<InteriorStyle>([
+  'estilo_lubens_arroyo',
   'estilo_vectorial',
   'estilo_pryconsa',
   'estilo_metrovacesa',
@@ -183,19 +188,31 @@ export function stripLargeLogosForStorage(cfg: RenderConfig): RenderConfig {
 }
 
 export function normalizeCalidadesModeConfig(cfg: RenderConfig): RenderConfig {
-  const legacyStyle = (cfg.interiorStyle as string) === 'estilo_lubens_arroyo';
+  const isOfficialLubensStyle = (cfg.interiorStyle as string) === 'estilo_lubens_arroyo';
   const legacyPalette = (cfg.colorPalette as string) === 'lubens_arroyo_oficial';
   const normalizedBase: RenderConfig = {
     ...cfg,
-    ...(legacyStyle ? { interiorStyle: 'estilo_vectorial' } : {}),
-    ...(legacyPalette ? { colorPalette: 'vectorial_navy_pure' } : {})
+    ...(isOfficialLubensStyle ? { interiorStyle: 'estilo_lubens_arroyo' } : {}),
+    ...(legacyPalette ? { colorPalette: isOfficialLubensStyle ? 'neutral_balanced' : 'vectorial_navy_pure' } : {})
   };
   const cleanedBase: RenderConfig =
     normalizedBase.styleDnaPrompt && normalizedBase.styleDnaVersion !== STYLE_PROFILE_SCHEMA_VERSION
       ? { ...normalizedBase, styleDnaPrompt: undefined, styleDnaVersion: undefined }
       : normalizedBase;
-  if (legacyStyle || legacyPalette || isLubensArroyoCalidades(cleanedBase)) {
-    return enforceLubensArroyoCalidades(cleanedBase);
+  if (isOfficialLubensStyle || legacyPalette || isLubensArroyoCalidades(cleanedBase)) {
+    const enforced = enforceLubensArroyoCalidades(cleanedBase);
+    if (isOfficialLubensStyle) {
+      return {
+        ...enforced,
+        interiorStyle: 'estilo_lubens_arroyo',
+        cameraAngle: enforced.cameraAngle || 'cenital_90',
+        lighting: enforced.lighting || 'daylight_warm',
+        colorPalette: enforced.colorPalette || 'neutral_balanced',
+        styleDnaPrompt: enforced.styleDnaPrompt || LUBENS_ARROYO_MASTER_STYLE_DNA,
+        styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
+      };
+    }
+    return enforced;
   }
   return {
     ...cleanedBase,
@@ -214,6 +231,7 @@ export function extractStyleProfileConfig(cfg: RenderConfig): RenderConfig {
   // Evita que una paleta exclusiva de folleto secuestre estilos libres en promptBuilder
   if (
     normalized.calidadesMode !== 'lubens_arroyo' &&
+    normalized.interiorStyle !== 'estilo_lubens_arroyo' &&
     normalized.interiorStyle !== 'estilo_vectorial' &&
     normalized.interiorStyle !== 'estilo_pryconsa' &&
     normalized.interiorStyle !== 'estilo_metrovacesa' &&

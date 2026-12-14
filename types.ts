@@ -9,6 +9,7 @@ export type IsometricOrientation =
   | 'north'      // N (Posterior directa)
   | 'west';      // O (Lateral izquierda)
 export type InteriorStyle =
+  | 'estilo_lubens_arroyo'
   | 'estilo_vectorial'
   | 'estilo_pryconsa'
   | 'estilo_metrovacesa'

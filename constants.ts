@@ -442,6 +442,14 @@ export const INTERIOR_STYLES: {
   promptKeyword: string;
 }[] = [
     {
+      id: 'estilo_lubens_arroyo',
+      label: 'ESTILO LUBENS ARROYO',
+      badge: 'Oficial Blindado',
+      desc: 'Cenital 90° con muros azul marino (#0B253A), tarima roble, gres gris en baños/cocina cerrada/terraza, duchas blancas y puertas blancas.',
+      palette: ['#0B253A', '#D8C3A5', '#8E9298', '#FFFFFF'],
+      promptKeyword: 'Lubens Arroyo Official Locked Architectural Standard (Realista Cenital 90-degree vertical cut with crisp low-relief walls): solid opaque dark Prussian navy blue cut wall tops (#0B253A) with clean pure white inner room wall surfaces, warm natural light oak horizontal floating laminate planks across living/bedrooms/open kitchen, 60x60cm cool medium grey porcelain gres in closed kitchens and bathrooms (#8E9298/#9CA3AF), white kitchen cabinets with matte light grey quartz countertop (#D1D5DB) and matching island/peninsula showing ONLY flush black induction cooktop, stainless sink and fridge outline, strictly solid pure white (#FFFFFF) walk-in shower trays ONLY with clear glass screens (ZERO bathtubs), white single-basin vanity sinks matching basin width and white toilets, pure white hinged doors and thin white 90-deg swing arcs, wardrobes with strictly straight perpendicular vertical CAD hanger lines (| | | | |, ZERO triangles or zig-zags), dark anthracite grey (#2B303A) tilt-and-turn window frames, grey 60x60cm outdoor terrace porcelain slabs with 1.2m clear glass + slim aluminum rail (zero vertical bars), soft warm sand-greige (#D6CFC7) upholstery, brushed oak wood furniture, soft warm natural diagonal daylight shadows, and 100% solid pure white (#FFFFFF) outer canvas margins.'
+    },
+    {
       id: 'estilo_pryconsa',
       label: 'Estilo Pryconsa Promotor',
       badge: 'Santa Victoria / Campus',
@@ -1061,6 +1069,9 @@ export const WALL_COLOR_OPTIONS: {
   ];
 // Presets arquitectónicos predeterminados
 // Calidades blindadas oficiales de Lubens Arroyo (independientes del Estilo elegido)
+export const LUBENS_ARROYO_MASTER_STYLE_DNA =
+  'Exact cut wall fill color #0B253A (solid opaque dark Prussian navy blue) with clean pure white inner painted room faces along crisp low-relief vertical walls (strict 90-degree cenital orthographic cut, ZERO perspective lean). Warm natural light oak horizontal floating laminate flooring across living, dining, corridors, bedrooms, and open kitchens, lit by soft warm diagonal natural daylight shadows. Closed kitchens strictly in 60x60cm cool grey porcelain gres (#9CA3AF). White sleek kitchen cabinetry and smooth matte light grey (#D1D5DB) countertops (same on island/bar) with ONLY black induction cooktop, sink, and fridge outline. Bathrooms in cool medium grey 60x60cm porcelain tiles (#8E9298) with white grout grid, strictly SOLID PURE WHITE (#FFFFFF) walk-in shower trays ONLY (CONVERT any tub to shower — ZERO bathtubs), clear tempered glass screens, white toilets, and single-basin white sinks on exact-width vanity cabinets. Pure white hinged doors and thin white 90-deg swing arcs; built-in wardrobes with straight vertical parallel CAD hanger lines ONLY (| | | | |, strictly NO triangular or zig-zag hangers). Dark anthracite (#2B303A) window frames; grey 60x60cm outdoor terrace tiles enclosed by 1.2m clear safety glass with slim aluminum top profile (zero vertical bars); soft warm sand-greige (#D6CFC7) sofas/headboards, stone-white bedding, brushed oak tables, and 100% pure solid white (#FFFFFF) exterior background.';
+
 export const LUBENS_ARROYO_CALIDADES_FIELDS: Partial<RenderConfig> = {
   calidadesMode: 'lubens_arroyo',
   flooringLiving: 'light_oak_wood',
@@ -1077,7 +1088,7 @@ export const LUBENS_ARROYO_CALIDADES_FIELDS: Partial<RenderConfig> = {
 };
 
 export function isLubensArroyoCalidades(cfg?: Partial<RenderConfig> | null): boolean {
-  return cfg?.calidadesMode === 'lubens_arroyo';
+  return cfg?.calidadesMode === 'lubens_arroyo' || cfg?.interiorStyle === 'estilo_lubens_arroyo';
 }
 
 export function enforceLubensArroyoCalidades(cfg: RenderConfig): RenderConfig {
@@ -1088,6 +1099,51 @@ export function enforceLubensArroyoCalidades(cfg: RenderConfig): RenderConfig {
 }
 
 export const DEFAULT_PRESETS: PresetConfig[] = [
+  {
+    id: 'preset_estilo_lubens_arroyo',
+    name: 'ESTILO LUBENS ARROYO',
+    createdAt: 0,
+    isDefault: true,
+    usedEngine: 'gemini-3-pro-image',
+    config: {
+      cameraAngle: 'cenital_90',
+      isometricOrientation: 'south_west',
+      isometricRotationAngle: 0,
+      colorPalette: 'neutral_balanced',
+      interiorStyle: 'estilo_lubens_arroyo',
+      lighting: 'daylight_warm',
+      aspectRatio: '16:9',
+      calidadesMode: 'lubens_arroyo',
+      flooringLiving: 'light_oak_wood',
+      flooringKitchen: 'gres_porcelanico_cocina',
+      kitchenGresColor: 'gres_60_gris_lubens',
+      kitchenCountertop: 'quartz_light_grey_lubens',
+      flooringBathroomGres60: 'gres_60_gris_medio_lubens',
+      flooringTerrace: 'gres_60_gris_oscuro_terraza',
+      windowType: 'oscilobatiente',
+      windowFrames: 'black_anthracite_metal',
+      doorFinish: 'white_lacquer',
+      interiorWallColor: 'azul_marino_vectorial',
+      exteriorWallColor: 'azul_marino_vectorial',
+      roomMarkers: [],
+      markerBadgeColor: '#0B253A',
+      promotionLogo: DEFAULT_PROMOTION_LOGO,
+      promotorLogo: DEFAULT_PROMUEVE_LOGO,
+      commercialAgencyLogo: DEFAULT_AGENCY_LOGO,
+      agencyPhone: '983 34 21 32',
+      brochureTemplate: 'lubens_navy_sidebar',
+      unitIdentifier: 'LUBENS ARROYO',
+      extraDetails: 'ESTILO LUBENS ARROYO blindado: Muros azul marino (#0B253A) con caras interiores blancas en corte cenital 90°, tarima roble natural, cocina cerrada en gres gris 60x60 / abierta en roble continuo, encimera gris claro (#D1D5DB), baños gres gris 60x60 con platos de ducha blanco puro (sin bañeras), puertas blancas, ventanas antracita (1 fija + 1 móvil), armarios con líneas rectas verticales paralelas (sin perchas en triángulo ni zig-zag), terraza gris 60x60 con barandilla de cristal 1,2m y perfil de aluminio (sin barrotes).',
+      strictBlueprintFidelity: true,
+      furnitureShadows: true,
+      renderEngine: 'auto',
+      seed: 42,
+      lockSeed: true,
+      generationTemperature: 0.02,
+      styleDnaPrompt: LUBENS_ARROYO_MASTER_STYLE_DNA,
+      styleDnaVersion: 3
+    }
+  },
   {
     id: 'preset_estilo_vectorial_nira',
     name: 'ESTILO VECTORIAL — Edificio Nira (Azul Marino & Blanco)',

@@ -1,6 +1,11 @@
 import React, { useState, useRef } from 'react';
 import { RenderConfig, PresetConfig, CameraAngle, InteriorStyle } from '../../types';
-import { COLOR_PALETTE_SCHEMES } from '../../constants';
+import {
+  COLOR_PALETTE_SCHEMES,
+  enforceLubensArroyoCalidades,
+  LUBENS_ARROYO_MASTER_STYLE_DNA
+} from '../../constants';
+import { STYLE_PROFILE_SCHEMA_VERSION } from '../../services/styleProfileHelper';
 
 interface TabEstiloProps {
   config: RenderConfig;
@@ -81,13 +86,21 @@ export function TabEstilo({
     }
   ];
 
-  // Interiorismo (Nórdico, Contemporáneo, Mediterráneo, Japandi, Alta gama, Industrial)
+  // Interiorismo (ESTILO LUBENS ARROYO blindado + Promotores y Estilos Libres)
   const interiorThemes: {
     id: InteriorStyle;
     title: string;
     desc: string;
     chips: string[];
+    locked?: boolean;
   }[] = [
+    {
+      id: 'estilo_lubens_arroyo',
+      title: 'ESTILO LUBENS ARROYO',
+      desc: 'Blindado oficial: Cenital 90°, muros #0B253A, roble y duchas',
+      chips: ['#0B253A', '#D8C3A5', '#8E9298', '#FFFFFF'],
+      locked: true
+    },
     {
       id: 'estilo_pryconsa',
       title: 'Estilo Pryconsa',
@@ -258,6 +271,16 @@ export function TabEstilo({
           )}
         </div>
 
+        {/* Banner de protección cuando ESTILO LUBENS ARROYO está blindado */}
+        {(config.interiorStyle === 'estilo_lubens_arroyo' || activePresetId === 'preset_estilo_lubens_arroyo') && (
+          <div className="mt-1 p-2.5 rounded-xl bg-[#0B253A] text-white border border-slate-700 flex items-center gap-2 shadow-xs">
+            <span className="material-symbols-outlined text-[16px] text-amber-300 shrink-0">verified_user</span>
+            <p className="text-[10.5px] leading-snug text-slate-100">
+              <strong className="text-amber-200">ESTILO LUBENS ARROYO blindado:</strong> Muros #0B253A, cenital 90°, roble natural, duchas blancas y acabados fijos bloqueados.
+            </p>
+          </div>
+        )}
+
         {/* Indicador de Firma Visual de Estilo del perfil activo */}
         {(activeStyleReference || config.styleDnaPrompt) && (
           <div className="mt-1 p-2 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center gap-2.5">
@@ -397,6 +420,24 @@ export function TabEstilo({
                 key={theme.id}
                 onClick={() => {
                   onClearStyleReference?.();
+                  if (theme.id === 'estilo_lubens_arroyo') {
+                    onChangeConfig((prev) => ({
+                      ...enforceLubensArroyoCalidades(prev),
+                      interiorStyle: 'estilo_lubens_arroyo',
+                      cameraAngle: 'cenital_90',
+                      colorPalette: 'neutral_balanced',
+                      lighting: 'daylight_warm',
+                      furnitureShadows: true,
+                      strictBlueprintFidelity: true,
+                      renderEngine: 'auto',
+                      seed: 42,
+                      lockSeed: true,
+                      generationTemperature: 0.02,
+                      styleDnaPrompt: LUBENS_ARROYO_MASTER_STYLE_DNA,
+                      styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
+                    }));
+                    return;
+                  }
                   onChangeConfig((prev) => {
                     let nextPalette = prev.colorPalette;
                     if (theme.id === 'estilo_pryconsa') {
@@ -437,7 +478,12 @@ export function TabEstilo({
                 </div>
 
                 <div>
-                  <p className="text-xs font-bold text-slate-900">{theme.title}</p>
+                  <p className="text-xs font-bold text-slate-900 flex items-center gap-1">
+                    <span className="truncate">{theme.title}</span>
+                    {theme.locked && (
+                      <span className="material-symbols-outlined text-[13px] text-[#0B253A] shrink-0">lock</span>
+                    )}
+                  </p>
                   <p className="text-[11px] text-slate-500 leading-tight line-clamp-1">
                     {theme.desc}
                   </p>
