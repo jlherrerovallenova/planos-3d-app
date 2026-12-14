@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   RenderConfig,
+  RenderEngine,
   PresetConfig,
   RenderHistoryItem,
   RoomMarker,
@@ -15,8 +16,7 @@ import {
   DEFAULT_PRESETS,
   SAMPLE_PLANS,
   INTERIOR_STYLES,
-  isLubensArroyoCalidades,
-  enforceLubensArroyoCalidades
+  isLubensArroyoCalidades
 } from './constants';
 import {
   buildArchitecturalPrompt,
@@ -78,17 +78,14 @@ import {
 import { normalizeRenderBackgroundToWhite } from './services/backgroundNormalizer';
 import { callGeminiGenerateContent, downscaleImageForApi } from './services/geminiClient';
 import { runDeterministicBatchPipeline, BatchFailedItem } from './services/batchRenderPipeline';
-
-function stripLargeLogosForStorage(cfg: RenderConfig): RenderConfig {
-  const cleaned = { ...cfg };
-  for (const key of ['promotionLogo', 'promotorLogo', 'commercialAgencyLogo'] as const) {
-    const val = cleaned[key];
-    if (typeof val === 'string' && val.startsWith('data:image/') && val.length > 2048) {
-      delete cleaned[key];
-    }
-  }
-  return cleaned;
-}
+import {
+  stripLargeLogosForStorage,
+  normalizeCalidadesModeConfig,
+  extractStyleProfileConfig,
+  applyStyleProfileToCurrentConfig,
+  createStyleReferenceThumbnail,
+  persistCustomPresetsSafely
+} from './services/styleProfileHelper';
 
 function rehydrateConfigLogos(cfg: RenderConfig): RenderConfig {
   return {
@@ -97,20 +94,6 @@ function rehydrateConfigLogos(cfg: RenderConfig): RenderConfig {
     promotorLogo: cfg.promotorLogo || DEFAULT_PROMUEVE_LOGO,
     commercialAgencyLogo: cfg.commercialAgencyLogo || DEFAULT_AGENCY_LOGO
   };
-}
-
-function normalizeCalidadesModeConfig(cfg: RenderConfig): RenderConfig {
-  const legacyStyle = (cfg.interiorStyle as string) === 'estilo_lubens_arroyo';
-  const legacyPalette = (cfg.colorPalette as string) === 'lubens_arroyo_oficial';
-  const normalizedBase: RenderConfig = {
-    ...cfg,
-    ...(legacyStyle ? { interiorStyle: 'estilo_vectorial' } : {}),
-    ...(legacyPalette ? { colorPalette: 'vectorial_navy_pure' } : {})
-  };
-  if (legacyStyle || legacyPalette || isLubensArroyoCalidades(normalizedBase)) {
-    return enforceLubensArroyoCalidades(normalizedBase);
-  }
-  return normalizedBase;
 }
 
 const ARCHITECTURAL_SYSTEM_INSTRUCTION =
@@ -192,14 +175,9 @@ function App() {
     return DEFAULT_PRESETS[0].config;
   });
 
-  // Persistir presets personalizados y preset activo en localStorage (sin duplicar base64 pesados)
+  // Persistir presets personalizados y preset activo en localStorage (sin saturar cuota)
   useEffect(() => {
-    try {
-      const customOnly = presets
-        .filter((p) => !p.isDefault)
-        .map((p) => ({ ...p, config: stripLargeLogosForStorage(p.config) }));
-      localStorage.setItem('planos3d_custom_presets', JSON.stringify(customOnly));
-    } catch {}
+    persistCustomPresetsSafely(presets);
   }, [presets]);
 
   useEffect(() => {
@@ -271,6 +249,25 @@ function App() {
   const [history, setHistory] = useState<RenderHistoryItem[]>([]);
   const [currentVersionNumber, setCurrentVersionNumber] = useState<number>(1);
   const [activeCloudRenderConfig, setActiveCloudRenderConfig] = useState<RenderConfig | null>(null);
+  const [activeStyleReference, setActiveStyleReference] = useState<{
+    base64: string;
+    mimeType: string;
+    label?: string;
+  } | null>(() => {
+    try {
+      const savedActiveId = localStorage.getItem('planos3d_active_preset_id');
+      const savedPresets = localStorage.getItem('planos3d_custom_presets');
+      if (savedActiveId && savedPresets) {
+        const parsed = JSON.parse(savedPresets) as PresetConfig[];
+        const found = Array.isArray(parsed) ? parsed.find((p) => p.id === savedActiveId) : null;
+        if (found?.styleReferenceImage?.base64) {
+          return { ...found.styleReferenceImage, label: found.name };
+        }
+      }
+    } catch {}
+    return null;
+  });
+  const lastRenderMetaRef = useRef<{ base64: string; engine: RenderEngine; seed: number } | null>(null);
   const [isIntroOpen, setIsIntroOpen] = useState<boolean>(false);
   const [isExportOpen, setIsExportOpen] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
@@ -931,10 +928,33 @@ function App() {
         ? savedMeta.roomMarkers
         : legacyConfigMarkers;
 
+    const savedRendersList = Array.isArray(savedMeta.renders) && savedMeta.renders.length > 0
+      ? savedMeta.renders
+      : savedMeta.renderUrl
+      ? [{
+          id: 'render_1',
+          url: savedMeta.renderUrl,
+          filePath: savedMeta.renderFilePath,
+          createdAt: savedMeta.renderedAt || new Date().toISOString()
+        }]
+      : [];
+    setActivePlanRenders(savedRendersList);
+    const initialRenderUrl = savedMeta.renderUrl || savedRendersList[0]?.url || '';
+    setSelectedSavedRenderUrl(initialRenderUrl);
+    const initialRenderEntry = savedRendersList.find((r: any) => r.url === initialRenderUrl) || savedRendersList[0];
+    setActiveCloudRenderConfig(initialRenderEntry?.config ? normalizeCalidadesModeConfig(initialRenderEntry.config) : null);
+
+    const effectiveRenderUrl: string | undefined = savedMeta.renderUrl || savedRendersList[0]?.url;
+    const effectiveRenderPath: string | undefined = savedMeta.renderFilePath || savedRendersList[0]?.filePath;
+    const hasSavedRender = Boolean(effectiveRenderUrl);
+
     setConfig((prev) => {
+      // Si el usuario tiene un perfil de estilo/anclaje visual activo o el plano aún no está amueblado,
+      // NO sobrescribir el estilo actual con configuraciones antiguas de Supabase; solo cargar datos propios de la vivienda.
+      const shouldRestoreCloudStyle = hasSavedRender && !activeStyleReference;
+      const baseStyleCfg = shouldRestoreCloudStyle ? { ...prev, ...rawMetaConfig } : { ...prev };
       const nextCfg: RenderConfig = {
-        ...prev,
-        ...rawMetaConfig,
+        ...baseStyleCfg,
         unitIdentifier: `${freshPlan.portal}${freshPlan.unit_identifier ? ` - ${freshPlan.unit_identifier}` : ''} (${freshPlan.typology})`,
         orientation: freshPlan.orientation || rawMetaConfig.orientation || undefined,
         roomMarkers: freshMarkers,
@@ -966,26 +986,6 @@ function App() {
         }
       }
     };
-
-    const savedRendersList = Array.isArray(savedMeta.renders) && savedMeta.renders.length > 0
-      ? savedMeta.renders
-      : savedMeta.renderUrl
-      ? [{
-          id: 'render_1',
-          url: savedMeta.renderUrl,
-          filePath: savedMeta.renderFilePath,
-          createdAt: savedMeta.renderedAt || new Date().toISOString()
-        }]
-      : [];
-    setActivePlanRenders(savedRendersList);
-    const initialRenderUrl = savedMeta.renderUrl || savedRendersList[0]?.url || '';
-    setSelectedSavedRenderUrl(initialRenderUrl);
-    const initialRenderEntry = savedRendersList.find((r: any) => r.url === initialRenderUrl) || savedRendersList[0];
-    setActiveCloudRenderConfig(initialRenderEntry?.config ? normalizeCalidadesModeConfig(initialRenderEntry.config) : null);
-
-    const effectiveRenderUrl: string | undefined = savedMeta.renderUrl || savedRendersList[0]?.url;
-    const effectiveRenderPath: string | undefined = savedMeta.renderFilePath || savedRendersList[0]?.filePath;
-    const hasSavedRender = Boolean(effectiveRenderUrl);
 
     // Cargar en paralelo el plano fuente y (si existe) el render amueblado guardado,
     // sin condiciones de carrera y preservando el render y las estancias guardadas.
@@ -1137,7 +1137,8 @@ function App() {
   const handleStartBatchFurnish = async (
     plansToProcess: PromotionPlan[],
     targetConfig: RenderConfig,
-    useReferenceStyle: boolean = false
+    useReferenceStyle: boolean = false,
+    explicitReferenceImage?: { base64: string; mimeType: string } | null
   ) => {
     if (plansToProcess.length === 0) return;
     const effectiveTargetConfig = normalizeCalidadesModeConfig(targetConfig);
@@ -1156,11 +1157,12 @@ function App() {
       status: 'Iniciando pipeline determinista por lotes...'
     });
 
+    const rawAnchorSource = explicitReferenceImage || (useReferenceStyle ? (renderedResult || activeStyleReference) : null);
     const initialStyleAnchor =
-      useReferenceStyle && renderedResult?.base64
+      useReferenceStyle && rawAnchorSource?.base64
         ? {
-            base64: cleanBase64Data(renderedResult.base64).cleanBase64,
-            mimeType: renderedResult.mimeType || 'image/png'
+            base64: cleanBase64Data(rawAnchorSource.base64).cleanBase64,
+            mimeType: rawAnchorSource.mimeType || 'image/png'
           }
         : null;
 
@@ -1364,13 +1366,23 @@ function App() {
     setIsSavingToCloud(true);
     setCloudSaveMessage('Guardando plano amueblado en Supabase...');
     try {
+      const matchedEngine =
+        lastRenderMetaRef.current?.base64 === renderedResult.base64
+          ? lastRenderMetaRef.current.engine
+          : config.renderEngine && config.renderEngine !== 'auto'
+            ? config.renderEngine
+            : undefined;
+      const configToSave = {
+        ...normalizeCalidadesModeConfig(config),
+        ...(matchedEngine ? { usedEngine: matchedEngine, renderEngine: matchedEngine } : {})
+      };
       const saveRes = await saveRenderToPlan({
         planId: activePlanId,
         promotionId: activePromotionId,
         renderBase64: renderedResult.base64,
         mimeType: renderedResult.mimeType,
         roomMarkers: config.roomMarkers,
-        config
+        config: configToSave
       });
       const effectiveDisplayUrl = saveRes.signedRenderUrl || saveRes.renderUrl;
       const newEntry = {
@@ -1555,41 +1567,108 @@ function App() {
   // Manejo de Presets
   const handleApplyPreset = (preset: PresetConfig) => {
     setActivePresetId(preset.id);
-    const keepLubensCalidades = isLubensArroyoCalidades(config) && preset.config.calidadesMode !== 'libre';
-    const nextCfg: RenderConfig = {
-      ...preset.config,
-      roomMarkers: config.roomMarkers?.length ? config.roomMarkers : preset.config.roomMarkers,
-      ...(keepLubensCalidades ? { calidadesMode: 'lubens_arroyo' } : {})
-    };
-    setConfig(normalizeCalidadesModeConfig(nextCfg));
+    let nextCfg = applyStyleProfileToCurrentConfig(config, preset.config);
+    if (preset.usedEngine && (!nextCfg.renderEngine || nextCfg.renderEngine === 'auto')) {
+      nextCfg = { ...nextCfg, renderEngine: preset.usedEngine };
+    }
+    setConfig(nextCfg);
+
+    if (preset.styleReferenceImage?.base64) {
+      setActiveStyleReference({
+        ...preset.styleReferenceImage,
+        label: preset.name
+      });
+    } else {
+      setActiveStyleReference(null);
+    }
+
+    try {
+      localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(nextCfg)));
+      localStorage.setItem('planos3d_active_preset_id', preset.id);
+    } catch {}
   };
 
-  const handleSavePreset = (name: string, newConfig: RenderConfig) => {
+  const resolveActiveRenderEngine = (cfg: RenderConfig): RenderEngine | undefined => {
+    if (renderedResult && lastRenderMetaRef.current?.base64 === renderedResult.base64) {
+      return lastRenderMetaRef.current.engine;
+    }
+    const cloudUsed = (activeCloudRenderConfig as any)?.usedEngine as RenderEngine | undefined;
+    if (cloudUsed && cloudUsed !== 'auto') return cloudUsed;
+    const histMatch = renderedResult
+      ? history.find((h) => h.base64 === renderedResult.base64 && h.usedEngine)
+      : undefined;
+    if (histMatch?.usedEngine) return histMatch.usedEngine as RenderEngine;
+    if (cfg.renderEngine && cfg.renderEngine !== 'auto') return cfg.renderEngine;
+    return undefined;
+  };
+
+  const handleSavePreset = async (name: string, newConfig: RenderConfig) => {
+    const usedEngine = resolveActiveRenderEngine(newConfig);
+    const profileCfg = extractStyleProfileConfig({
+      ...newConfig,
+      ...(usedEngine ? { renderEngine: usedEngine } : {})
+    });
+
+    const sourceRef = renderedResult?.base64 ? renderedResult : activeStyleReference;
+    const styleReferenceImage = sourceRef?.base64
+      ? await createStyleReferenceThumbnail(sourceRef.base64, sourceRef.mimeType)
+      : undefined;
+
     const newPreset: PresetConfig = {
       id: `preset_custom_${Date.now()}`,
       name,
       createdAt: Date.now(),
-      config: { ...newConfig }
+      config: profileCfg,
+      ...(styleReferenceImage ? { styleReferenceImage } : {}),
+      ...(usedEngine ? { usedEngine } : {})
     };
-    setPresets((prev) => [newPreset, ...prev]);
+    setPresets((prev) => [newPreset, ...prev.filter((p) => p.name !== name)]);
     setActivePresetId(newPreset.id);
+
+    const appliedCfg = applyStyleProfileToCurrentConfig(config, profileCfg);
+    setConfig(appliedCfg);
+    if (styleReferenceImage) {
+      setActiveStyleReference({ ...styleReferenceImage, label: name });
+    }
+    try {
+      localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(appliedCfg)));
+      localStorage.setItem('planos3d_active_preset_id', newPreset.id);
+    } catch {}
+
+    setGenerationSuccessMessage(
+      styleReferenceImage
+        ? `Perfil "${name}" guardado con referencia visual exacta y calidades bloqueadas.`
+        : `Perfil "${name}" guardado correctamente.`
+    );
+    setTimeout(() => setGenerationSuccessMessage(null), 4000);
   };
 
   const handleDeletePreset = (id: string) => {
     setPresets((prev) => prev.filter((p) => p.id !== id));
-    if (activePresetId === id) setActivePresetId(null);
+    if (activePresetId === id) {
+      setActivePresetId(null);
+      setActiveStyleReference(null);
+    }
   };
 
-  const handleImportPresetJson = (importedData: any, filename?: string) => {
+  const handleImportPresetJson = async (importedData: any, filename?: string) => {
     try {
       let targetConfig: RenderConfig | null = null;
       let presetName = filename ? filename.replace(/\.json$/i, '').replace(/_/g, ' ') : 'Configuración Importada';
+      let importedStyleRef: { base64: string; mimeType: string } | undefined;
+      let importedEngine: RenderEngine | undefined;
 
       if (importedData && typeof importedData === 'object') {
         if (importedData.config && typeof importedData.config === 'object') {
           // Archivo exportado como PresetConfig
           targetConfig = importedData.config;
           if (importedData.name) presetName = importedData.name;
+          if (importedData.styleReferenceImage?.base64) {
+            importedStyleRef = importedData.styleReferenceImage;
+          }
+          if (importedData.usedEngine) {
+            importedEngine = importedData.usedEngine;
+          }
         } else if (
           importedData.cameraAngle ||
           importedData.interiorStyle ||
@@ -1599,6 +1678,9 @@ function App() {
         ) {
           // Archivo con estructura directa de RenderConfig
           targetConfig = importedData as RenderConfig;
+          if ((importedData as any).usedEngine) {
+            importedEngine = (importedData as any).usedEngine;
+          }
         }
       }
 
@@ -1607,23 +1689,31 @@ function App() {
         return;
       }
 
-      // Combinar configuración preservando marcadores de plano actuales si existen
-      const rawFinalConfig: RenderConfig = {
+      const profileConfig = extractStyleProfileConfig({
         ...targetConfig,
-        roomMarkers: config.roomMarkers?.length ? config.roomMarkers : (targetConfig.roomMarkers || [])
-      };
-      const finalConfig: RenderConfig = normalizeCalidadesModeConfig(rawFinalConfig);
+        ...(importedEngine && (!targetConfig.renderEngine || targetConfig.renderEngine === 'auto')
+          ? { renderEngine: importedEngine }
+          : {})
+      });
+      const finalConfig = applyStyleProfileToCurrentConfig(config, profileConfig);
+
+      const compactRef = importedStyleRef?.base64
+        ? await createStyleReferenceThumbnail(importedStyleRef.base64, importedStyleRef.mimeType || 'image/jpeg')
+        : undefined;
 
       const newPreset: PresetConfig = {
         id: `preset_import_${Date.now()}`,
         name: presetName,
         createdAt: Date.now(),
-        config: finalConfig
+        config: profileConfig,
+        ...(compactRef ? { styleReferenceImage: compactRef } : {}),
+        ...(importedEngine ? { usedEngine: importedEngine } : {})
       };
 
       setPresets((prev) => [newPreset, ...prev.filter((p) => p.name !== newPreset.name)]);
       setActivePresetId(newPreset.id);
       setConfig(finalConfig);
+      setActiveStyleReference(compactRef ? { ...compactRef, label: presetName } : null);
 
       // Fijar automáticamente en localStorage sin duplicar base64 pesados
       try {
@@ -1631,7 +1721,11 @@ function App() {
         localStorage.setItem('planos3d_active_preset_id', newPreset.id);
       } catch {}
 
-      setGenerationSuccessMessage(`Configuración "${presetName}" cargada correctamente. Todos los renders se realizarán con estas características.`);
+      setGenerationSuccessMessage(
+        compactRef
+          ? `Configuración "${presetName}" cargada con referencia visual exacta.`
+          : `Configuración "${presetName}" cargada correctamente. Todos los renders se realizarán con estas características.`
+      );
     } catch (err: any) {
       setGenerationError(`Error al procesar el archivo JSON: ${err?.message || 'Formato no válido'}`);
     }
@@ -1646,19 +1740,19 @@ function App() {
     }
   };
 
-  const handleCloneRenderStyle = (clonedSource: RenderConfig) => {
-    const normalizedSource = normalizeCalidadesModeConfig(clonedSource);
-    const nextConfig: RenderConfig = normalizeCalidadesModeConfig({
-      ...config,
-      ...normalizedSource,
-      roomMarkers: config.roomMarkers,
-      unitIdentifier: config.unitIdentifier,
-      orientation: config.orientation,
-      customTotalUsefulArea: config.customTotalUsefulArea,
-      promotionLogo: config.promotionLogo || normalizedSource.promotionLogo,
-      promotorLogo: config.promotorLogo || normalizedSource.promotorLogo,
-      commercialAgencyLogo: config.commercialAgencyLogo || normalizedSource.commercialAgencyLogo
+  const handleCloneRenderStyle = async (clonedSource: RenderConfig) => {
+    const usedEngine =
+      ((clonedSource as any).usedEngine as RenderEngine | undefined) ||
+      resolveActiveRenderEngine(clonedSource);
+    const cleanProfile = extractStyleProfileConfig({
+      ...clonedSource,
+      ...(usedEngine ? { renderEngine: usedEngine } : {})
     });
+    const nextConfig = applyStyleProfileToCurrentConfig(config, cleanProfile);
+
+    const styleReferenceImage = renderedResult?.base64
+      ? await createStyleReferenceThumbnail(renderedResult.base64, renderedResult.mimeType)
+      : undefined;
 
     const styleLabel =
       INTERIOR_STYLES.find((s) => s.id === nextConfig.interiorStyle)?.label ||
@@ -1669,19 +1763,24 @@ function App() {
       id: `preset_clone_${Date.now()}`,
       name: presetName,
       createdAt: Date.now(),
-      config: { ...nextConfig, roomMarkers: [] }
+      config: cleanProfile,
+      ...(styleReferenceImage ? { styleReferenceImage } : {}),
+      ...(usedEngine ? { usedEngine } : {})
     };
 
     setPresets((prev) => [newPreset, ...prev.filter((p) => p.name !== presetName)]);
     setActivePresetId(newPreset.id);
     setConfig(nextConfig);
+    setActiveStyleReference(styleReferenceImage ? { ...styleReferenceImage, label: presetName } : null);
     try {
       localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(nextConfig)));
       localStorage.setItem('planos3d_active_preset_id', newPreset.id);
     } catch {}
 
     setGenerationSuccessMessage(
-      `Estilo "${styleLabel}" (${calidadesTag}) clonado y guardado en Estilos guardados.`
+      styleReferenceImage
+        ? `Estilo "${styleLabel}" (${calidadesTag}) clonado con referencia visual exacta en Estilos guardados.`
+        : `Estilo "${styleLabel}" (${calidadesTag}) clonado y guardado en Estilos guardados.`
     );
     setTimeout(() => setGenerationSuccessMessage(null), 4000);
   };
@@ -1805,6 +1904,17 @@ function App() {
         ? await downscaleImageForApi(referenceImgBase64, referenceImgMime, 1800, 'image/png')
         : null;
 
+      const styleAnchorInput = activeStyleReference?.base64
+        ? await downscaleImageForApi(
+            activeStyleReference.base64,
+            activeStyleReference.mimeType,
+            1400,
+            'image/jpeg',
+            0.9
+          )
+        : null;
+      const finalPromptText = buildBatchAnchoredPrompt(promptToSend, Boolean(styleAnchorInput));
+
       for (const model of candidateModels) {
         try {
           const parts: any[] = [];
@@ -1818,7 +1928,16 @@ function App() {
             });
           }
 
-          parts.push({ text: promptToSend });
+          if (styleAnchorInput) {
+            parts.push({
+              inlineData: {
+                mimeType: styleAnchorInput.mimeType,
+                data: styleAnchorInput.base64
+              }
+            });
+          }
+
+          parts.push({ text: finalPromptText });
 
           const generationConfig: {
             temperature: number;
@@ -1882,6 +2001,11 @@ function App() {
         );
         setRenderedResult(finalRender);
         setActiveCloudRenderConfig(null);
+        lastRenderMetaRef.current = {
+          base64: finalRender.base64,
+          engine: usedEngineName as RenderEngine,
+          seed: effectiveSeed
+        };
 
         const nextRenderVersion =
           history.length > 0
@@ -2162,6 +2286,11 @@ function App() {
         );
         setRenderedResult(finalRender);
         setActiveCloudRenderConfig(null);
+        lastRenderMetaRef.current = {
+          base64: finalRender.base64,
+          engine: usedEngineName as RenderEngine,
+          seed: effectiveSeed
+        };
         setCurrentVersionNumber(nextVersion);
 
         const historyItem: RenderHistoryItem = {
@@ -2678,13 +2807,30 @@ function App() {
               onChangeConfig={setConfig}
               presets={presets}
               activePresetId={activePresetId}
+              activeStyleReference={activeStyleReference}
+              onClearStyleReference={() => setActiveStyleReference(null)}
               onApplyPreset={handleApplyPreset}
               onSavePreset={(name) => handleSavePreset(name, config)}
               onDeletePreset={handleDeletePreset}
               onImportPresetJson={handleImportPresetJson}
-              onExportCurrentJson={() => {
-                downloadJsonConfig(config, `${(config.interiorStyle || 'estilo').toLowerCase()}_config.json`);
-                setGenerationSuccessMessage('Configuración de estilos descargada en .json');
+              onExportCurrentJson={async () => {
+                const usedEngine = resolveActiveRenderEngine(config);
+                const profileCfg = extractStyleProfileConfig({
+                  ...config,
+                  ...(usedEngine ? { renderEngine: usedEngine } : {})
+                });
+                const sourceRef = renderedResult?.base64 ? renderedResult : activeStyleReference;
+                const styleReferenceImage = sourceRef?.base64
+                  ? await createStyleReferenceThumbnail(sourceRef.base64, sourceRef.mimeType)
+                  : undefined;
+                const exportPayload = {
+                  name: config.interiorStyle || 'Estilo',
+                  config: profileCfg,
+                  ...(styleReferenceImage ? { styleReferenceImage } : {}),
+                  ...(usedEngine ? { usedEngine } : {})
+                };
+                downloadJsonConfig(exportPayload, `${(config.interiorStyle || 'estilo').toLowerCase()}_config.json`);
+                setGenerationSuccessMessage('Perfil de estilo descargado en .json');
                 setTimeout(() => setGenerationSuccessMessage(null), 3000);
               }}
               onApplyChangesInstant={() => {
@@ -2697,7 +2843,10 @@ function App() {
           {activeSidebarTab === 'calidades' && (
             <TabCalidades
               config={config}
-              onChangeConfig={setConfig}
+              onChangeConfig={(updater) => {
+                setActiveStyleReference(null);
+                setConfig(updater);
+              }}
               onApplyChangesInstant={() => {
                 setGenerationSuccessMessage('Memoria de calidades aplicada al instante');
                 setTimeout(() => setGenerationSuccessMessage(null), 3000);
@@ -3064,7 +3213,7 @@ function App() {
         selectedPlans={batchFurnishPlans}
         presets={presets}
         currentConfig={config}
-        referenceRender={renderedResult}
+        referenceRender={renderedResult || activeStyleReference}
         onStartBatch={handleStartBatchFurnish}
         onCancelBatch={handleCancelBatchFurnish}
         onRetryFailed={handleRetryFailedBatch}

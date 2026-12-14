@@ -242,7 +242,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     : '';
 
   // DIRECTIVA ESTRICTA PARA ESTILO VECTORIAL COMERCIAL (se suprimen acabados propios si calidades Lubens Arroyo está blindado)
-  const isVectorialStyle = !isLubensArroyoStyle && (config.interiorStyle === 'estilo_vectorial' || config.colorPalette === 'vectorial_navy_pure');
+  const isVectorialStyle = !isLubensArroyoStyle && config.interiorStyle === 'estilo_vectorial';
   const vectorBrochureDirective = isVectorialStyle ? `CRITICAL MANDATE — ESTILO VECTORIAL COMMERCIAL BROCHURE GRAPHICS (ESTILO VECTORIAL REAL ESTATE DOSSIER):
 1. STRUCTURAL WALLS: ALL structural exterior walls and interior partitions MUST be rendered as SOLID OPAQUE DARK NAVY BLUE (#0B253A) or ARCHITECTURAL TECHNICAL BLUE (#1E3A8A). Walls must have crisp, razor-sharp straight vector boundaries with zero internal textures, zero noise, and zero gradients.
 2. FLOORS (LIVING ROOM, BEDROOMS, HALLS): 100% PURE UNBROKEN SOLID WHITE (#FFFFFF). Absolutely zero wood grain, zero concrete noise, zero shadows, zero glare.
@@ -256,7 +256,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 10. PRESENTATION: Clean, professional commercial property brochure vector floor plan (as seen in Edificio NIRA and NUBA Gardens dossiers).` : '';
 
   // DIRECTIVAS ESTRICTAS PARA ESTILOS PROMOTORES PRYCONSA Y METROVACESA
-  const isPryconsaStyle = !isLubensArroyoStyle && (config.interiorStyle === 'estilo_pryconsa' || config.colorPalette === 'pryconsa_roble_teja');
+  const isPryconsaStyle = !isLubensArroyoStyle && config.interiorStyle === 'estilo_pryconsa';
   const pryconsaBrochureDirective = isPryconsaStyle ? `CRITICAL MANDATE — ESTILO PRYCONSA COMMERCIAL BROCHURE GRAPHICS (ESTILO PRYCONSA RESIDENCIAL SANTA VICTORIA / CAMPUS):
 1. STRUCTURAL WALLS: All exterior perimeter walls and interior partitions MUST be rendered in solid dark graphite/anthracite (#4A4D52) with crisp, razor-sharp straight vector boundaries.
 2. LIVING ROOM, BEDROOMS & CORRIDORS: Warm light blonde natural oak laminate flooring rendered with clear, delicate, continuous VERTICAL PLANK LINES (#F2EAD8) running longitudinally across each room. If the kitchen is open-plan / integrated with the living room, this exact same vertical oak flooring continues seamlessly across the kitchen area.
@@ -266,7 +266,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
 6. FURNITURE: Minimalist crisp white 2D vector silhouettes with thin dark outlines.
 7. EXTERIOR CANVAS BACKGROUND: Strictly 100% solid pure white (#FFFFFF / RGB 255,255,255) everywhere outside the perimeter walls (never cream, beige, grey, or warm paper).` : '';
 
-  const isMetrovacesaStyle = !isLubensArroyoStyle && (config.interiorStyle === 'estilo_metrovacesa' || config.colorPalette === 'metrovacesa_azul_pastel');
+  const isMetrovacesaStyle = !isLubensArroyoStyle && config.interiorStyle === 'estilo_metrovacesa';
   const metrovacesaBrochureDirective = isMetrovacesaStyle ? `CRITICAL MANDATE — ESTILO METROVACESA COMMERCIAL BROCHURE GRAPHICS (ESTILO METROVACESA ALYSSA / MESENA 80):
 1. STRUCTURAL WALLS: All structural exterior and interior partition walls MUST be rendered in solid dark slate grey (#484C51) with clean, sharp edges.
 2. DRY ZONES FLOOR (LIVING ROOM, BEDROOMS, VESTIBULE, HALLWAYS): Continuous, smooth, seamless light alabaster / off-white floor (#F4F5F7) without joints, clean and uniform.
@@ -366,7 +366,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
         : `Doors & wardrobes: ${selectedDoor.promptKeyword}.`,
       !hasSpecificBrochureStyle ? `Color scheme (applied strictly inside the apartment interior only, NEVER on the outer white background): ${selectedPalette.promptKeyword}.` : '',
       lightingPrompt2D,
-      cleanedExtraDetails && !hasSpecificBrochureStyle ? `Extra notes: ${cleanedExtraDetails}.` : '',
+      cleanedExtraDetails ? `Extra notes: ${cleanedExtraDetails}.` : '',
       strictNoTablesDirective,
       `High-end architectural presentation graphics with clean, pristine, unbroken floor surfaces, top-view furniture, and a 100% pure solid white (#FFFFFF / RGB 255,255,255) outer background outside the perimeter walls.`
     ].filter(Boolean).join(' ');
@@ -436,7 +436,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
     !hasSpecificBrochureStyle ? `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.` : '',
     lightingPrompt3D,
     config.furnitureShadows === false ? 'Minimal crisp lighting without heavy drop shadows under furniture.' : '',
-    cleanedExtraDetails && !hasSpecificBrochureStyle ? `Client details: ${cleanedExtraDetails}.` : '',
+    cleanedExtraDetails ? `Client details: ${cleanedExtraDetails}.` : '',
     strictNoTablesDirective,
     `Unreal Engine 5 archviz render quality isolated cleanly as a cutout on a 100% pure solid white (#FFFFFF / RGB 255,255,255) background (strictly NO studio grey floor, NO tinted backdrop, NO outer ground plane, NO sky, NO exterior cast shadows outside the perimeter walls), crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`
   ].filter(Boolean).join(' ');

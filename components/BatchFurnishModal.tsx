@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { PromotionPlan, PresetConfig, RenderConfig } from '../types';
 import { BatchFailedItem } from '../services/batchRenderPipeline';
 import { enforceLubensArroyoCalidades, isLubensArroyoCalidades } from '../constants';
+import { extractStyleProfileConfig } from '../services/styleProfileHelper';
 
 export interface BatchRenderResultItem {
   planId: string;
@@ -19,7 +20,12 @@ interface BatchFurnishModalProps {
   presets: PresetConfig[];
   currentConfig: RenderConfig;
   referenceRender?: { base64: string; mimeType: string } | null;
-  onStartBatch: (plans: PromotionPlan[], targetConfig: RenderConfig, useReferenceStyle: boolean) => void;
+  onStartBatch: (
+    plans: PromotionPlan[],
+    targetConfig: RenderConfig,
+    useReferenceStyle: boolean,
+    explicitReferenceImage?: { base64: string; mimeType: string } | null
+  ) => void;
   onCancelBatch?: () => void;
   onRetryFailed?: () => void;
   isProcessing: boolean;
@@ -63,24 +69,50 @@ export function BatchFurnishModal({
 
   if (!isOpen) return null;
 
+  const selectedPreset = selectedPresetId !== 'current'
+    ? presets.find((p) => p.id === selectedPresetId) || null
+    : null;
+  const effectiveReferenceRender = selectedPresetId === 'current'
+    ? referenceRender
+    : selectedPreset?.styleReferenceImage || null;
+
   const handleSelectPreset = (id: string) => {
     setSelectedPresetId(id);
-    // Si cambia a otro preset distinto de la configuración actual, desactivar la referencia visual del lienzo para no mezclar estilos
-    setUseReferenceStyle(id === 'current' && Boolean(referenceRender));
+    if (id === 'current') {
+      setUseLubensArroyoCalidades(isLubensArroyoCalidades(currentConfig));
+      setUseReferenceStyle(Boolean(referenceRender));
+      return;
+    }
+    const found = presets.find((p) => p.id === id);
+    if (found) {
+      setUseLubensArroyoCalidades(isLubensArroyoCalidades(found.config));
+      setUseReferenceStyle(Boolean(found.styleReferenceImage));
+    } else {
+      setUseReferenceStyle(false);
+    }
   };
 
   const handleStart = () => {
-    let chosenConfig = { ...currentConfig, roomMarkers: [] };
-    if (selectedPresetId !== 'current') {
-      const found = presets.find(p => p.id === selectedPresetId);
-      if (found) {
-        chosenConfig = { ...found.config, roomMarkers: [] };
-      }
+    let chosenConfig: RenderConfig = extractStyleProfileConfig(currentConfig);
+    let refToUse = referenceRender || null;
+
+    if (selectedPresetId !== 'current' && selectedPreset) {
+      chosenConfig = {
+        ...extractStyleProfileConfig(selectedPreset.config),
+        aspectRatio: currentConfig.aspectRatio || selectedPreset.config.aspectRatio,
+        ...(selectedPreset.usedEngine && (!selectedPreset.config.renderEngine || selectedPreset.config.renderEngine === 'auto')
+          ? { renderEngine: selectedPreset.usedEngine }
+          : {})
+      };
+      refToUse = selectedPreset.styleReferenceImage || null;
     }
+
     chosenConfig = useLubensArroyoCalidades
       ? enforceLubensArroyoCalidades(chosenConfig)
       : { ...chosenConfig, calidadesMode: 'libre' };
-    onStartBatch(selectedPlans, chosenConfig, useReferenceStyle && Boolean(referenceRender));
+
+    const activeRef = useReferenceStyle && refToUse ? refToUse : null;
+    onStartBatch(selectedPlans, chosenConfig, Boolean(activeRef), activeRef);
   };
 
   const percentage = progress && progress.total > 0
@@ -318,7 +350,7 @@ export function BatchFurnishModal({
               </label>
 
               {/* Anclaje Visual de Estilo Unificado */}
-              {referenceRender && selectedPresetId === 'current' ? (
+              {effectiveReferenceRender ? (
                 <label className="p-3 rounded-xl border border-blue-200 bg-blue-50/70 flex items-center gap-3 cursor-pointer hover:bg-blue-50 transition">
                   <input
                     type="checkbox"
@@ -328,17 +360,19 @@ export function BatchFurnishModal({
                   />
                   <div className="w-12 h-10 rounded-lg bg-white border border-blue-200 overflow-hidden shrink-0">
                     <img
-                      src={`data:${referenceRender.mimeType};base64,${referenceRender.base64}`}
+                      src={`data:${effectiveReferenceRender.mimeType};base64,${effectiveReferenceRender.base64}`}
                       alt="Render maestro"
                       className="w-full h-full object-contain"
                     />
                   </div>
                   <div className="min-w-0 flex-1">
                     <span className="text-xs font-bold text-blue-950 block">
-                      Usar render en pantalla como Referencia Maestra
+                      {selectedPresetId === 'current'
+                        ? 'Usar render en pantalla como Referencia Maestra'
+                        : 'Usar referencia visual del perfil guardado'}
                     </span>
                     <span className="text-[10px] text-blue-700 block leading-tight mt-0.5">
-                      Fuerza a los {selectedPlans.length} planos a calcar exactamente los colores, muros, suelos y estilo de mobiliario de este render.
+                      Fuerza a los {selectedPlans.length} planos a calcar exactamente los colores, muros, suelos y estilo de mobiliario de esta imagen.
                     </span>
                   </div>
                 </label>

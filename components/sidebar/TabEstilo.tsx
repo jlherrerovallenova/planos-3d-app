@@ -13,6 +13,8 @@ interface TabEstiloProps {
   onApplyChangesInstant: () => void;
   onImportPresetJson?: (importedData: any, filename?: string) => void;
   onExportCurrentJson?: () => void;
+  activeStyleReference?: { base64: string; mimeType: string; label?: string } | null;
+  onClearStyleReference?: () => void;
 }
 
 export function TabEstilo({
@@ -25,7 +27,9 @@ export function TabEstilo({
   onDeletePreset,
   onApplyChangesInstant,
   onImportPresetJson,
-  onExportCurrentJson
+  onExportCurrentJson,
+  activeStyleReference,
+  onClearStyleReference
 }: TabEstiloProps) {
   const [newPresetName, setNewPresetName] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -253,6 +257,35 @@ export function TabEstilo({
             </button>
           )}
         </div>
+
+        {/* Indicador de Anclaje Visual Maestro del perfil activo */}
+        {activeStyleReference && (
+          <div className="mt-1 p-2 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center gap-2.5">
+            <img
+              src={`data:${activeStyleReference.mimeType};base64,${activeStyleReference.base64}`}
+              alt="Referencia de estilo"
+              className="w-11 h-9 rounded-lg object-cover bg-white border border-emerald-200 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold text-emerald-950 leading-tight truncate">
+                Anclaje visual activo
+              </p>
+              <p className="text-[10px] text-emerald-800 leading-tight truncate">
+                {activeStyleReference.label || 'Replicará este acabado en el próximo plano'}
+              </p>
+            </div>
+            {onClearStyleReference && (
+              <button
+                type="button"
+                onClick={onClearStyleReference}
+                className="p-1 text-emerald-700 hover:text-rose-600 hover:bg-white/70 rounded-lg transition cursor-pointer shrink-0"
+                title="Desactivar referencia visual de este perfil"
+              >
+                <span className="material-symbols-outlined text-[16px]">close</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Estilo de dibujo */}
@@ -267,7 +300,10 @@ export function TabEstilo({
             return (
               <button
                 key={style.id}
-                onClick={() => onChangeConfig((prev) => ({ ...prev, cameraAngle: style.id }))}
+                onClick={() => {
+                  onClearStyleReference?.();
+                  onChangeConfig((prev) => ({ ...prev, cameraAngle: style.id }));
+                }}
                 className={`p-2 rounded-xl border flex flex-col items-center gap-1.5 transition text-left cursor-pointer ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500/30'
@@ -353,13 +389,30 @@ export function TabEstilo({
             return (
               <button
                 key={theme.id}
-                onClick={() =>
-                  onChangeConfig((prev) => ({
-                    ...prev,
-                    interiorStyle: theme.id,
-                    extraDetails: prev.interiorStyle === theme.id ? prev.extraDetails : ''
-                  }))
-                }
+                onClick={() => {
+                  onClearStyleReference?.();
+                  onChangeConfig((prev) => {
+                    let nextPalette = prev.colorPalette;
+                    if (theme.id === 'estilo_pryconsa') {
+                      nextPalette = 'pryconsa_roble_teja';
+                    } else if (theme.id === 'estilo_metrovacesa') {
+                      nextPalette = 'metrovacesa_azul_pastel';
+                    } else if (
+                      prev.colorPalette === 'vectorial_navy_pure' ||
+                      prev.colorPalette === 'pryconsa_roble_teja' ||
+                      prev.colorPalette === 'metrovacesa_azul_pastel' ||
+                      (prev.colorPalette as string) === 'lubens_arroyo_oficial'
+                    ) {
+                      nextPalette = 'light_soft_pastel';
+                    }
+                    return {
+                      ...prev,
+                      interiorStyle: theme.id,
+                      colorPalette: nextPalette,
+                      extraDetails: prev.interiorStyle === theme.id ? prev.extraDetails : ''
+                    };
+                  });
+                }}
                 className={`p-2.5 rounded-xl border text-left flex flex-col justify-between gap-1.5 transition cursor-pointer ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500/30'
@@ -401,7 +454,10 @@ export function TabEstilo({
             return (
               <button
                 key={palette.id}
-                onClick={() => onChangeConfig((prev) => ({ ...prev, colorPalette: palette.id }))}
+                onClick={() => {
+                  onClearStyleReference?.();
+                  onChangeConfig((prev) => ({ ...prev, colorPalette: palette.id }));
+                }}
                 className={`p-2 rounded-xl border text-left flex flex-col gap-1.5 transition cursor-pointer ${
                   isSelected
                     ? 'border-blue-600 bg-blue-50/40 ring-1 ring-blue-500/30'

@@ -264,6 +264,13 @@ export interface PresetConfig {
   createdAt: number;
   config: RenderConfig;
   isDefault?: boolean;
+  /** Imagen de referencia visual compacta del render guardado con este perfil */
+  styleReferenceImage?: {
+    base64: string;
+    mimeType: string;
+  };
+  /** Motor exacto utilizado para garantizar consistencia al aplicar en otros planos */
+  usedEngine?: RenderEngine;
 }
 export interface RenderHistoryItem {
   id: string;
