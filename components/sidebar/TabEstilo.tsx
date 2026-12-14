@@ -258,20 +258,26 @@ export function TabEstilo({
           )}
         </div>
 
-        {/* Indicador de Anclaje Visual Maestro del perfil activo */}
-        {activeStyleReference && (
+        {/* Indicador de Firma Visual de Estilo del perfil activo */}
+        {(activeStyleReference || config.styleDnaPrompt) && (
           <div className="mt-1 p-2 rounded-xl bg-emerald-50/80 border border-emerald-200 flex items-center gap-2.5">
-            <img
-              src={`data:${activeStyleReference.mimeType};base64,${activeStyleReference.base64}`}
-              alt="Referencia de estilo"
-              className="w-11 h-9 rounded-lg object-cover bg-white border border-emerald-200 shrink-0"
-            />
+            {activeStyleReference ? (
+              <img
+                src={`data:${activeStyleReference.mimeType};base64,${activeStyleReference.base64}`}
+                alt="Referencia de estilo"
+                className="w-11 h-9 rounded-lg object-cover bg-white border border-emerald-200 shrink-0"
+              />
+            ) : (
+              <div className="w-9 h-9 rounded-lg bg-emerald-100 border border-emerald-200 flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[18px] text-emerald-700">palette</span>
+              </div>
+            )}
             <div className="min-w-0 flex-1">
               <p className="text-[11px] font-bold text-emerald-950 leading-tight truncate">
-                Anclaje visual activo
+                Firma de estilo visual activa
               </p>
               <p className="text-[10px] text-emerald-800 leading-tight truncate">
-                {activeStyleReference.label || 'Replicará este acabado en el próximo plano'}
+                {activeStyleReference?.label || 'Replica acabados y luz sin alterar la geometría'}
               </p>
             </div>
             {onClearStyleReference && (
@@ -279,7 +285,7 @@ export function TabEstilo({
                 type="button"
                 onClick={onClearStyleReference}
                 className="p-1 text-emerald-700 hover:text-rose-600 hover:bg-white/70 rounded-lg transition cursor-pointer shrink-0"
-                title="Desactivar referencia visual de este perfil"
+                title="Desactivar firma de estilo visual de este perfil"
               >
                 <span className="material-symbols-outlined text-[16px]">close</span>
               </button>

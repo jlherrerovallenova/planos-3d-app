@@ -1,6 +1,11 @@
 import { PresetConfig, RenderConfig } from '../types';
 import { enforceLubensArroyoCalidades, isLubensArroyoCalidades } from '../constants';
-import { downscaleImageForApi } from './geminiClient';
+import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
+
+const STYLE_DNA_EXTRACTION_MODELS = [
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash'
+];
 
 const BROCHURE_PALETTES = new Set<string>([
   'vectorial_navy_pure',
@@ -110,6 +115,82 @@ export async function createStyleReferenceThumbnail(
     }
   } catch (err) {
     console.warn('No se pudo comprimir la referencia visual del perfil:', err);
+  }
+  return undefined;
+}
+
+/**
+ * Analiza un render arquitectónico aprobado con visión de solo texto y extrae
+ * EXCLUSIVAMENTE su ADN gráfico no espacial (paleta de colores, veta/tono de madera,
+ * relleno de muros, grosor de trazo, estilo de mobiliario, ángulo de proyección e iluminación),
+ * prohibiendo explícitamente cualquier descripción de habitaciones, forma o distribución.
+ */
+export async function extractVisualStyleDna(
+  base64: string,
+  mimeType: string = 'image/jpeg',
+  signal?: AbortSignal
+): Promise<string | undefined> {
+  if (!base64) return undefined;
+  try {
+    const compact = await downscaleImageForApi(base64, mimeType, 896, 'image/jpeg', 0.82);
+    const instruction = [
+      'Analyze ONLY the visual graphic rendering style, color palette, materials, lighting, and projection angle of this architectural floor plan render.',
+      'STRICTLY FORBIDDEN: Do NOT mention room count, room names, floor plan shape, chamfered corners, diagonal walls, terrace size, balconies, layout, furniture placement, or building footprint geometry.',
+      'Return ONE concise paragraph (maximum 85 words in English) specifying strictly:',
+      '1) Camera projection (strict flat 0-deg 2D orthographic vs raised 3D top-down vs 45-deg isometric) and wall cut depth;',
+      '2) Exact wall fill color/hex tone and wall outline thickness;',
+      '3) Wood/living floor shade, grain, and plank direction;',
+      '4) Bathroom tile tone, kitchen cabinetry/countertop finish, and terrace tile finish;',
+      '5) Furniture rendering style (2D flat vector vs 3D textured), upholstery colors, and shadow softness;',
+      '6) Outer background crisp pure white.'
+    ].join(' ');
+
+    for (const model of STYLE_DNA_EXTRACTION_MODELS) {
+      try {
+        const res = await callGeminiGenerateContent({
+          model,
+          payload: {
+            contents: [
+              {
+                parts: [
+                  {
+                    inlineData: {
+                      mimeType: compact.mimeType,
+                      data: compact.base64
+                    }
+                  },
+                  { text: instruction }
+                ]
+              }
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 220
+            }
+          },
+          signal,
+          timeoutMs: 18_000,
+          maxRetries: 1
+        });
+
+        if (!res.ok) continue;
+        const data = await res.json();
+        const rawText = data?.candidates?.[0]?.content?.parts
+          ?.map((p: any) => (typeof p.text === 'string' ? p.text : ''))
+          .join(' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (rawText && rawText.length >= 25) {
+          return rawText.slice(0, 650);
+        }
+      } catch (err) {
+        if (signal?.aborted) throw err;
+      }
+    }
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    console.warn('No se pudo extraer el ADN visual de estilo:', err);
   }
   return undefined;
 }

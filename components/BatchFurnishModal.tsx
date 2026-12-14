@@ -368,11 +368,11 @@ export function BatchFurnishModal({
                   <div className="min-w-0 flex-1">
                     <span className="text-xs font-bold text-blue-950 block">
                       {selectedPresetId === 'current'
-                        ? 'Usar render en pantalla como Referencia Maestra'
-                        : 'Usar referencia visual del perfil guardado'}
+                        ? 'Extraer firma visual del render en pantalla'
+                        : 'Aplicar firma visual del perfil guardado'}
                     </span>
                     <span className="text-[10px] text-blue-700 block leading-tight mt-0.5">
-                      Fuerza a los {selectedPlans.length} planos a calcar exactamente los colores, muros, suelos y estilo de mobiliario de esta imagen.
+                      Replica colores, muros, madera e iluminación en los {selectedPlans.length} planos respetando al 100% la geometría de cada vivienda.
                     </span>
                   </div>
                 </label>

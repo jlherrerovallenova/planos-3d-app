@@ -19,7 +19,8 @@ import {
 } from './planCropper';
 import { analyzeBlueprintRooms } from './planAnalyzer';
 import { sortRoomMarkers } from './roomSorter';
-import { buildArchitecturalPrompt, buildBatchAnchoredPrompt, appendPromptVariation } from './promptBuilder';
+import { buildArchitecturalPrompt, appendPromptVariation } from './promptBuilder';
+import { extractVisualStyleDna } from './styleProfileHelper';
 import { normalizeRenderBackgroundToWhite } from './backgroundNormalizer';
 import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
 
@@ -297,6 +298,11 @@ export async function runDeterministicBatchPipeline({
   let styleAnchor: { base64: string; mimeType: string } | null = initialStyleAnchor
     ? await downscaleImageForApi(initialStyleAnchor.base64, initialStyleAnchor.mimeType, 1400, 'image/jpeg', 0.9)
     : null;
+  let masterStyleDna: string = targetConfig.styleDnaPrompt?.trim() || '';
+
+  if (styleAnchor && !masterStyleDna) {
+    masterStyleDna = (await extractVisualStyleDna(styleAnchor.base64, styleAnchor.mimeType, signal)) || '';
+  }
 
   const succeeded: BatchSucceededItem[] = [];
   const failed: BatchFailedItem[] = [];
@@ -415,8 +421,7 @@ export async function runDeterministicBatchPipeline({
     lotAspectRatioOverride || targetConfig.aspectRatio || preparedItems[0].detectedAspect || '16:9';
 
   const renderSinglePreparedItem = async (
-    item: PreparedPlanItem,
-    currentAnchor: { base64: string; mimeType: string } | null
+    item: PreparedPlanItem
   ): Promise<{ ok: boolean; rendered?: { base64: string; mimeType: string }; error?: string }> => {
     const normalizedInput = await normalizeInputToLotCanvas(item.rawDataUrl, lotAspectRatio, 8);
     const apiReadyInput = await downscaleImageForApi(
@@ -432,33 +437,24 @@ export async function runDeterministicBatchPipeline({
 
     const perPlanConfig: RenderConfig = {
       ...targetConfig,
+      ...(masterStyleDna ? { styleDnaPrompt: masterStyleDna } : {}),
       aspectRatio: lotAspectRatio,
       roomMarkers: item.planMarkers,
       ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
     };
 
-    const basePlanPrompt = appendPromptVariation(buildArchitecturalPrompt(perPlanConfig), false);
-    const promptToSend = buildBatchAnchoredPrompt(basePlanPrompt, Boolean(currentAnchor));
+    const promptToSend = appendPromptVariation(buildArchitecturalPrompt(perPlanConfig), false);
 
+    // Enviar ÚNICAMENTE la imagen del plano destino para impedir contaminación geométrica entre viviendas
     const parts: any[] = [
       {
         inlineData: {
           mimeType: apiReadyInput.mimeType,
           data: apiReadyInput.base64
         }
-      }
+      },
+      { text: promptToSend }
     ];
-
-    if (currentAnchor) {
-      parts.push({
-        inlineData: {
-          mimeType: currentAnchor.mimeType,
-          data: currentAnchor.base64
-        }
-      });
-    }
-
-    parts.push({ text: promptToSend });
 
     const response = await callGeminiGenerateContent({
       model: lockedModel,
@@ -539,7 +535,7 @@ export async function runDeterministicBatchPipeline({
       });
 
       try {
-        const res = await renderSinglePreparedItem(masterCandidate, null);
+        const res = await renderSinglePreparedItem(masterCandidate);
         if (res.ok && res.rendered) {
           styleAnchor = await downscaleImageForApi(
             res.rendered.base64,
@@ -548,6 +544,10 @@ export async function runDeterministicBatchPipeline({
             'image/jpeg',
             0.9
           );
+          if (!masterStyleDna) {
+            masterStyleDna =
+              (await extractVisualStyleDna(res.rendered.base64, res.rendered.mimeType, signal)) || '';
+          }
           const itemResult: BatchSucceededItem = {
             planId: masterCandidate.plan.id,
             planName: masterCandidate.plan.original_filename || `plano_${firstIdx + 1}`,
@@ -599,7 +599,7 @@ export async function runDeterministicBatchPipeline({
           });
 
           try {
-            const res = await renderSinglePreparedItem(item, styleAnchor);
+            const res = await renderSinglePreparedItem(item);
             if (res.ok && res.rendered) {
               const itemResult: BatchSucceededItem = {
                 planId: item.plan.id,

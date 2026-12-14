@@ -234,6 +234,10 @@ Render high-end photorealistic materials and textures DIRECTLY OVER these exact 
 DO NOT displace, duplicate, or invent a different furniture layout.`
     : `FURNITURE STANDARD: Furnish each room cleanly and proportionately according to its architectural designation. Ensure all furniture respects circulation clearances and never obstructs doors or windows.`;
 
+  const cleanedStyleDna = config.styleDnaPrompt ? config.styleDnaPrompt.trim() : '';
+  const styleDnaDirective = cleanedStyleDna
+    ? `NON-SPATIAL GRAPHIC STYLE DNA (REPLICATE THIS EXACT VISUAL FINISH, COLORS, PROJECTION & RENDERING TECHNIQUE WITHOUT COPYING ANY OTHER PLAN'S LAYOUT): ${cleanedStyleDna}`
+    : '';
   const cleanedExtraDetails = config.extraDetails
     ? config.extraDetails
         .replace(/cuadro\s*(de)?\s*(superficies?|materiales?)/gi, '')
@@ -366,6 +370,7 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
         : `Doors & wardrobes: ${selectedDoor.promptKeyword}.`,
       !hasSpecificBrochureStyle ? `Color scheme (applied strictly inside the apartment interior only, NEVER on the outer white background): ${selectedPalette.promptKeyword}.` : '',
       lightingPrompt2D,
+      styleDnaDirective,
       cleanedExtraDetails ? `Extra notes: ${cleanedExtraDetails}.` : '',
       strictNoTablesDirective,
       `High-end architectural presentation graphics with clean, pristine, unbroken floor surfaces, top-view furniture, and a 100% pure solid white (#FFFFFF / RGB 255,255,255) outer background outside the perimeter walls.`
@@ -434,8 +439,9 @@ DO NOT displace, duplicate, or invent a different furniture layout.`
       : `Doors: ${selectedDoor.promptKeyword}.`,
     config.cameraAngle === 'cenital_90' ? `Built-in wardrobes (armarios empotrados): top-down open cut showing central longitudinal hanging rod with simple straight parallel lines representing hung clothes flush with walls (no triangular hangers).` : '',
     !hasSpecificBrochureStyle ? `Color palette (applied strictly inside the apartment interior only, NEVER tinting the outer pure white background): ${selectedPalette.promptKeyword}.` : '',
-    lightingPrompt3D,
+      lightingPrompt3D,
     config.furnitureShadows === false ? 'Minimal crisp lighting without heavy drop shadows under furniture.' : '',
+    styleDnaDirective,
     cleanedExtraDetails ? `Client details: ${cleanedExtraDetails}.` : '',
     strictNoTablesDirective,
     `Unreal Engine 5 archviz render quality isolated cleanly as a cutout on a 100% pure solid white (#FFFFFF / RGB 255,255,255) background (strictly NO studio grey floor, NO tinted backdrop, NO outer ground plane, NO sky, NO exterior cast shadows outside the perimeter walls), crisp geometry, clean photorealistic textures, unbroken seamless floors with furniture only, kitchens strictly showing solely the ceramic cooktop and sink with bare pristine countertops.`

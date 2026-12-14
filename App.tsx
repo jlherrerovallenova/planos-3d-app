@@ -20,7 +20,6 @@ import {
 } from './constants';
 import {
   buildArchitecturalPrompt,
-  buildBatchAnchoredPrompt,
   buildTargetedCorrectionPrompt,
   parseTargetedRoomFromText,
   buildFirstPersonInteriorPrompt,
@@ -84,6 +83,7 @@ import {
   extractStyleProfileConfig,
   applyStyleProfileToCurrentConfig,
   createStyleReferenceThumbnail,
+  extractVisualStyleDna,
   persistCustomPresetsSafely
 } from './services/styleProfileHelper';
 
@@ -951,7 +951,7 @@ function App() {
     setConfig((prev) => {
       // Si el usuario tiene un perfil de estilo/anclaje visual activo o el plano aún no está amueblado,
       // NO sobrescribir el estilo actual con configuraciones antiguas de Supabase; solo cargar datos propios de la vivienda.
-      const shouldRestoreCloudStyle = hasSavedRender && !activeStyleReference;
+      const shouldRestoreCloudStyle = hasSavedRender && !activeStyleReference && !prev.styleDnaPrompt;
       const baseStyleCfg = shouldRestoreCloudStyle ? { ...prev, ...rawMetaConfig } : { ...prev };
       const nextCfg: RenderConfig = {
         ...baseStyleCfg,
@@ -1604,15 +1604,25 @@ function App() {
 
   const handleSavePreset = async (name: string, newConfig: RenderConfig) => {
     const usedEngine = resolveActiveRenderEngine(newConfig);
-    const profileCfg = extractStyleProfileConfig({
-      ...newConfig,
-      ...(usedEngine ? { renderEngine: usedEngine } : {})
-    });
-
     const sourceRef = renderedResult?.base64 ? renderedResult : activeStyleReference;
     const styleReferenceImage = sourceRef?.base64
       ? await createStyleReferenceThumbnail(sourceRef.base64, sourceRef.mimeType)
       : undefined;
+
+    let styleDnaPrompt = newConfig.styleDnaPrompt;
+    if (sourceRef?.base64 && (!styleDnaPrompt || Boolean(renderedResult?.base64))) {
+      setGenerationSuccessMessage(`Analizando acabado visual para guardar perfil "${name}"...`);
+      const extracted = await extractVisualStyleDna(sourceRef.base64, sourceRef.mimeType);
+      if (extracted) {
+        styleDnaPrompt = extracted;
+      }
+    }
+
+    const profileCfg = extractStyleProfileConfig({
+      ...newConfig,
+      ...(usedEngine ? { renderEngine: usedEngine } : {}),
+      ...(styleDnaPrompt ? { styleDnaPrompt } : {})
+    });
 
     const newPreset: PresetConfig = {
       id: `preset_custom_${Date.now()}`,
@@ -1636,8 +1646,8 @@ function App() {
     } catch {}
 
     setGenerationSuccessMessage(
-      styleReferenceImage
-        ? `Perfil "${name}" guardado con referencia visual exacta y calidades bloqueadas.`
+      styleDnaPrompt
+        ? `Perfil "${name}" guardado con firma de estilo visual y calidades exactas.`
         : `Perfil "${name}" guardado correctamente.`
     );
     setTimeout(() => setGenerationSuccessMessage(null), 4000);
@@ -1648,6 +1658,12 @@ function App() {
     if (activePresetId === id) {
       setActivePresetId(null);
       setActiveStyleReference(null);
+      setConfig((prev) => {
+        if (!prev.styleDnaPrompt) return prev;
+        const cleaned = { ...prev };
+        delete cleaned.styleDnaPrompt;
+        return cleaned;
+      });
     }
   };
 
@@ -1689,17 +1705,23 @@ function App() {
         return;
       }
 
+      const compactRef = importedStyleRef?.base64
+        ? await createStyleReferenceThumbnail(importedStyleRef.base64, importedStyleRef.mimeType || 'image/jpeg')
+        : undefined;
+
+      let importedStyleDna = targetConfig.styleDnaPrompt;
+      if (compactRef?.base64 && !importedStyleDna) {
+        importedStyleDna = await extractVisualStyleDna(compactRef.base64, compactRef.mimeType);
+      }
+
       const profileConfig = extractStyleProfileConfig({
         ...targetConfig,
         ...(importedEngine && (!targetConfig.renderEngine || targetConfig.renderEngine === 'auto')
           ? { renderEngine: importedEngine }
-          : {})
+          : {}),
+        ...(importedStyleDna ? { styleDnaPrompt: importedStyleDna } : {})
       });
       const finalConfig = applyStyleProfileToCurrentConfig(config, profileConfig);
-
-      const compactRef = importedStyleRef?.base64
-        ? await createStyleReferenceThumbnail(importedStyleRef.base64, importedStyleRef.mimeType || 'image/jpeg')
-        : undefined;
 
       const newPreset: PresetConfig = {
         id: `preset_import_${Date.now()}`,
@@ -1744,15 +1766,25 @@ function App() {
     const usedEngine =
       ((clonedSource as any).usedEngine as RenderEngine | undefined) ||
       resolveActiveRenderEngine(clonedSource);
-    const cleanProfile = extractStyleProfileConfig({
-      ...clonedSource,
-      ...(usedEngine ? { renderEngine: usedEngine } : {})
-    });
-    const nextConfig = applyStyleProfileToCurrentConfig(config, cleanProfile);
-
     const styleReferenceImage = renderedResult?.base64
       ? await createStyleReferenceThumbnail(renderedResult.base64, renderedResult.mimeType)
       : undefined;
+
+    let styleDnaPrompt = clonedSource.styleDnaPrompt;
+    if (renderedResult?.base64) {
+      setGenerationSuccessMessage('Extrayendo firma visual del render para clonar estilo...');
+      const extracted = await extractVisualStyleDna(renderedResult.base64, renderedResult.mimeType);
+      if (extracted) {
+        styleDnaPrompt = extracted;
+      }
+    }
+
+    const cleanProfile = extractStyleProfileConfig({
+      ...clonedSource,
+      ...(usedEngine ? { renderEngine: usedEngine } : {}),
+      ...(styleDnaPrompt ? { styleDnaPrompt } : {})
+    });
+    const nextConfig = applyStyleProfileToCurrentConfig(config, cleanProfile);
 
     const styleLabel =
       INTERIOR_STYLES.find((s) => s.id === nextConfig.interiorStyle)?.label ||
@@ -1814,6 +1846,33 @@ function App() {
     const flowSdk = (window as any).Flow;
 
     try {
+      // Garantizar firma visual no espacial (styleDnaPrompt) si el perfil activo solo tenía miniatura heredada
+      let effectiveConfigForPrompt = config;
+      if (activeStyleReference?.base64 && !config.styleDnaPrompt) {
+        const extractedDna = await extractVisualStyleDna(
+          activeStyleReference.base64,
+          activeStyleReference.mimeType
+        );
+        if (extractedDna) {
+          effectiveConfigForPrompt = { ...config, styleDnaPrompt: extractedDna };
+          setConfig((prev) => ({ ...prev, styleDnaPrompt: extractedDna }));
+          if (activePresetId) {
+            setPresets((prev) =>
+              prev.map((p) =>
+                p.id === activePresetId
+                  ? { ...p, config: { ...p.config, styleDnaPrompt: extractedDna } }
+                  : p
+              )
+            );
+          }
+        }
+      }
+
+      const effectivePromptBase =
+        effectiveConfigForPrompt === config
+          ? currentPrompt
+          : buildArchitecturalPrompt(normalizeCalidadesModeConfig(effectiveConfigForPrompt));
+
       // 1. Si Flow SDK está disponible
       if (flowSdk && typeof flowSdk.generate?.image === 'function') {
         const refIds = currentImg.mediaId ? [currentImg.mediaId] : [];
@@ -1821,7 +1880,7 @@ function App() {
 
         try {
           genRes = await flowSdk.generate.image({
-            prompt: currentPrompt,
+            prompt: effectivePromptBase,
             referenceImageMediaIds: refIds,
             aspectRatio: config.aspectRatio,
             modelDisplayName: '🍌 Nano Banana Pro'
@@ -1829,7 +1888,7 @@ function App() {
         } catch (modelErr) {
           console.warn('Fallback a Nano Banana 2.1:', modelErr);
           genRes = await flowSdk.generate.image({
-            prompt: currentPrompt,
+            prompt: effectivePromptBase,
             referenceImageMediaIds: refIds,
             aspectRatio: config.aspectRatio,
             modelDisplayName: '🍌 Nano Banana 2.1'
@@ -1849,13 +1908,13 @@ function App() {
             history.length > 0
               ? Math.max(...history.map((h) => h.versionNumber || 0), history.length) + 1
               : 1;
-          const snapshotConfig = normalizeCalidadesModeConfig({ ...config });
+          const snapshotConfig = normalizeCalidadesModeConfig({ ...effectiveConfigForPrompt });
           const historyItem: RenderHistoryItem = {
             id: `render_${Date.now()}`,
             mediaId: genRes.mediaId || '',
             base64: result.base64,
             mimeType: result.mimeType,
-            prompt: currentPrompt,
+            prompt: effectivePromptBase,
             config: snapshotConfig,
             timestamp: Date.now(),
             versionNumber: nextRenderVersion,
@@ -1881,7 +1940,7 @@ function App() {
       const effectiveSeed = typeof config.seed === 'number' && config.seed > 0 ? config.seed : 42;
 
       // Generar prompt determinista sin variaciones aleatorias ni timestamps dinámicos
-      const promptToSend = appendPromptVariation(currentPrompt, false);
+      const promptToSend = appendPromptVariation(effectivePromptBase, false);
 
       // Si el usuario configuró muebles interactivos, componer el plano guía amueblado para máxima fidelidad
       let referenceImgBase64 = currentImg.base64;
@@ -1904,19 +1963,9 @@ function App() {
         ? await downscaleImageForApi(referenceImgBase64, referenceImgMime, 1800, 'image/png')
         : null;
 
-      const styleAnchorInput = activeStyleReference?.base64
-        ? await downscaleImageForApi(
-            activeStyleReference.base64,
-            activeStyleReference.mimeType,
-            1400,
-            'image/jpeg',
-            0.9
-          )
-        : null;
-      const finalPromptText = buildBatchAnchoredPrompt(promptToSend, Boolean(styleAnchorInput));
-
       for (const model of candidateModels) {
         try {
+          // Enviar ÚNICAMENTE la imagen del plano destino para impedir que otra vivienda contamine su geometría
           const parts: any[] = [];
 
           if (compressedInput) {
@@ -1928,16 +1977,7 @@ function App() {
             });
           }
 
-          if (styleAnchorInput) {
-            parts.push({
-              inlineData: {
-                mimeType: styleAnchorInput.mimeType,
-                data: styleAnchorInput.base64
-              }
-            });
-          }
-
-          parts.push({ text: finalPromptText });
+          parts.push({ text: promptToSend });
 
           const generationConfig: {
             temperature: number;
@@ -2808,21 +2848,34 @@ function App() {
               presets={presets}
               activePresetId={activePresetId}
               activeStyleReference={activeStyleReference}
-              onClearStyleReference={() => setActiveStyleReference(null)}
+              onClearStyleReference={() => {
+                setActiveStyleReference(null);
+                setConfig((prev) => {
+                  if (!prev.styleDnaPrompt) return prev;
+                  const cleaned = { ...prev };
+                  delete cleaned.styleDnaPrompt;
+                  return cleaned;
+                });
+              }}
               onApplyPreset={handleApplyPreset}
               onSavePreset={(name) => handleSavePreset(name, config)}
               onDeletePreset={handleDeletePreset}
               onImportPresetJson={handleImportPresetJson}
               onExportCurrentJson={async () => {
                 const usedEngine = resolveActiveRenderEngine(config);
-                const profileCfg = extractStyleProfileConfig({
-                  ...config,
-                  ...(usedEngine ? { renderEngine: usedEngine } : {})
-                });
                 const sourceRef = renderedResult?.base64 ? renderedResult : activeStyleReference;
                 const styleReferenceImage = sourceRef?.base64
                   ? await createStyleReferenceThumbnail(sourceRef.base64, sourceRef.mimeType)
                   : undefined;
+                let styleDnaPrompt = config.styleDnaPrompt;
+                if (sourceRef?.base64 && !styleDnaPrompt) {
+                  styleDnaPrompt = await extractVisualStyleDna(sourceRef.base64, sourceRef.mimeType);
+                }
+                const profileCfg = extractStyleProfileConfig({
+                  ...config,
+                  ...(usedEngine ? { renderEngine: usedEngine } : {}),
+                  ...(styleDnaPrompt ? { styleDnaPrompt } : {})
+                });
                 const exportPayload = {
                   name: config.interiorStyle || 'Estilo',
                   config: profileCfg,
@@ -2845,7 +2898,13 @@ function App() {
               config={config}
               onChangeConfig={(updater) => {
                 setActiveStyleReference(null);
-                setConfig(updater);
+                setConfig((prev) => {
+                  const next = typeof updater === 'function' ? updater(prev) : updater;
+                  if (!next.styleDnaPrompt) return next;
+                  const cleaned = { ...next };
+                  delete cleaned.styleDnaPrompt;
+                  return cleaned;
+                });
               }}
               onApplyChangesInstant={() => {
                 setGenerationSuccessMessage('Memoria de calidades aplicada al instante');
