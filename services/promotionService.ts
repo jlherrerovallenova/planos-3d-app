@@ -265,10 +265,11 @@ function sanitizeConfigForMetadata(rawConfig: any): any {
   const cleaned = { ...rawConfig };
   // Evitar duplicar roomMarkers dentro de config (la fuente única es metadata.roomMarkers)
   delete cleaned.roomMarkers;
-  // Evitar almacenar enormes strings base64 de logotipos por defecto en cada fila JSONB
-  for (const logoKey of ['promotionLogo', 'promotorLogo', 'commercialAgencyLogo']) {
-    if (typeof cleaned[logoKey] === 'string' && cleaned[logoKey].startsWith('data:image/') && cleaned[logoKey].length > 2048) {
-      delete cleaned[logoKey];
+  // Evitar almacenar enormes strings base64 de logotipos o imágenes en cada fila JSONB
+  for (const key of Object.keys(cleaned)) {
+    const val = cleaned[key];
+    if (typeof val === 'string' && val.startsWith('data:image/') && val.length > 2048) {
+      delete cleaned[key];
     }
   }
   return cleaned;
@@ -728,7 +729,12 @@ export async function saveRenderToPlan({
   mimeType?: string;
   roomMarkers?: any[];
   config?: any;
-}): Promise<{ renderUrl: string; renderFilePath: string; signedRenderUrl?: string }> {
+}): Promise<{
+  renderUrl: string;
+  renderFilePath: string;
+  signedRenderUrl?: string;
+  savedEntry: { id: string; url: string; filePath: string; createdAt: string; style: string; config?: any };
+}> {
   if (!supabase) throw new Error('Supabase no está configurado');
 
   // Convertir base64 a Blob
@@ -740,8 +746,15 @@ export async function saveRenderToPlan({
   const byteArray = new Uint8Array(byteNumbers);
   const blob = new Blob([byteArray], { type: mimeType });
 
-  // Ruta en storage: promociones/<promo_id>/renders/<plan_id>_render.png
-  const renderFilePath = `promociones/${promotionId}/renders/${planId}_render_${Date.now()}.png`;
+  const ext = mimeType.includes('jpeg') || mimeType.includes('jpg')
+    ? 'jpg'
+    : mimeType.includes('webp')
+    ? 'webp'
+    : 'png';
+
+  // Ruta en storage: promociones/<promo_id>/renders/<plan_id>_render_<ts>.<ext>
+  const nowTs = Date.now();
+  const renderFilePath = `promociones/${promotionId}/renders/${planId}_render_${nowTs}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET_NAME)
@@ -768,6 +781,11 @@ export async function saveRenderToPlan({
     .eq('id', planId)
     .single();
 
+  if (fetchError) {
+    console.error('Error leyendo metadatos actuales del plano antes de guardar render:', fetchError);
+    throw fetchError;
+  }
+
   const existingMeta = currentPlan?.metadata || {};
   const previousRenders = Array.isArray(existingMeta.renders) ? existingMeta.renders : [];
   const sanitizedConfig = sanitizeConfigForMetadata(config || existingMeta.config || {});
@@ -778,11 +796,12 @@ export async function saveRenderToPlan({
       ? existingMeta.roomMarkers
       : [];
 
+  const createdAt = new Date().toISOString();
   const newRenderEntry = {
-    id: `render_${Date.now()}`,
+    id: `render_${nowTs}`,
     url: renderUrl,
     filePath: renderFilePath,
-    createdAt: new Date().toISOString(),
+    createdAt,
     config: sanitizedConfig,
     style: config?.interiorStyle || 'Contemporáneo'
   };
@@ -795,7 +814,7 @@ export async function saveRenderToPlan({
     renders: [newRenderEntry, ...previousRenders], // Historial de todos los renders guardados
     roomMarkers: effectiveMarkers,
     config: sanitizedConfig,
-    renderedAt: new Date().toISOString()
+    renderedAt: createdAt
   };
 
   const { data: updatedRow, error: updateError } = await supabase
@@ -814,10 +833,15 @@ export async function saveRenderToPlan({
   }
 
   const [signedEntry] = await signRenderEntries([newRenderEntry]);
+  const effectiveSignedUrl = signedEntry?.url || renderUrl;
   return {
     renderUrl,
     renderFilePath,
-    signedRenderUrl: signedEntry?.url || renderUrl
+    signedRenderUrl: effectiveSignedUrl,
+    savedEntry: {
+      ...newRenderEntry,
+      url: effectiveSignedUrl
+    }
   };
 }
 

@@ -98,7 +98,7 @@ function rehydrateConfigLogos(cfg: RenderConfig): RenderConfig {
 }
 
 const ARCHITECTURAL_SYSTEM_INSTRUCTION =
-  `You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING & PURE WHITE BACKGROUND MANDATE (ALL STYLES WITHOUT EXCEPTION): The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous margins, and the ENTIRE exterior background outside the apartment perimeter walls MUST ALWAYS be 100% solid pure white (#FFFFFF / RGB 255,255,255) — NEVER off-white, cream, beige, alabaster, grey, dark, or studio-tinted, regardless of interior style, palette, or 2D/3D camera angle. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor. TERRACE ENCLOSURE RULE: Whenever a terrace or balcony exists, it MUST ALWAYS be enclosed with clear tempered safety glass and a sleek metal profile (1.2m glass + aluminum profile in Lubens Arroyo style, or steel profile in other styles) — strictly NO vertical bars (barrotes), balusters, or masonry parapets.`;
+  `You are an elite architectural delineator and technical drafting engine. Your supreme directive is 100% geometric and structural fidelity to the reference blueprint. Never move, delete, or hallucinate walls, partitions, doors, or windows. Render clean architectural presentation graphics with pristine floor materials and photorealistic furniture only. Absolute prohibition of printed text, numbers, room titles, dimensions, or graphic tables. CRITICAL FRAMING & PURE WHITE BACKGROUND MANDATE (ALL STYLES WITHOUT EXCEPTION): The ENTIRE floor plan and all its perimeter walls must be 100% fully contained within the frame with generous margins, and the ENTIRE exterior background outside the apartment perimeter walls MUST ALWAYS be 100% solid pure white (#FFFFFF / RGB 255,255,255) — NEVER off-white, cream, beige, alabaster, grey, dark, or studio-tinted, regardless of interior style, palette, or 2D/3D camera angle. OPEN KITCHEN MANDATE: If the kitchen is open-plan or integrated with the living room, it MUST ALWAYS have the exact same continuous flooring as the living room with zero material transitions. KITCHEN UPPER-CABINET BAN: NEVER draw or render upper wall-mounted kitchen cabinets or hanging cupboards above countertops (keep the wall above the counter bare and the full countertop depth visible from above); in Lubens Arroyo kitchens, render ONLY low white base units with bare light grey countertop (#D1D5DB), matching island/peninsula countertop (if present), cooktop (vitrocerámica), sink (fregadero), and refrigerator (frigorífico). SHOWER TRAY MANDATE: In all bathrooms, shower trays and bathtubs MUST ALWAYS be rendered in SOLID PURE WHITE (#FFFFFF). NEVER paint the shower tray with the bathroom floor tile texture or color. The shower tray is always a solid clean white rectangle with high contrast against the bathroom floor. TERRACE ENCLOSURE RULE: Whenever a terrace or balcony exists, it MUST ALWAYS be enclosed with clear tempered safety glass and a sleek metal profile (1.2m glass + aluminum profile in Lubens Arroyo style, or steel profile in other styles) — strictly NO vertical bars (barrotes), balusters, or masonry parapets.`;
 
 const DETERMINISTIC_RENDER_MODELS = [
   'gemini-3-pro-image',
@@ -149,7 +149,10 @@ function App() {
           const defaultIds = new Set(DEFAULT_PRESETS.map((dp) => dp.id));
           const userCustomPresets = parsed
             .filter((p: PresetConfig) => !defaultIds.has(p.id))
-            .map((p: PresetConfig) => ({ ...p, config: rehydrateConfigLogos(p.config) }));
+            .map((p: PresetConfig) => ({
+              ...p,
+              config: normalizeCalidadesModeConfig(rehydrateConfigLogos(p.config))
+            }));
           return [...DEFAULT_PRESETS, ...userCustomPresets];
         }
       }
@@ -179,7 +182,11 @@ function App() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') {
-          return normalizeCalidadesModeConfig(rehydrateConfigLogos(parsed));
+          const normalized = normalizeCalidadesModeConfig(rehydrateConfigLogos(parsed));
+          try {
+            localStorage.setItem('planos3d_default_config', JSON.stringify(stripLargeLogosForStorage(normalized)));
+          } catch {}
+          return normalized;
         }
       }
     } catch {}
@@ -901,9 +908,19 @@ function App() {
     }
   };
 
+  // Limpiar contexto de plano Supabase cuando se carga un archivo local o muestra
+  const clearActiveCloudPlanContext = () => {
+    setActivePlanId('');
+    setActivePlanRenders([]);
+    setSelectedSavedRenderUrl('');
+    setActiveCloudRenderConfig(null);
+    setLocationPlanSrc(null);
+  };
+
   // Manejo de carga de archivos local
   const handleLocalFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!e.target.files || !e.target.files[0]) return;
+    clearActiveCloudPlanContext();
     processUploadedFile(e.target.files[0]);
     e.target.value = '';
   };
@@ -1363,7 +1380,79 @@ function App() {
     }
   };
 
-  // Guardar render amueblado actual en Supabase
+  // Guardar o actualizar un render en Supabase y refrescar el estado local de la promoción
+  const persistRenderToCloud = async (params: {
+    base64: string;
+    mimeType: string;
+    renderConfig?: RenderConfig;
+    usedEngine?: string;
+    seed?: number;
+    throwOnError?: boolean;
+  }): Promise<boolean> => {
+    if (!isSupabaseConfigured || !activePlanId || !activePromotionId) {
+      return false;
+    }
+
+    setIsSavingToCloud(true);
+    setCloudSaveMessage('Guardando plano amueblado en Supabase...');
+    try {
+      const baseCfg = params.renderConfig || config;
+      const matchedEngine =
+        params.usedEngine ||
+        (lastRenderMetaRef.current?.base64 === params.base64
+          ? lastRenderMetaRef.current.engine
+          : baseCfg.renderEngine && baseCfg.renderEngine !== 'auto'
+            ? baseCfg.renderEngine
+            : undefined);
+      const configToSave: RenderConfig = {
+        ...normalizeCalidadesModeConfig(baseCfg),
+        ...(matchedEngine
+          ? { usedEngine: matchedEngine as RenderEngine, renderEngine: matchedEngine as RenderEngine }
+          : {}),
+        ...(typeof params.seed === 'number' ? { seed: params.seed } : {})
+      };
+
+      const saveRes = await saveRenderToPlan({
+        planId: activePlanId,
+        promotionId: activePromotionId,
+        renderBase64: params.base64,
+        mimeType: params.mimeType,
+        roomMarkers: configToSave.roomMarkers ?? config.roomMarkers,
+        config: configToSave
+      });
+
+      const effectiveDisplayUrl = saveRes.signedRenderUrl || saveRes.renderUrl;
+      const newEntry = saveRes.savedEntry || {
+        id: `render_${Date.now()}`,
+        url: effectiveDisplayUrl,
+        filePath: saveRes.renderFilePath,
+        createdAt: new Date().toISOString(),
+        style: configToSave.interiorStyle || 'Contemporáneo',
+        config: configToSave
+      };
+      setActivePlanRenders((prev) => [newEntry, ...prev.filter((r) => r.id !== newEntry.id)]);
+      setSelectedSavedRenderUrl(effectiveDisplayUrl);
+      setCloudRefreshTrigger((t) => t + 1);
+      setGenerationSuccessMessage(null);
+      setCloudSaveMessage('¡Plano amueblado guardado con éxito en la promoción!');
+      setTimeout(() => setCloudSaveMessage(null), 3500);
+      return true;
+    } catch (saveErr: any) {
+      console.error('Error guardando render en Supabase:', saveErr);
+      setCloudSaveMessage(null);
+      if (params.throwOnError) {
+        throw saveErr;
+      }
+      setGenerationError(
+        `El render se generó en pantalla, pero no se pudo guardar en Supabase: ${saveErr?.message || 'Error desconocido'}`
+      );
+      return false;
+    } finally {
+      setIsSavingToCloud(false);
+    }
+  };
+
+  // Guardar render amueblado actual en Supabase (botón manual)
   const handleSaveRenderToCloud = async () => {
     if (!renderedResult) {
       alert('Primero debes generar el plano amueblado.');
@@ -1374,46 +1463,14 @@ function App() {
       return;
     }
 
-    setIsSavingToCloud(true);
-    setCloudSaveMessage('Guardando plano amueblado en Supabase...');
     try {
-      const matchedEngine =
-        lastRenderMetaRef.current?.base64 === renderedResult.base64
-          ? lastRenderMetaRef.current.engine
-          : config.renderEngine && config.renderEngine !== 'auto'
-            ? config.renderEngine
-            : undefined;
-      const configToSave = {
-        ...normalizeCalidadesModeConfig(config),
-        ...(matchedEngine ? { usedEngine: matchedEngine, renderEngine: matchedEngine } : {})
-      };
-      const saveRes = await saveRenderToPlan({
-        planId: activePlanId,
-        promotionId: activePromotionId,
-        renderBase64: renderedResult.base64,
+      await persistRenderToCloud({
+        base64: renderedResult.base64,
         mimeType: renderedResult.mimeType,
-        roomMarkers: config.roomMarkers,
-        config: configToSave
+        throwOnError: true
       });
-      const effectiveDisplayUrl = saveRes.signedRenderUrl || saveRes.renderUrl;
-      const newEntry = {
-        id: `render_${Date.now()}`,
-        url: effectiveDisplayUrl,
-        filePath: saveRes.renderFilePath,
-        createdAt: new Date().toISOString(),
-        style: config.interiorStyle || 'Contemporáneo'
-      };
-      setActivePlanRenders((prev) => [newEntry, ...prev]);
-      setSelectedSavedRenderUrl(effectiveDisplayUrl);
-      setCloudRefreshTrigger((t) => t + 1);
-      setCloudSaveMessage('¡Plano amueblado guardado con éxito en la promoción!');
-      setTimeout(() => setCloudSaveMessage(null), 3500);
     } catch (saveErr: any) {
-      console.error('Error guardando render:', saveErr);
       alert(`Error al guardar en Supabase: ${saveErr.message || 'Error desconocido'}`);
-      setCloudSaveMessage(null);
-    } finally {
-      setIsSavingToCloud(false);
     }
   };
 
@@ -1458,6 +1515,7 @@ function App() {
 
   // Cargar muestra de demostración
   const handleLoadSample = (sampleUrl: string, sampleName: string) => {
+    clearActiveCloudPlanContext();
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = async () => {
@@ -1950,6 +2008,11 @@ function App() {
           setHistory((prev) => [historyItem, ...prev].slice(0, 15));
           setGenerationSuccessMessage('¡Render 3D generado con éxito!');
           setIsGenerating(false);
+          await persistRenderToCloud({
+            base64: result.base64,
+            mimeType: result.mimeType,
+            renderConfig: snapshotConfig
+          });
           return;
         }
       }
@@ -2100,6 +2163,13 @@ function App() {
           `¡Render completado con éxito! (Motor: ${usedEngineName.replace('gemini-', '')} | Semilla: #${effectiveSeed})`
         );
         setIsGenerating(false);
+        await persistRenderToCloud({
+          base64: finalRender.base64,
+          mimeType: finalRender.mimeType,
+          renderConfig: snapshotConfig,
+          usedEngine: usedEngineName,
+          seed: effectiveSeed
+        });
         return;
       }
 
@@ -2231,8 +2301,13 @@ function App() {
             defectMark: defectMark || null
           };
           setHistory((prev) => [historyItem, ...prev].slice(0, 15));
-          setGenerationSuccessMessage(`¡Corrección aplicada con éxito! (Versión v${nextVersion} guardada)`);
+          setGenerationSuccessMessage(`¡Corrección aplicada con éxito! (Versión v${nextVersion})`);
           setIsGenerating(false);
+          await persistRenderToCloud({
+            base64: result.base64,
+            mimeType: result.mimeType,
+            renderConfig: historyItem.config
+          });
           return;
         }
       }
@@ -2378,6 +2453,13 @@ function App() {
           `¡Corrección aplicada con éxito en v${nextVersion}! (Motor: ${usedEngineName.replace('gemini-', '')})`
         );
         setIsGenerating(false);
+        await persistRenderToCloud({
+          base64: finalRender.base64,
+          mimeType: finalRender.mimeType,
+          renderConfig: historyItem.config,
+          usedEngine: usedEngineName,
+          seed: effectiveSeed
+        });
         return;
       }
 
@@ -2815,6 +2897,7 @@ function App() {
               sourceImage={sourceImage}
               onUploadFile={() => fileInputRef.current?.click()}
               onClearPlan={() => {
+                clearActiveCloudPlanContext();
                 setSourceImage(null);
                 originalSourceImageRef.current = null;
                 uncleanedSourceImageRef.current = null;
@@ -3194,7 +3277,10 @@ function App() {
             viewMode={canvasViewMode}
             onChangeViewMode={setCanvasViewMode}
             onUploadFile={() => fileInputRef.current?.click()}
-            onDropFile={processUploadedFile}
+            onDropFile={(file) => {
+              clearActiveCloudPlanContext();
+              processUploadedFile(file);
+            }}
             isEraserMode={isEraserMode}
             onEraseAtPoint={handleEraseTextAtPoint}
             onExportClick={() => setIsExportOpen(true)}

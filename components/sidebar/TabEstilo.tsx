@@ -276,7 +276,7 @@ export function TabEstilo({
           <div className="mt-1 p-2.5 rounded-xl bg-[#0B253A] text-white border border-slate-700 flex items-center gap-2 shadow-xs">
             <span className="material-symbols-outlined text-[16px] text-amber-300 shrink-0">verified_user</span>
             <p className="text-[10.5px] leading-snug text-slate-100">
-              <strong className="text-amber-200">ESTILO LUBENS ARROYO blindado:</strong> Muros #0B253A, cenital 90°, roble natural, duchas blancas y acabados fijos bloqueados.
+              <strong className="text-amber-200">ESTILO LUBENS ARROYO blindado:</strong> Muros #0B253A, cenital 90°, roble natural, cocina sin muebles superiores (solo encimera, isla, vitro, fregadero y frigo), duchas blancas y acabados fijos bloqueados.
             </p>
           </div>
         )}

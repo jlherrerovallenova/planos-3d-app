@@ -17,7 +17,8 @@ import {
 import {
   enforceLubensArroyoCalidades,
   isLubensArroyoCalidades,
-  LUBENS_ARROYO_MASTER_STYLE_DNA
+  LUBENS_ARROYO_MASTER_STYLE_DNA,
+  LUBENS_ARROYO_LOCKED_EXTRA_DETAILS
 } from '../constants';
 import { callGeminiGenerateContent, downscaleImageForApi } from './geminiClient';
 
@@ -201,6 +202,10 @@ export function normalizeCalidadesModeConfig(cfg: RenderConfig): RenderConfig {
       : normalizedBase;
   if (isOfficialLubensStyle || legacyPalette || isLubensArroyoCalidades(cleanedBase)) {
     const enforced = enforceLubensArroyoCalidades(cleanedBase);
+    const refreshedExtraDetails =
+      typeof enforced.extraDetails === 'string' && enforced.extraDetails.trim().startsWith('ESTILO LUBENS ARROYO blindado:')
+        ? LUBENS_ARROYO_LOCKED_EXTRA_DETAILS
+        : enforced.extraDetails;
     if (isOfficialLubensStyle) {
       return {
         ...enforced,
@@ -208,11 +213,15 @@ export function normalizeCalidadesModeConfig(cfg: RenderConfig): RenderConfig {
         cameraAngle: enforced.cameraAngle || 'cenital_90',
         lighting: enforced.lighting || 'daylight_warm',
         colorPalette: enforced.colorPalette || 'neutral_balanced',
-        styleDnaPrompt: enforced.styleDnaPrompt || LUBENS_ARROYO_MASTER_STYLE_DNA,
+        extraDetails: refreshedExtraDetails || LUBENS_ARROYO_LOCKED_EXTRA_DETAILS,
+        styleDnaPrompt: LUBENS_ARROYO_MASTER_STYLE_DNA,
         styleDnaVersion: STYLE_PROFILE_SCHEMA_VERSION
       };
     }
-    return enforced;
+    return {
+      ...enforced,
+      extraDetails: refreshedExtraDetails
+    };
   }
   return {
     ...cleanedBase,
