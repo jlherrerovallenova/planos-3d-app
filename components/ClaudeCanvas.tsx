@@ -652,15 +652,16 @@ export function ClaudeCanvas({
                           })()}
                         </div>
 
-                        {/* Área segura del plano (zona roja): centrada a la izquierda de Orientación/Certificación A y debajo de cabecera/ubicación */}
-                        <div className="absolute top-[22.5%] bottom-[14%] left-[2%] right-[21.5%] bg-white rounded-2xl flex items-center justify-center overflow-hidden">
+                        {/* Área segura del plano: centrada horizontalmente en la sección blanca evitando cabecera, Orientación y sello A */}
+                        <div className="absolute top-[22.5%] bottom-[14.5%] left-[4.5%] right-[4.5%] bg-white rounded-2xl flex items-center justify-center overflow-hidden">
                           {activeImage ? (
                             <BrochureScaledPlan
                               image={activeImage}
                               planScale={brochurePlanScale}
                               roomMarkers={roomMarkers}
                               padPx={8}
-                              fallbackSize={{ w: 600, h: 480 }}
+                              fallbackSize={{ w: 720, h: 480 }}
+                              avoidBottomRightRatio={{ x: 0.85, y: 0.86 }}
                             />
                           ) : (
                             <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>

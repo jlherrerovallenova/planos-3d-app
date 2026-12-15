@@ -180,7 +180,8 @@ export function computePlanLayoutInBox({
   imgW,
   imgH,
   planScale = 1.25,
-  contentBounds
+  contentBounds,
+  avoidBottomRight
 }: {
   boxX: number;
   boxY: number;
@@ -192,6 +193,7 @@ export function computePlanLayoutInBox({
   imgH: number;
   planScale?: number;
   contentBounds?: PlanContentBounds;
+  avoidBottomRight?: { x: number; y: number };
 }): PlanBoxLayout {
   const maxAvailableW = Math.max(10, boxW - padX * 2);
   const maxAvailableH = Math.max(10, boxH - padY * 2);
@@ -208,13 +210,33 @@ export function computePlanLayoutInBox({
   // 80% -> 0.56 | 100% ("Normal") -> 0.67 | 115% -> 0.75 | 125% -> 0.81 | 130% -> 0.84 | 150% -> 0.95 | 160% -> 1.00
   const clampedScale = Math.max(0.6, Math.min(1.6, scaleMultiplier));
   const factor = Math.max(0.45, Math.min(1.0, 0.56 + (clampedScale - 0.8) * (0.44 / 0.8)));
-  const appliedScale = fitScale * factor;
-
-  const drawW = safeImgW * appliedScale;
-  const drawH = safeImgH * appliedScale;
+  let appliedScale = fitScale * factor;
 
   const boxCenterX = boxX + boxW / 2;
   const boxCenterY = boxY + boxH / 2;
+
+  // Si la esquina inferior derecha del dibujo útil invadiría el sello energético A,
+  // reducir suavemente alrededor del mismo centro para mantener centrado exacto sin solape.
+  if (avoidBottomRight) {
+    const halfContentW = (contentW * appliedScale) / 2;
+    const halfContentH = (contentH * appliedScale) / 2;
+    if (
+      boxCenterX + halfContentW > avoidBottomRight.x &&
+      boxCenterY + halfContentH > avoidBottomRight.y &&
+      halfContentW > 0 &&
+      halfContentH > 0
+    ) {
+      const kX = (avoidBottomRight.x - boxCenterX) / halfContentW;
+      const kY = (avoidBottomRight.y - boxCenterY) / halfContentH;
+      const safeK = Math.max(0.4, Math.min(1, Math.max(kX, kY)));
+      if (safeK < 1) {
+        appliedScale *= safeK;
+      }
+    }
+  }
+
+  const drawW = safeImgW * appliedScale;
+  const drawH = safeImgH * appliedScale;
 
   const contentCenterInDrawX = (bounds.left + bounds.width / 2) * drawW;
   const contentCenterInDrawY = (bounds.top + bounds.height / 2) * drawH;

@@ -380,18 +380,15 @@ export function drawNavySidebarBrochureCanvas(
   const enW = enH * enAspect;
   const enX = hasPromueveImg ? promLogoX + promW * 0.4844 - enW / 2 : rightEdgeX - enW;
 
-  // Cuadro contenedor del plano (área roja segura):
-  // Izquierda: margen limpio tras franja azul (29.1%) | Derecha: a la izquierda de Orientación y sello energético (<= 84.6%)
-  // Arriba: debajo de cabecera y ubicación (22.4%) | Abajo: encima de nota legal (86.0%)
-  const boxX = sidebarWidth + 52 * scale;
-  const boxRight = Math.min(
-    width * 0.846,
-    oriMetrics ? oriMetrics.pillX - 24 * scale : width,
-    hasEnergyLogo ? enX - 24 * scale : width
-  );
-  const boxY = 555 * scale;
+  // Cuadro contenedor del plano centrado simétricamente en la sección blanca derecha:
+  // Izquierda y derecha simétricas (4.5% de margen respecto a la sección blanca) | Arriba: debajo de cabecera y ubicación (555*scale) | Abajo: encima de nota legal (85.5%)
+  const legalLeftX = sidebarWidth + 52 * scale;
+  const sideMargin = planAreaW * 0.045;
+  const boxX = planAreaX + sideMargin;
+  const boxRight = width - sideMargin;
+  const boxY = Math.max(555 * scale, locMetrics ? locBottomY + 14 * scale : 555 * scale);
   const boxW = Math.max(400 * scale, boxRight - boxX);
-  const safeBottomY = height * 0.86;
+  const safeBottomY = height * 0.855;
   const boxH = Math.max(200 * scale, safeBottomY - boxY);
 
   // Fondo sutil redondeado para enmarcar el plano
@@ -400,7 +397,7 @@ export function drawNavySidebarBrochureCanvas(
   ctx.roundRect(boxX, boxY, boxW, boxH, 24 * scale);
   ctx.fill();
 
-  // Calcular dimensiones del plano centrando el contenido útil real y escalando sin tope en 1.0
+  // Calcular dimensiones del plano centrando el contenido útil real en la sección blanca
   const imgW = img.naturalWidth || img.width;
   const imgH = img.naturalHeight || img.height;
   const padBox = 24 * scale;
@@ -415,7 +412,8 @@ export function drawNavySidebarBrochureCanvas(
     imgW,
     imgH,
     planScale,
-    contentBounds
+    contentBounds,
+    avoidBottomRight: hasEnergyLogo ? { x: enX - 18 * scale, y: enY - 12 * scale } : undefined
   });
 
   // Recortar dibujo y pines al área del recuadro para garantizar contención 100% estricta
@@ -543,7 +541,7 @@ export function drawNavySidebarBrochureCanvas(
   // Nota legal ajustada en múltiples líneas dentro del ancho disponible sin solapar PROMUEVE
   const legalText =
     'Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.';
-  const maxLegalW = Math.max(400 * scale, promueveBlockLeftX - boxX - 48 * scale);
+  const maxLegalW = Math.max(400 * scale, promueveBlockLeftX - legalLeftX - 48 * scale);
 
   const wrapCanvasLines = (text: string, maxW: number): string[] => {
     const words = text.split(' ');
@@ -587,7 +585,7 @@ export function drawNavySidebarBrochureCanvas(
       const wordsW = words.reduce((acc, w) => acc + ctx.measureText(w).width, 0);
       const gapW = (maxLegalW - wordsW) / (words.length - 1);
       if (gapW >= 0 && gapW <= maxLegalW * 0.25) {
-        let curX = boxX;
+        let curX = legalLeftX;
         words.forEach((w) => {
           ctx.fillText(w, curX, yPos);
           curX += ctx.measureText(w).width + gapW;
@@ -595,7 +593,7 @@ export function drawNavySidebarBrochureCanvas(
         return;
       }
     }
-    ctx.fillText(line, boxX, yPos);
+    ctx.fillText(line, legalLeftX, yPos);
   });
   ctx.textBaseline = 'top';
 }

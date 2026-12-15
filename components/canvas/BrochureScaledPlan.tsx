@@ -12,6 +12,7 @@ interface BrochureScaledPlanProps {
   roomMarkers: RoomMarker[];
   padPx?: number;
   fallbackSize?: { w: number; h: number };
+  avoidBottomRightRatio?: { x: number; y: number };
 }
 
 export function BrochureScaledPlan({
@@ -19,7 +20,8 @@ export function BrochureScaledPlan({
   planScale = 1.25,
   roomMarkers,
   padPx = 14,
-  fallbackSize = { w: 680, h: 480 }
+  fallbackSize = { w: 680, h: 480 },
+  avoidBottomRightRatio
 }: BrochureScaledPlanProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const imgRef = useRef<HTMLImageElement | null>(null);
@@ -83,7 +85,13 @@ export function BrochureScaledPlan({
         imgW: imgMeta.w,
         imgH: imgMeta.h,
         planScale,
-        contentBounds: imgMeta.bounds
+        contentBounds: imgMeta.bounds,
+        avoidBottomRight: avoidBottomRightRatio
+          ? {
+              x: boxSize.w * avoidBottomRightRatio.x,
+              y: boxSize.h * avoidBottomRightRatio.y
+            }
+          : undefined
       })
     : null;
 

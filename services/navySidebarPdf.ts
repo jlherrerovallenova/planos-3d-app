@@ -354,18 +354,15 @@ export async function exportNavySidebarBrochurePDF({
         const enX = promLogoX + promW * 0.4844 - enW / 2;
         const enY = promLogoY - enH - 3.0;
 
-        // Área segura del plano (área roja):
-        // Izquierda: 29.1% | Derecha: a la izquierda de Orientación y sello energético (<= 84.6%)
-        // Arriba: 47mm (22.4%, debajo de cabecera y ubicación) | Abajo: 180.6mm (86%, encima de nota legal)
-        const boxX = sidebarW + 4.4;
-        const boxRight = Math.min(
-          pageWidth * 0.846,
-          oriMetrics ? oriMetrics.pillX - 2.2 : pageWidth,
-          enX - 2.2
-        );
-        const boxY = 47;
+        // Área segura del plano centrada simétricamente en la sección blanca:
+        // Izquierda y derecha simétricas (4.5% de la sección blanca) | Arriba: >= 47mm | Abajo: 85.5%
+        const legalLeftX = sidebarW + 4.4;
+        const sideMarginMm = planAreaW * 0.045;
+        const boxX = sidebarW + sideMarginMm;
+        const boxRight = pageWidth - sideMarginMm;
+        const boxY = Math.max(47, locMetrics ? locBottomY + 1.5 : 47);
         const boxW = Math.max(40, boxRight - boxX);
-        const safeBottomMm = pageHeight * 0.86;
+        const safeBottomMm = pageHeight * 0.855;
         const boxH = Math.max(30, safeBottomMm - boxY);
 
         // Marco redondeado tenue con borde limpio
@@ -386,7 +383,8 @@ export async function exportNavySidebarBrochurePDF({
           imgW: imgNaturalW,
           imgH: imgNaturalH,
           planScale,
-          contentBounds
+          contentBounds,
+          avoidBottomRight: { x: enX - 1.8, y: enY - 1.2 }
         });
 
         const pdfPlanImg = getClippedPlanDataUrlForPdf({
@@ -495,7 +493,7 @@ export async function exportNavySidebarBrochurePDF({
 
         const legalText =
           'Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.';
-        const maxLegalW = Math.max(60, promLogoX - 2.5 - promLabelW - 5 - boxX);
+        const maxLegalW = Math.max(60, promLogoX - 2.5 - promLabelW - 5 - legalLeftX);
         doc.setFont(fontMain, 'normal');
         doc.setTextColor(148, 163, 184);
 
@@ -519,7 +517,7 @@ export async function exportNavySidebarBrochurePDF({
             const wordsW = words.reduce((acc, w) => acc + doc.getTextWidth(w), 0);
             const gapW = (maxLegalW - wordsW) / (words.length - 1);
             if (gapW >= 0 && gapW <= maxLegalW * 0.25) {
-              let curX = boxX;
+              let curX = legalLeftX;
               words.forEach((w) => {
                 doc.text(w, curX, yPos, { baseline: 'middle' });
                 curX += doc.getTextWidth(w) + gapW;
@@ -527,7 +525,7 @@ export async function exportNavySidebarBrochurePDF({
               return;
             }
           }
-          doc.text(line, boxX, yPos, { baseline: 'middle' });
+          doc.text(line, legalLeftX, yPos, { baseline: 'middle' });
         });
 
         const sanitizedName = filename.toLowerCase().endsWith('.pdf') ? filename : filename + '.pdf';
