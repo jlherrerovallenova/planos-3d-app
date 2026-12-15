@@ -80,27 +80,27 @@ export function buildArchitecturalPrompt(config: RenderConfig): string {
 
   // REGLA CRÍTICA ESTRICTA DE COCINAS
   const kitchenMinimalistRule = isLubensArroyoStyle
-    ? `CRITICAL ARCHITECTURAL STANDARD FOR LUBENS ARROYO KITCHENS (REGLA ESTRICTA DE COCINA LUBENS ARROYO):
+    ? `CRITICAL ARCHITECTURAL STANDARD FOR LUBENS ARROYO KITCHENS (SIN MUEBLES ALTOS — SOLO ENCIMERA BAJA, VITROCERÁMICA Y FREGADERO):
 In all kitchens, open-plan kitchens, islands, and peninsulas (in both 2D floor plans and 3D views):
-1. KITCHEN CABINETRY & ISLAND/PENINSULA: ALL base and tall kitchen cabinets MUST be pure clean WHITE (#FFFFFF). If an island or peninsula exists, it MUST use the exact same LIGHT GREY countertop (#D1D5DB) and white cabinetry as the main kitchen.
-2. COUNTERTOP: Smooth matte LIGHT GREY compact quartz countertop (#D1D5DB), completely clean and bare.
-3. STRICTLY VISIBLE KITCHEN ELEMENTS (SOLO ESTOS 3 ELEMENTOS): The ONLY elements visible in the kitchen are:
+1. ZERO UPPER WALL CABINETS & ZERO TALL COLUMNS (PROHIBICIÓN TOTAL DE MUEBLES ALTOS): DO NOT draw upper wall cabinets, hanging cupboards, wall-mounted shelving, or tall full-height appliance/pantry towers anywhere in the kitchen! Use ONLY low base cabinets underneath the countertop in pure clean WHITE (#FFFFFF). If an island or peninsula exists, it MUST use the exact same continuous bare LIGHT GREY countertop (#D1D5DB) and white low base cabinetry as the main kitchen.
+2. COUNTERTOP: Continuous, flat, bare, smooth matte LIGHT GREY compact quartz countertop (#D1D5DB), completely clean and uncluttered.
+3. STRICTLY VISIBLE KITCHEN ELEMENTS (ÚNICAMENTE VITROCERÁMICA, FREGADERO Y ENCIMERA): The ONLY elements visible on/in the kitchen counter are:
    - The flush ceramic/induction cooktop (placa vitrocerámica).
-   - The sink and faucet (fregadero y grifo).
-   - The refrigerator outline/profile (perfil del frigorífico).
-4. ABSOLUTE PROHIBITION of any other visible appliances or countertop clutter: DO NOT draw microwaves, ovens above the counter, range hoods, coffee makers, toasters, blenders, dish drainers, food, pots, or clutter.
+   - The kitchen sink and faucet (fregadero y grifo).
+   - Pure clean continuous bare countertop (#D1D5DB) for the entire remainder.
+4. ABSOLUTE PROHIBITION of any tall cabinets, upper cabinets, refrigerators, microwaves, ovens above the counter, range hoods, coffee makers, toasters, blenders, dish drainers, food, pots, or clutter.
 5. PARTITION WALL PRESERVATION: Keep all blueprint kitchen walls intact; NEVER demolish partition walls unless the blueprint itself is open-plan.`
-    : `CRITICAL ARCHITECTURAL STANDARD FOR ALL KITCHENS (REGLA ESTRICTA DE COCINA: ÚNICAMENTE VITROCERÁMICA Y FREGADERO, EL RESTO EXCLUSIVAMENTE ENCIMERA LIMPIA):
+    : `CRITICAL ARCHITECTURAL STANDARD FOR ALL KITCHENS (SIN MUEBLES ALTOS — ÚNICAMENTE ENCIMERA LIMPIA, VITROCERÁMICA Y FREGADERO):
 In all kitchens and open-plan kitchen areas (in both 2D floor plans and 3D cutaway renders):
-1. The ONLY kitchen elements and fixtures that must be visible on the kitchen worktop are:
+1. ZERO UPPER WALL CABINETS & ZERO TALL COLUMNS (PROHIBICIÓN TOTAL DE MUEBLES ALTOS): DO NOT render upper wall-mounted cabinets, hanging cupboards, or tall appliance towers anywhere in the kitchen! Underneath the continuous countertop there are ONLY clean, seamless low base cabinetry units.
+2. The ONLY kitchen elements and fixtures that must be visible on the continuous kitchen worktop are:
    - The flush/integrated ceramic or induction cooktop (placa vitrocerámica o inducción enrasada).
    - The kitchen sink and faucet (fregadero y grifo).
-2. THE REST OF THE KITCHEN WORKTOP MUST BE 100% UNINTERRUPTED, CLEAN BARE COUNTERTOP (ENCIMERA TOTALMENTE DESPEJADA):
-   - ABSOLUTE PROHIBITION of any other visible appliances or objects: DO NOT show, draw, or render refrigerators (frigoríficos), microwaves (microondas), ovens above the counter, tall appliance towers, range hoods, coffee makers, toasters, blenders, air fryers, dish drainers, cutting boards, knives, dishware, bottles, pots, pans, food, or decorative knick-knacks.
+3. THE REST OF THE KITCHEN WORKTOP MUST BE 100% UNINTERRUPTED, CLEAN BARE COUNTERTOP (ENCIMERA TOTALMENTE DESPEJADA):
+   - ABSOLUTE PROHIBITION of any other visible appliances or objects: DO NOT show, draw, or render upper wall cabinets, tall cabinets/towers, refrigerators (frigoríficos), microwaves (microondas), ovens above the counter, range hoods, coffee makers, toasters, blenders, air fryers, dish drainers, cutting boards, knives, dishware, bottles, pots, pans, food, or decorative knick-knacks.
    - The countertop surface (${selectedCountertop.promptKeyword}) must be completely flat, bare, continuous, and pristine with zero clutter.
-3. Underneath the countertop there are only clean, seamless base cabinetry units.
 4. PARTITION WALL PRESERVATION: If the kitchen is separated by walls in the blueprint, KEEP ALL WALLS FULLY INTACT. NEVER demolish partition walls, do NOT create open-plan American kitchens, and do NOT replace walls with kitchen island bars unless the blueprint specifically shows an open kitchen.
-STRICT MANDATE: In kitchens, ONLY the vitrocerámica and the fregadero are visible; the rest is strictly bare, clean countertop surface with zero other appliances and zero clutter.`;
+STRICT MANDATE: In kitchens, ONLY the vitrocerámica, the fregadero, and the clean continuous countertop are visible (zero upper cabinets, zero tall towers, zero other appliances).`;
 
   // DIRECTIVA ESTRICTA DE SUPERFICIES Y ACABADOS LIMPIOS
   const strictNoTextInRoomsDirective = `ARCHITECTURAL SURFACE MANDATE: All floors throughout the residence must be completely continuous, pristine, seamless flooring material with interior furniture arranged on top. Completely clean, smooth, uniform floor surfaces without any typography, room names, or overlay labels.`;
@@ -156,13 +156,13 @@ STRICT MANDATE: In kitchens, ONLY the vitrocerámica and the fregadero are visib
           : isTerraceMarker
             ? 'Exterior Terrace / Balcony with dark grey 60x60cm outdoor porcelain floor (#4B5563), outdoor furniture, and 1.2m clear safety glass enclosure with slim aluminum profile (strictly NO vertical bars)'
             : isKitchen
-              ? 'Kitchen with white cabinetry, light grey countertop (#D1D5DB, same on any island or peninsula), and ONLY ceramic cooktop, sink, and refrigerator profile visible (open kitchen uses continuous oak laminate floor; closed independent kitchen uses 40x40cm light grey porcelain gres tiles #D1D5DB)'
+              ? 'Kitchen with low white base cabinetry ONLY (ZERO upper wall cabinets, ZERO tall columns), continuous light grey countertop (#D1D5DB, same on any island or peninsula), and ONLY ceramic cooktop and sink visible (open kitchen uses continuous oak laminate floor; closed independent kitchen uses 40x40cm light grey porcelain gres tiles #D1D5DB)'
               : (cat?.promptDesc || 'functional room')
         : (cat?.promptDesc || 'functional room');
       const kitchenConstraint = isKitchen
         ? isLubensArroyoStyle
-          ? ' (white cabinetry, light grey countertop, strictly solely cooktop, sink, and refrigerator profile visible)'
-          : ' (strictly bare clean countertop with solely induction cooktop and sink visible)'
+          ? ' (ONLY low base cabinetry with zero upper wall cabinets/tall columns, continuous bare light grey countertop, strictly solely cooktop and sink visible)'
+          : ' (zero upper/tall cabinets, strictly bare clean countertop with solely induction cooktop and sink visible)'
         : '';
       return `Space #${idx + 1} "${marker.name}"${areaDesc} (${hPos}-${vPos}): layout as ${effectivePromptDesc}${scaleGuideline}${specificNotes}${kitchenConstraint}.`;
     }).join(' ');
@@ -285,10 +285,10 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
 3. KITCHEN FLOOR (OPEN vs. CLOSED RULE):
    - If the kitchen is open-plan / integrated with the living room, the kitchen area MUST use the EXACT SAME continuous oak floating laminate flooring as the living room with zero threshold or material change.
    - If the kitchen is an independent closed separate room (not open/joined to the living room), the kitchen floor MUST NEVER be oak laminate — strictly use square 40x40cm LIGHT GREY porcelain gres tiles (#D1D5DB) with crisp thin grout joints.
-4. KITCHEN CABINETS, COUNTERTOP, ISLAND & APPLIANCES:
-   - ALL kitchen cabinets are pure WHITE (#FFFFFF).
-   - Countertop is smooth LIGHT GREY (#D1D5DB). If there is a kitchen island or peninsula, it MUST have the exact same LIGHT GREY countertop and white cabinetry.
-   - ONLY the ceramic/induction cooktop (vitrocerámica), sink (fregadero), and refrigerator profile/outline (perfil del frigorífico) are visible in the kitchen in their exact CAD positions; zero other appliances or clutter.
+4. KITCHEN COUNTERTOP & CABINETS (ZERO MUEBLES ALTOS):
+   - ONLY low base kitchen cabinets in pure WHITE (#FFFFFF) underneath the counter — STRICTLY ZERO upper wall cabinets, zero hanging cupboards, and zero tall appliance towers.
+   - Countertop is smooth continuous bare LIGHT GREY (#D1D5DB). If there is a kitchen island or peninsula, it MUST have the exact same LIGHT GREY countertop and low white base cabinetry.
+   - ONLY the ceramic/induction cooktop (vitrocerámica) and sink (fregadero) are visible on the bare countertop in their exact CAD positions; zero tall units, zero fridge towers, zero other appliances or clutter.
 5. BATHROOMS & GUEST TOILETS (BAÑOS Y ASEOS — CERO BAÑERAS):
    - Floor in ALL bathrooms and guest toilets: MEDIUM GREY 60x60cm porcelain gres tiles (#8E9298) with subtle thin grout grid.
    - Bathroom & guest toilet walls (interior wall surfaces): WHITE painted walls.
@@ -323,7 +323,7 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
     : 'Warm soft natural daylight streaming through exterior windows with gentle interior ambient occlusion, keeping the outer surrounding canvas background strictly pure #FFFFFF white.';
 
   const brochure3dDirective = isLubensArroyoStyle
-    ? '3D Architectural Palette (Lubens Arroyo Locked Standard): Solid dark navy blue (#0B253A) cut exterior and interior walls, natural oak floating laminate flooring across living/bedrooms/open kitchen (and square 40x40cm light grey porcelain gres #D1D5DB if kitchen is closed/independent), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom/toilet floors with white painted walls, pure white (#FFFFFF) shower trays ONLY (zero bathtubs anywhere, fixed glass screen on large showers / sliding glass screen on small showers), white toilets and single-basin sinks on exact-width vanity cabinets, pure white passage and wardrobe doors, anthracite grey tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace floor enclosed by 1.2m clear safety glass with slim aluminum profile (no bars).'
+    ? '3D Architectural Palette (Lubens Arroyo Locked Standard): Solid dark navy blue (#0B253A) cut exterior and interior walls, natural oak floating laminate flooring across living/bedrooms/open kitchen (and square 40x40cm light grey porcelain gres #D1D5DB if kitchen is closed/independent), ONLY low white base kitchen cabinets (ZERO upper wall cabinets or tall columns) with continuous light grey countertop (#D1D5DB, same on island/peninsula) showing solely cooktop and sink, medium grey 60x60cm bathroom/toilet floors with white painted walls, pure white (#FFFFFF) shower trays ONLY (zero bathtubs anywhere, fixed glass screen on large showers / sliding glass screen on small showers), white toilets and single-basin sinks on exact-width vanity cabinets, pure white passage and wardrobe doors, anthracite grey tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace floor enclosed by 1.2m clear safety glass with slim aluminum profile (no bars).'
     : isVectorialStyle
     ? '3D Architectural Palette (Vectorial Brochure Translation): Solid dark navy blue (#0B253A) cut walls, crisp pure white matte flooring (#FFFFFF), warm champagne-beige (#EAE6DF) upholstered 3D furniture, subtle light-grey bathroom tiles with pure white shower tray, and sand-toned terrace decking.'
     : isPryconsaStyle
@@ -588,7 +588,7 @@ export function buildTargetedCorrectionPrompt(
     `ABSOLUTE PRESERVATION MANDATE: Strictly preserve 100% of the existing camera angle, lighting, 1.2m cutaway wall heights, structural layout, and the flooring, partitions, and furniture in ALL OTHER ROOMS of the house that are not mentioned. Do NOT re-imagine or alter unrelated areas.`,
     `Seamlessly integrate the requested change into the interior style (${config.interiorStyle || 'contemporary'}) with high archviz realism.`,
     isLubensArroyoCorrection
-      ? `LUBENS ARROYO IMMUTABLE SPECIFICATION: Keep dark navy blue (#0B253A) walls, oak laminate flooring (and 40x40cm light grey porcelain gres #D1D5DB strictly in independent closed kitchens), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom floors with white painted walls, pure white shower trays ONLY (ZERO bathtubs), fixed glass screen on large showers / sliding screen on small showers, white toilets and single-basin sinks on exact-width vanity cabinets, white passage & wardrobe doors, anthracite tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace with 1.2m clear safety glass & aluminum profile (no bars).`
+      ? `LUBENS ARROYO IMMUTABLE SPECIFICATION: Keep dark navy blue (#0B253A) walls, oak laminate flooring (and 40x40cm light grey porcelain gres #D1D5DB strictly in independent closed kitchens), ONLY low white base kitchen cabinets with ZERO upper cabinets/tall columns and bare light grey countertop (#D1D5DB, same on island/peninsula) showing solely cooktop and sink, medium grey 60x60cm bathroom floors with white painted walls, pure white shower trays ONLY (ZERO bathtubs), fixed glass screen on large showers / sliding screen on small showers, white toilets and single-basin sinks on exact-width vanity cabinets, white passage & wardrobe doors, anthracite tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace with 1.2m clear safety glass & aluminum profile (no bars).`
       : `KITCHEN STANDARD: In all kitchens, strictly ensure ONLY the ceramic cooktop (vitrocerámica) and the sink (fregadero) are visible, and the rest is strictly bare, clean countertop with zero other appliances, zero refrigerators, and zero clutter.`,
     isLubensArroyoCorrection ? '' : IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE,
     `SURFACE FINISHES: All room floors are seamless, continuous, pristine surfaces with furniture only. No typography or printed labels anywhere on the floor surfaces.`,
@@ -669,9 +669,9 @@ export function buildFirstPersonInteriorPrompt(
       ? `
       ROOM SPECIFICS (LUBENS ARROYO KITCHEN):
       - Flooring: ${kitchenFloor}.
-      - Cabinetry: Pure white sleek cabinetry; island or peninsula (if any) uses the exact same light grey countertop.
+      - Cabinetry: Low white base cabinets ONLY (ZERO upper wall cabinets and ZERO tall columns); island or peninsula (if any) uses the exact same bare light grey countertop.
       - Countertops: Smooth matte light grey countertop (#D1D5DB).
-      - CRITICAL KITCHEN RULE: Show ONLY the integrated ceramic/induction cooktop, sink, and clean refrigerator profile. Zero other clutter.`
+      - CRITICAL KITCHEN RULE: Show ONLY the continuous bare countertop with the integrated ceramic/induction cooktop and sink. Zero upper/tall units and zero clutter.`
       : `
       ROOM SPECIFICS (KITCHEN):
       - Flooring: ${kitchenFloor}.
