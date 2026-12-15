@@ -46,7 +46,7 @@ export function TabCalidades({
   ];
 
   const kitchenGresColorSwatches: { id: KitchenGresColor; label: string; bg: string }[] = [
-    { id: 'gres_60_gris_lubens', label: 'Gris 60x60 (Lubens)', bg: '#9ca3af' },
+    { id: 'gres_60_gris_lubens', label: 'Gris claro 40x40 (Lubens)', bg: '#d1d5db' },
     { id: 'gres_blanco_nieve', label: 'Blanco nieve', bg: '#ffffff' },
     { id: 'gres_arena_marfil', label: 'Arena marfil', bg: '#f5ede3' },
     { id: 'gres_greige_calido', label: 'Greige cálido', bg: '#dccfbf' },
@@ -201,7 +201,7 @@ export function TabCalidades({
             <span>Calidades Lubens Arroyo (Blindada)</span>
           </div>
           <p className="text-[11px] text-slate-200 leading-snug">
-            Memoria bloqueada (compatible con cualquier Estilo): muros azul oscuro, tarima roble (gres gris 60x60 en cocina cerrada), cocina blanca con encimera gris claro (solo vitro, fregadero y perfil frigorífico), baños gris medio 60x60 con paredes blancas, duchas blancas sin bañeras (mampara fija/corredera), sanitarios blancos, lavabo 1 seno con mueble a medida, puertas blancas, ventanas antracita (fija + móvil) y terraza gris oscuro 60x60 con cristal 1,2 m y aluminio.
+            Memoria bloqueada (compatible con cualquier Estilo): muros azul oscuro, tarima roble (gres gris claro 40x40 en cocina independiente), cocina blanca con encimera gris claro (solo vitro, fregadero y perfil frigorífico), baños gris medio 60x60 con paredes blancas, duchas blancas sin bañeras (mampara fija/corredera), sanitarios blancos, lavabo 1 seno con mueble a medida, puertas blancas, ventanas antracita (fija + móvil) y terraza gris oscuro 60x60 con cristal 1,2 m y aluminio.
           </p>
         </div>
       )}

@@ -495,7 +495,7 @@ function App() {
           setConfig((prev) => ({
             ...prev,
             roomMarkers: sorted,
-            ...(hasOpenKitchen ? { flooringKitchen: 'matching_living_oak' } : {})
+            ...(hasOpenKitchen && !isLubensArroyoCalidades(prev) ? { flooringKitchen: 'matching_living_oak' } : {})
           }));
           setGenerationSuccessMessage(
             `¡Plano analizado! Nombres y m² eliminados quirúrgicamente con muros y mobiliario intactos (${processedRooms.length} estancias).`

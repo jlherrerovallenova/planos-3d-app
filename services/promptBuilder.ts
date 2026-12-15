@@ -42,29 +42,31 @@ export function buildArchitecturalPrompt(config: RenderConfig): string {
     (config.flooringKitchen === 'matching_living_oak' && !hasSeparateClosedKitchenMarker)
   );
 
+  // Detección de calidades blindadas Lubens Arroyo (independiente del Estilo seleccionado)
+  const isLubensArroyoStyle =
+    config.calidadesMode === 'lubens_arroyo' ||
+    (config.interiorStyle as string) === 'estilo_lubens_arroyo' ||
+    (config.colorPalette as string) === 'lubens_arroyo_oficial';
+
   // Descripción del suelo de cocina teniendo en cuenta si está abierta al salón o cerrada
   const kitchenFloorPrompt = isOpenKitchen
     ? `Continuous seamless ${selectedLivingFloor.label} (100% matching the living room floor with zero transition across the open-plan living-kitchen)`
-    : config.flooringKitchen === 'matching_living_oak'
-      ? `Continuous seamless ${selectedLivingFloor.label} (identical to living room floor)`
-      : config.flooringKitchen === 'metrovacesa_pastel_blue'
-        ? `Soft pastel periwinkle blue wash floor in closed kitchen (#D0D7EC)`
-        : (config.flooringKitchen === 'gres_porcelanico_cocina' || config.flooringKitchen === 'porcelain_gres_kitchen')
-          ? `${selectedKitchenGresColor.promptKeyword}`
-          : `${selectedKitchenFloor.label} in closed kitchen floor`;
+    : isLubensArroyoStyle
+      ? 'square 40x40cm light grey porcelain gres floor tiles (#D1D5DB) with crisp thin grout joints (NEVER oak wood in an independent closed kitchen)'
+      : config.flooringKitchen === 'matching_living_oak'
+        ? `Continuous seamless ${selectedLivingFloor.label} (identical to living room floor)`
+        : config.flooringKitchen === 'metrovacesa_pastel_blue'
+          ? `Soft pastel periwinkle blue wash floor in closed kitchen (#D0D7EC)`
+          : (config.flooringKitchen === 'gres_porcelanico_cocina' || config.flooringKitchen === 'porcelain_gres_kitchen')
+            ? `${selectedKitchenGresColor.promptKeyword}`
+            : `${selectedKitchenFloor.label} in closed kitchen floor`;
 
   // DIRECTIVA CRÍTICA DE SUELO DE COCINA (ABIERTA VS CERRADA — SIN CONTRADICCIONES)
   const kitchenRuleDirective = isOpenKitchen
     ? `OPEN-PLAN KITCHEN FLOOR MANDATE: Because the kitchen is open/integrated with the living room, extend the living room floor (${selectedLivingFloor.label}) seamlessly and continuously across the entire kitchen area with ZERO tile breaks or transitions.`
     : hasSeparateClosedKitchenMarker
       ? `CLOSED SEPARATE KITCHEN FLOOR MANDATE: The kitchen is a SEPARATE CLOSED room enclosed by partition walls and doorway(s). NEVER paint living room oak/wood flooring inside this closed kitchen — strictly render the kitchen floor in ${kitchenFloorPrompt}.`
-      : `KITCHEN FLOOR RULE: If open to the living room without walls, continue ${selectedLivingFloor.label}; if enclosed by partition walls and a door, render ${kitchenFloorPrompt}.`;
-
-  // Detección de calidades blindadas Lubens Arroyo (independiente del Estilo seleccionado)
-  const isLubensArroyoStyle =
-    config.calidadesMode === 'lubens_arroyo' ||
-    (config.interiorStyle as string) === 'estilo_lubens_arroyo' ||
-    (config.colorPalette as string) === 'lubens_arroyo_oficial';
+      : `KITCHEN FLOOR RULE: If open to the living room without walls, continue ${selectedLivingFloor.label}; if enclosed by partition walls and a door (independent closed kitchen), render ${kitchenFloorPrompt}.`;
 
   // REGLA SUPREMA ESTRICTA: IDENTIFICACIÓN Y PINTADO DE PLATOS DE DUCHA EN BLANCO PURO (#FFFFFF)
   const showerTrayRule = isLubensArroyoStyle
@@ -154,7 +156,7 @@ STRICT MANDATE: In kitchens, ONLY the vitrocerámica and the fregadero are visib
           : isTerraceMarker
             ? 'Exterior Terrace / Balcony with dark grey 60x60cm outdoor porcelain floor (#4B5563), outdoor furniture, and 1.2m clear safety glass enclosure with slim aluminum profile (strictly NO vertical bars)'
             : isKitchen
-              ? 'Kitchen with white cabinetry, light grey countertop (#D1D5DB, same on any island or peninsula), and ONLY ceramic cooktop, sink, and refrigerator profile visible (open kitchen uses continuous oak laminate floor; closed kitchen uses 60x60cm grey gres floor)'
+              ? 'Kitchen with white cabinetry, light grey countertop (#D1D5DB, same on any island or peninsula), and ONLY ceramic cooktop, sink, and refrigerator profile visible (open kitchen uses continuous oak laminate floor; closed independent kitchen uses 40x40cm light grey porcelain gres tiles #D1D5DB)'
               : (cat?.promptDesc || 'functional room')
         : (cat?.promptDesc || 'functional room');
       const kitchenConstraint = isKitchen
@@ -282,7 +284,7 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
 2. FLOORS (LIVING, DINING, BEDROOMS, HALLWAYS): Continuous natural OAK FLOATING LAMINATE flooring (tarima flotante tipo roble claro horizontal) across all living rooms, dining rooms, bedrooms, corridors, and entrance halls.
 3. KITCHEN FLOOR (OPEN vs. CLOSED RULE):
    - If the kitchen is open-plan / integrated with the living room, the kitchen area MUST use the EXACT SAME continuous oak floating laminate flooring as the living room with zero threshold or material change.
-   - If the kitchen is a closed separate room, the kitchen floor MUST be 60x60cm GREY porcelain gres tiles (#9CA3AF).
+   - If the kitchen is an independent closed separate room (not open/joined to the living room), the kitchen floor MUST NEVER be oak laminate — strictly use square 40x40cm LIGHT GREY porcelain gres tiles (#D1D5DB) with crisp thin grout joints.
 4. KITCHEN CABINETS, COUNTERTOP, ISLAND & APPLIANCES:
    - ALL kitchen cabinets are pure WHITE (#FFFFFF).
    - Countertop is smooth LIGHT GREY (#D1D5DB). If there is a kitchen island or peninsula, it MUST have the exact same LIGHT GREY countertop and white cabinetry.
@@ -321,7 +323,7 @@ In all bedrooms, dressing areas, and hallway closets, render built-in wardrobes 
     : 'Warm soft natural daylight streaming through exterior windows with gentle interior ambient occlusion, keeping the outer surrounding canvas background strictly pure #FFFFFF white.';
 
   const brochure3dDirective = isLubensArroyoStyle
-    ? '3D Architectural Palette (Lubens Arroyo Locked Standard): Solid dark navy blue (#0B253A) cut exterior and interior walls, natural oak floating laminate flooring across living/bedrooms/open kitchen (and 60x60cm grey gres if kitchen is closed), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom/toilet floors with white painted walls, pure white (#FFFFFF) shower trays ONLY (zero bathtubs anywhere, fixed glass screen on large showers / sliding glass screen on small showers), white toilets and single-basin sinks on exact-width vanity cabinets, pure white passage and wardrobe doors, anthracite grey tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace floor enclosed by 1.2m clear safety glass with slim aluminum profile (no bars).'
+    ? '3D Architectural Palette (Lubens Arroyo Locked Standard): Solid dark navy blue (#0B253A) cut exterior and interior walls, natural oak floating laminate flooring across living/bedrooms/open kitchen (and square 40x40cm light grey porcelain gres #D1D5DB if kitchen is closed/independent), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom/toilet floors with white painted walls, pure white (#FFFFFF) shower trays ONLY (zero bathtubs anywhere, fixed glass screen on large showers / sliding glass screen on small showers), white toilets and single-basin sinks on exact-width vanity cabinets, pure white passage and wardrobe doors, anthracite grey tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace floor enclosed by 1.2m clear safety glass with slim aluminum profile (no bars).'
     : isVectorialStyle
     ? '3D Architectural Palette (Vectorial Brochure Translation): Solid dark navy blue (#0B253A) cut walls, crisp pure white matte flooring (#FFFFFF), warm champagne-beige (#EAE6DF) upholstered 3D furniture, subtle light-grey bathroom tiles with pure white shower tray, and sand-toned terrace decking.'
     : isPryconsaStyle
@@ -586,7 +588,7 @@ export function buildTargetedCorrectionPrompt(
     `ABSOLUTE PRESERVATION MANDATE: Strictly preserve 100% of the existing camera angle, lighting, 1.2m cutaway wall heights, structural layout, and the flooring, partitions, and furniture in ALL OTHER ROOMS of the house that are not mentioned. Do NOT re-imagine or alter unrelated areas.`,
     `Seamlessly integrate the requested change into the interior style (${config.interiorStyle || 'contemporary'}) with high archviz realism.`,
     isLubensArroyoCorrection
-      ? `LUBENS ARROYO IMMUTABLE SPECIFICATION: Keep dark navy blue (#0B253A) walls, oak laminate flooring (and 60x60cm grey gres only in closed kitchens), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom floors with white painted walls, pure white shower trays ONLY (ZERO bathtubs), fixed glass screen on large showers / sliding screen on small showers, white toilets and single-basin sinks on exact-width vanity cabinets, white passage & wardrobe doors, anthracite tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace with 1.2m clear safety glass & aluminum profile (no bars).`
+      ? `LUBENS ARROYO IMMUTABLE SPECIFICATION: Keep dark navy blue (#0B253A) walls, oak laminate flooring (and 40x40cm light grey porcelain gres #D1D5DB strictly in independent closed kitchens), white kitchen cabinets with light grey countertop (#D1D5DB, same on island/peninsula) showing only cooktop, sink and fridge profile, medium grey 60x60cm bathroom floors with white painted walls, pure white shower trays ONLY (ZERO bathtubs), fixed glass screen on large showers / sliding screen on small showers, white toilets and single-basin sinks on exact-width vanity cabinets, white passage & wardrobe doors, anthracite tilt-and-turn windows (1 fixed + 1 operable leaf), and dark grey 60x60cm terrace with 1.2m clear safety glass & aluminum profile (no bars).`
       : `KITCHEN STANDARD: In all kitchens, strictly ensure ONLY the ceramic cooktop (vitrocerámica) and the sink (fregadero) are visible, and the rest is strictly bare, clean countertop with zero other appliances, zero refrigerators, and zero clutter.`,
     isLubensArroyoCorrection ? '' : IMMUTABLE_TERRACE_ENCLOSURE_DIRECTIVE,
     `SURFACE FINISHES: All room floors are seamless, continuous, pristine surfaces with furniture only. No typography or printed labels anywhere on the floor surfaces.`,
@@ -659,7 +661,7 @@ export function buildFirstPersonInteriorPrompt(
   let roomMaterialSpecs = '';
   if (isKitchen) {
     const kitchenFloor = isLubensArroyoFp
-      ? 'oak floating laminate flooring if open to the living room, or 60x60cm grey porcelain gres tiles (#9CA3AF) if a closed separate kitchen'
+      ? 'oak floating laminate flooring if open to the living room, or square 40x40cm light grey porcelain gres tiles (#D1D5DB) if an independent closed separate kitchen'
       : (config.flooringKitchen === 'gres_porcelanico_cocina' || config.flooringKitchen === 'porcelain_gres_kitchen')
         ? selectedKitchenGresColor.promptKeyword
         : `${selectedKitchenFloor.label} flooring`;
