@@ -352,9 +352,18 @@ export function drawNavySidebarBrochureCanvas(
   const oriInfo = getOrientationInfo(orientation);
   const pillH = 52 * scale;
   let oriMetrics: { badgeText: string; compassR: number; gap: number; pillPadX: number; pillW: number; pillX: number; pillY: number } | null = null;
-  if (oriInfo && oriMetrics) {
-    const { badgeText, compassR, gap, pillPadX, pillW, pillX, pillY } = oriMetrics;
+  if (oriInfo) {
+    const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
     ctx.font = '700 ' + Math.round(22 * scale) + 'px "Poppins", sans-serif';
+    const textW = ctx.measureText(badgeText).width;
+    const compassR = 16 * scale;
+    const gap = 14 * scale;
+    const pillPadX = 24 * scale;
+    const pillW = pillPadX * 2 + compassR * 2 + gap + textW;
+    const pillX = locMetrics
+      ? Math.min(locRightX - pillW, Math.max(planAreaX + 40 * scale, locCenterX - pillW / 2))
+      : locRightX - pillW;
+    const pillY = locMetrics ? locBottomY : locTopY;
     oriMetrics = { badgeText, compassR, gap, pillPadX, pillW, pillX, pillY };
   }
 
@@ -386,7 +395,12 @@ export function drawNavySidebarBrochureCanvas(
   const sideMargin = planAreaW * 0.045;
   const boxX = planAreaX + sideMargin;
   const boxRight = width - sideMargin;
-  const boxY = Math.max(555 * scale, locMetrics ? locBottomY + 14 * scale : 555 * scale);
+  const topRightBottomPx = oriMetrics
+    ? oriMetrics.pillY + pillH
+    : locMetrics
+      ? locBottomY
+      : 0;
+  const boxY = Math.max(555 * scale, topRightBottomPx > 0 ? topRightBottomPx + 18 * scale : 555 * scale);
   const boxW = Math.max(400 * scale, boxRight - boxX);
   const safeBottomY = height * 0.855;
   const boxH = Math.max(200 * scale, safeBottomY - boxY);

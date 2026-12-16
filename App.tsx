@@ -3148,6 +3148,7 @@ function App() {
                       promotionId: activePromotionId,
                       orientation: val || null
                     });
+                    setCloudRefreshTrigger((t) => t + 1);
                   } catch (err) {
                     console.warn('No se pudo guardar orientación en Supabase:', err);
                   }
@@ -3166,6 +3167,7 @@ function App() {
                       promotionId: activePromotionId,
                       locationFile: locFile
                     });
+                    setCloudRefreshTrigger((t) => t + 1);
                     setCloudSaveMessage('Plano de ubicación guardado en Supabase');
                     setTimeout(() => setCloudSaveMessage(null), 3000);
                   }
@@ -3400,6 +3402,7 @@ function App() {
         config={config}
         currentPrompt={currentPrompt}
         projectTitle={projectTitle}
+        locationPlanSrc={locationPlanSrc}
         renderedResult={renderedResult}
         sourceImage={sourceImage}
         history={history}

@@ -336,10 +336,19 @@ export async function exportNavySidebarBrochurePDF({
         const oriInfo = getOrientationInfo(orientation);
         const pillH = 5.2;
         let oriMetrics: { badgeText: string; compassR: number; gap: number; padX: number; pillW: number; pillX: number; pillY: number } | null = null;
-        if (oriInfo && oriMetrics) {
-          const { badgeText, compassR, gap, padX, pillW, pillX, pillY } = oriMetrics;
+        if (oriInfo) {
+          const badgeText = `ORIENTACIÓN: ${oriInfo.label.toUpperCase()}`;
           doc.setFont(fontMain, 'bold');
           doc.setFontSize(6.2);
+          const textW = doc.getTextWidth(badgeText);
+          const compassR = 1.6;
+          const gap = 1.6;
+          const padX = 2.6;
+          const pillW = padX * 2 + compassR * 2 + gap + textW;
+          const pillX = locMetrics
+            ? Math.min(locRightX - pillW, Math.max(sidebarW + 6, locCenterX - pillW / 2))
+            : locRightX - pillW;
+          const pillY = locMetrics ? locBottomY : locTopY;
           oriMetrics = { badgeText, compassR, gap, padX, pillW, pillX, pillY };
         }
 
@@ -360,7 +369,12 @@ export async function exportNavySidebarBrochurePDF({
         const sideMarginMm = planAreaW * 0.045;
         const boxX = sidebarW + sideMarginMm;
         const boxRight = pageWidth - sideMarginMm;
-        const boxY = Math.max(47, locMetrics ? locBottomY + 1.5 : 47);
+        const topRightBottomMm = oriMetrics
+          ? oriMetrics.pillY + pillH
+          : locMetrics
+            ? locBottomY
+            : 0;
+        const boxY = Math.max(47, topRightBottomMm > 0 ? topRightBottomMm + 2.0 : 47);
         const boxW = Math.max(40, boxRight - boxX);
         const safeBottomMm = pageHeight * 0.855;
         const boxH = Math.max(30, safeBottomMm - boxY);
@@ -433,10 +447,24 @@ export async function exportNavySidebarBrochurePDF({
         });
 
         // 3.2 Esquina superior derecha: Plano de planta con sombra + Orientación
-        if (locationPlanSrc && locMetrics) {
+        if (locationPlanSrc && locImgEl && locMetrics) {
           try {
-            const isLocPng = locationPlanSrc.startsWith('data:image/png') || !locationPlanSrc.startsWith('data:image/jpeg');
-            doc.addImage(locationPlanSrc, isLocPng ? 'PNG' : 'JPEG', locMetrics.x, locMetrics.y, locMetrics.w, locMetrics.h, undefined, 'FAST');
+            let safeLocSrc = locationPlanSrc;
+            let isLocPng = safeLocSrc.startsWith('data:image/png');
+            if (!safeLocSrc.startsWith('data:image/png') && !safeLocSrc.startsWith('data:image/jpeg')) {
+              const locCanvas = document.createElement('canvas');
+              locCanvas.width = locImgEl.naturalWidth || locImgEl.width;
+              locCanvas.height = locImgEl.naturalHeight || locImgEl.height;
+              const locCtx = locCanvas.getContext('2d');
+              if (locCtx && locCanvas.width > 0 && locCanvas.height > 0) {
+                locCtx.fillStyle = '#FFFFFF';
+                locCtx.fillRect(0, 0, locCanvas.width, locCanvas.height);
+                locCtx.drawImage(locImgEl, 0, 0);
+                safeLocSrc = locCanvas.toDataURL('image/png');
+                isLocPng = true;
+              }
+            }
+            doc.addImage(safeLocSrc, isLocPng ? 'PNG' : 'JPEG', locMetrics.x, locMetrics.y, locMetrics.w, locMetrics.h, undefined, 'FAST');
           } catch {}
         }
 

@@ -265,6 +265,7 @@ async function generateBrochureCanvas({
           const loadImg = (src: string) =>
             new Promise<HTMLImageElement | null>((resLogo) => {
               const logoEl = new Image();
+              logoEl.crossOrigin = 'anonymous';
               logoEl.onload = () => resLogo(logoEl);
               logoEl.onerror = () => resLogo(null);
               logoEl.src = src;

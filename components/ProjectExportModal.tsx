@@ -13,6 +13,7 @@ interface ProjectExportModalProps {
   config: RenderConfig;
   currentPrompt: string;
   projectTitle?: string;
+  locationPlanSrc?: string | null;
   sourceImage?: { base64: string; mimeType: string; name?: string } | null;
   renderedResult: { base64: string; mimeType: string } | null;
   history: RenderHistoryItem[];
@@ -24,6 +25,7 @@ export function ProjectExportModal({
   config,
   currentPrompt,
   projectTitle = 'Proyecto residencial de 140 viviendas',
+  locationPlanSrc,
   sourceImage,
   renderedResult,
   history
@@ -54,6 +56,8 @@ export function ProjectExportModal({
         imageSrc: `data:${activeImage.mimeType};base64,${activeImage.base64}`,
         projectTitle,
         unitIdentifier: config.unitIdentifier,
+        orientation: config.orientation,
+        locationPlanSrc,
         markers: config.roomMarkers || [],
         customTotalUsefulArea: config.customTotalUsefulArea,
         planScale: config.brochurePlanScale || 1.25,
@@ -63,7 +67,7 @@ export function ProjectExportModal({
         promotorLogo: config.promotorLogo,
         agencyLogo: config.commercialAgencyLogo,
         agencyPhone: config.agencyPhone,
-        filename: `ficha_vectorial_${projectTitle.toLowerCase().replace(/[^\w]/g, '_')}.pdf`
+        filename: `ficha_vectorial_${(config.unitIdentifier || projectTitle || 'vivienda').toLowerCase().replace(/[^\w]/g, '_')}.pdf`
       });
     } catch (err) {
       console.error('Error exportando PDF:', err);
@@ -80,6 +84,8 @@ export function ProjectExportModal({
         imageSrc: `data:${activeImage.mimeType};base64,${activeImage.base64}`,
         projectTitle,
         unitIdentifier: config.unitIdentifier,
+        orientation: config.orientation,
+        locationPlanSrc,
         markers: config.roomMarkers || [],
         customTotalUsefulArea: config.customTotalUsefulArea,
         planScale: config.brochurePlanScale || 1.25,
@@ -89,7 +95,7 @@ export function ProjectExportModal({
         promotorLogo: config.promotorLogo,
         agencyLogo: config.commercialAgencyLogo,
         agencyPhone: config.agencyPhone,
-        filename: `ficha_comercial_${projectTitle.toLowerCase().replace(/[^\w]/g, '_')}.png`
+        filename: `ficha_comercial_${(config.unitIdentifier || projectTitle || 'vivienda').toLowerCase().replace(/[^\w]/g, '_')}.png`
       });
     } catch (err) {
       console.error('Error exportando imagen de ficha:', err);
