@@ -3341,6 +3341,13 @@ function App() {
             orientation={config.orientation}
             locationPlanSrc={locationPlanSrc}
             brochureTemplate={config.brochureTemplate || 'lubens_navy_sidebar'}
+            brochurePlanScale={config.brochurePlanScale || 1.25}
+            customTotalUsefulArea={config.customTotalUsefulArea}
+            agencyPhone={config.agencyPhone}
+            promotionLogo={config.promotionLogo}
+            promotorLogo={config.promotorLogo}
+            commercialAgencyLogo={config.commercialAgencyLogo}
+            markerBadgeColor={config.markerBadgeColor}
             furnitureItems={furnitureItems}
             selectedFurnitureId={selectedFurnitureId}
             onSelectFurniture={setSelectedFurnitureId}

@@ -207,7 +207,7 @@ export function countRoomTypes(markers: Array<{ id: string; name: string; catego
   };
 }
 
-async function generateBrochureCanvas({
+export async function generateBrochureCanvas({
   imageSrc,
   projectTitle,
   markers,
@@ -275,7 +275,11 @@ async function generateBrochureCanvas({
               await Promise.all([
                 document.fonts.load('500 26px "Manrope"'),
                 document.fonts.load('600 31px "Manrope"'),
-                document.fonts.load('700 92px "Manrope"')
+                document.fonts.load('700 92px "Manrope"'),
+                document.fonts.load('400 16px "Poppins"'),
+                document.fonts.load('600 23px "Poppins"'),
+                document.fonts.load('700 40px "Poppins"'),
+                document.fonts.load('900 48px "Poppins"')
               ]);
             } catch {}
           }

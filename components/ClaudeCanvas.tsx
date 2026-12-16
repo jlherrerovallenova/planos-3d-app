@@ -1,16 +1,7 @@
-import { parseNavyBrochureTitles } from '../services/navyTitleHelper';
-import { getOrientationInfo } from '../services/orientationHelper';
 import React, { useState, useRef, useEffect } from 'react';
 import { RoomMarker, DefectMark, RenderHistoryItem, FurnitureItem, BrochureTemplate, RenderConfig } from '../types';
-import { SurfaceScheduleTable } from './SurfaceScheduleTable';
-import { categorizeRoomsForSchedule } from '../services/roomSorter';
-import { DEFAULT_PROMOTION_LOGO, DEFAULT_PROMOTION_LOGO_NAVY } from '../services/defaultPromotionLogo';
-import { DEFAULT_AGENCY_LOGO, DEFAULT_AGENCY_LOGO_WHITE } from '../services/defaultAgencyLogo';
-import { DEFAULT_PROMUEVE_LOGO } from '../services/defaultPromueveLogo';
-import { DEFAULT_BUILDING_SKETCH } from '../services/defaultBuildingSketch';
-import { DEFAULT_ENERGY_RATING_LOGO } from '../services/defaultEnergyRatingLogo';
 import { FurnitureLayer } from './canvas/FurnitureLayer';
-import { BrochureScaledPlan } from './canvas/BrochureScaledPlan';
+import { BrochurePreviewCanvas } from './canvas/BrochurePreviewCanvas';
 import { RenderConfigCard } from './canvas/RenderConfigCard';
 
 export type CanvasViewMode = 'plano' | 'amueblado' | 'comparar' | 'ficha';
@@ -49,6 +40,12 @@ interface ClaudeCanvasProps {
   locationPlanSrc?: string | null;
   brochureTemplate?: BrochureTemplate;
   brochurePlanScale?: number;
+  customTotalUsefulArea?: number;
+  agencyPhone?: string | null;
+  promotionLogo?: string | null;
+  promotorLogo?: string | null;
+  commercialAgencyLogo?: string | null;
+  markerBadgeColor?: string;
   // Mobiliario interactivo (Mover, Rotar, Eliminar)
   furnitureItems: FurnitureItem[];
   selectedFurnitureId: string | null;
@@ -99,6 +96,12 @@ export function ClaudeCanvas({
   locationPlanSrc,
   brochureTemplate = 'lubens_navy_sidebar',
   brochurePlanScale = 1.25,
+  customTotalUsefulArea,
+  agencyPhone,
+  promotionLogo,
+  promotorLogo,
+  commercialAgencyLogo,
+  markerBadgeColor,
   furnitureItems,
   selectedFurnitureId,
   onSelectFurniture,
@@ -467,377 +470,30 @@ export function ClaudeCanvas({
                 </div>
               </div>
             ) : viewMode === 'ficha' ? (
-              /* Vista Ficha Comercial Interactiva según plantilla seleccionada */
+              /* Vista Ficha Comercial exacta usando el mismo renderizador que PNG/PDF */
               (() => {
-                const schedule = categorizeRoomsForSchedule(roomMarkers || []);
-                const allRooms = [];
-                if (schedule.interiorRooms && schedule.interiorRooms.length > 0) {
-                  allRooms.push(...schedule.interiorRooms);
-                }
-                if (schedule.exteriorRooms && schedule.exteriorRooms.length > 0) {
-                  allRooms.push(...schedule.exteriorRooms);
-                }
-
-                const effectiveRooms = allRooms.length > 0 ? allRooms : [
-                  { id: '1', name: 'Salón - Comedor - Cocina', areaSqMeters: 30.80 },
-                  { id: '2', name: 'Dormitorio Principal', areaSqMeters: 12.79 },
-                  { id: '3', name: 'Dormitorio 2', areaSqMeters: 10.30 },
-                  { id: '4', name: 'Dormitorio 3', areaSqMeters: 10.74 },
-                  { id: '5', name: 'Baño Principal', areaSqMeters: 4.34 },
-                  { id: '6', name: 'Aseo', areaSqMeters: 3.59 },
-                  { id: '7', name: 'Pasillo / Distribuidor', areaSqMeters: 7.49 },
-                  { id: '8', name: 'Vestíbulo', areaSqMeters: 4.13 },
-                  { id: '9', name: 'Terraza', areaSqMeters: 10.70 }
-                ];
-
                 const activeImage = renderedResult || sourceImage;
-                const interiorTotal = schedule.interiorTotal > 0 ? schedule.interiorTotal : 84.18;
-                const grandTotal = schedule.grandTotal > 0 ? schedule.grandTotal : 94.88;
-
-                let bedCount = 0;
-                let bathCount = 0;
-                let terrCount = 0;
-                (roomMarkers || []).forEach((m) => {
-                  const n = (m.name || '').toLowerCase();
-                  if (n.includes('dormitorio') || n.includes('habitacion')) bedCount++;
-                  else if (n.includes('baño') || n.includes('bano') || n.includes('aseo')) bathCount++;
-                  else if (n.includes('terraza') || n.includes('balcon') || n.includes('porche')) terrCount++;
-                });
-
-                // Si la plantilla es Azul Marino (Dark Sidebar)
-                if (brochureTemplate === 'lubens_navy_sidebar') {
-                  const { line1: pLine1, line2: pLine2 } = parseNavyBrochureTitles(unitIdentifier);
-
-                  return (
-                    <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl overflow-hidden font-poppins flex select-none my-4">
-                      {/* Sidebar Azul Marino */}
-                      <div className="w-[310px] bg-[#0F2338] text-white p-6 flex flex-col justify-between shrink-0 overflow-hidden border-0">
-                        {/* Bloque superior: PORTAL 9 + Letra A + separador + Estancias (Manrope 500) + Superficie */}
-                        <div className="font-manrope">
-                          <div className="text-[11.5px] font-semibold uppercase tracking-[0.22em] text-[#93B4D8] leading-tight">
-                            {pLine1}
-                          </div>
-                          {pLine2 && (
-                            <div className="text-[35px] font-bold text-white leading-none tracking-tight mt-1">
-                              {pLine2}
-                            </div>
-                          )}
-
-                          <div className="border-b border-white/15 my-4" />
-
-                          {/* Tabla de estancias en Manrope peso 500 con círculos y puntos guía */}
-                          <div className="space-y-2 pt-9">
-                            {effectiveRooms.map((room, idx) => (
-                              <div key={room.id || idx} className="flex items-center gap-2.5 py-0.5">
-                                <span className="w-[21px] h-[21px] rounded-full border border-white/40 flex items-center justify-center text-[10.5px] font-medium text-white/90 shrink-0 tabular-nums leading-none">
-                                  {idx + 1}
-                                </span>
-                                <span className="text-[13px] font-medium text-slate-100 leading-snug shrink-0 max-w-[148px] truncate">
-                                  {room.name}
-                                </span>
-                                <span className="flex-1 min-w-[10px] border-b border-dotted border-white/25 translate-y-[2px]" />
-                                <span className="text-[13px] font-bold text-white tabular-nums shrink-0">
-                                  {room.areaSqMeters ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²` : '— m²'}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-
-                          {/* Bloque de superficies totales (sin recuadro, estilo Manrope con separadores) */}
-                          <div className="mt-4 pt-3.5 border-t border-white/15 font-manrope">
-                            <div className="flex justify-between items-center gap-2">
-                              <div className="text-[10.5px] font-medium uppercase tracking-[0.14em] text-[#93B4D8] leading-[1.35]">
-                                <div>SUPERFICIE</div>
-                                <div>ÚTIL INTERIOR</div>
-                              </div>
-                              <div className="text-[15.5px] font-semibold text-slate-100 tabular-nums whitespace-nowrap">
-                                {interiorTotal.toFixed(2).replace('.', ',')} m²
-                              </div>
-                            </div>
-
-                            <div className="border-b border-dotted border-white/20 my-3" />
-
-                            <div className="flex justify-between items-center gap-2">
-                              <div className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-white leading-[1.35]">
-                                <div>SUPERFICIE</div>
-                                <div>ÚTIL TOTAL</div>
-                              </div>
-                              <div className="text-white font-bold tabular-nums whitespace-nowrap flex items-baseline gap-1 leading-none">
-                                <span className="text-[28px] tracking-tight">
-                                  {grandTotal.toFixed(2).replace('.', ',')}
-                                </span>
-                                <span className="text-[15px] font-semibold">m²</span>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Perspectiva blanca del edificio centrada en el hueco de la franja azul */}
-                        <div className="flex-1 flex items-center justify-center py-3 min-h-0">
-                          <img
-                            src={DEFAULT_BUILDING_SKETCH}
-                            alt="Edificio Lubens Arroyo"
-                            className="w-full max-h-[155px] object-contain opacity-95 select-none pointer-events-none"
-                          />
-                        </div>
-
-                        {/* Pie del Sidebar: Comercializa + Logo Terravall + Teléfono centrados en la franja azul */}
-                        <div className="shrink-0 flex flex-col items-center text-center w-full">
-                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
-                            COMERCIALIZA
-                          </div>
-                          <img
-                            src={DEFAULT_AGENCY_LOGO_WHITE}
-                            alt="TERRAVALL Servicios Inmobiliarios"
-                            className="h-11 w-auto object-contain select-none pointer-events-none"
-                          />
-                          <div className="text-2xl font-black text-white mt-2 tracking-wide tabular-nums">
-                            983 34 21 32
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Área Derecha: Logo Lubens centrado arriba + Plano sombra esquina sup. derecha + Orientación + Plano + Pie Legal */}
-                      <div className="flex-1 p-6 bg-white flex flex-col justify-between overflow-hidden relative">
-                        {/* Bloque superior: título centrado + ubicación/orientación */}
-                        <div className="relative w-full shrink-0 min-h-[124px] flex justify-end items-start">
-                          <div className="absolute left-1/2 -translate-x-1/2 top-0 pt-0.5 pb-1 z-10 text-center flex flex-col items-center pointer-events-none">
-                            <img
-                              src={DEFAULT_PROMOTION_LOGO_NAVY}
-                              alt="LUBENS — ARROYO —"
-                              className="h-14 w-auto object-contain select-none pointer-events-none"
-                            />
-                            <div className="mt-3.5 space-y-1.5 leading-tight flex flex-col items-center">
-                              <div className="text-[14px] font-bold tracking-[0.22em] pl-[0.22em] text-[#0F2338] uppercase text-center">
-                                FASE 1
-                              </div>
-                              <div className="text-[10px] font-semibold tracking-[0.14em] pl-[0.14em] text-slate-600 uppercase text-center whitespace-nowrap">
-                                CALLE SEVERO OCHOA - TORRES QUEVEDO
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Esquina superior derecha: Plano de planta con sombra + Orientación con brújula */}
-                          {(locationPlanSrc || orientation) && (() => {
-                            const oriInfo = getOrientationInfo(orientation);
-                            return (
-                              <div className="relative z-20 flex flex-col items-center gap-1.5 pointer-events-none select-none max-w-[242px]">
-                                {locationPlanSrc && (
-                                  <img
-                                    src={locationPlanSrc}
-                                    alt="Plano con sombra de ubicación"
-                                    className="max-w-[238px] max-h-[144px] w-auto h-auto object-contain mix-blend-multiply"
-                                  />
-                                )}
-                                {oriInfo && (
-                                  <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F2338]/5 border border-[#0F2338]/15">
-                                    <svg
-                                      viewBox="0 0 24 24"
-                                      className="w-4 h-4 shrink-0"
-                                      aria-hidden="true"
-                                    >
-                                      <circle cx="12" cy="12" r="9.5" fill="none" stroke="#0F2338" strokeWidth="1.5" />
-                                      <g transform={`rotate(${oriInfo.angleDeg} 12 12)`}>
-                                        <polygon points="12,3.5 14.4,12 12,10.5 9.6,12" fill="#0F2338" />
-                                        <polygon points="12,20.5 14.4,12 12,13.5 9.6,12" fill="#94A3B8" />
-                                      </g>
-                                    </svg>
-                                    <span className="text-[10px] font-bold tracking-wide text-[#0F2338] uppercase whitespace-nowrap">
-                                      Orientación: {oriInfo.label}
-                                    </span>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })()}
-                        </div>
-
-                        {/* Área segura del plano: centrada horizontalmente en la sección blanca evitando cabecera, Orientación y sello A */}
-                        <div className="absolute top-[22.5%] bottom-[14.5%] left-[4.5%] right-[4.5%] bg-white rounded-2xl flex items-center justify-center overflow-hidden">
-                          {activeImage ? (
-                            <BrochureScaledPlan
-                              image={activeImage}
-                              planScale={brochurePlanScale}
-                              roomMarkers={roomMarkers}
-                              padPx={8}
-                              fallbackSize={{ w: 720, h: 480 }}
-                              avoidBottomRightRatio={{ x: 0.85, y: 0.86 }}
-                            />
-                          ) : (
-                            <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>
-                          )}
-                        </div>
-
-                        {/* Pie Legal Derecho */}
-                        <div className="pt-3 flex justify-between items-center text-slate-400 gap-4 shrink-0">
-                          <p className="flex-1 min-w-0 text-[clamp(6px,0.62vw,7.5px)] leading-snug text-justify">
-                            Plano informativo sin carácter contractual, sujeto a modificaciones por exigencias técnicas, administrativas o de la Dirección de Obra durante el desarrollo del proyecto y la obtención de licencias. Las superficies útiles son provisionales hasta la concesión de la Licencia de Obras. El mobiliario, la jardinería y los elementos decorativos son ficticios y carecen de validez comercial.
-                          </p>
-                          <div className="flex items-center gap-2.5 shrink-0">
-                            <span className="font-bold text-slate-500 text-[11px] uppercase tracking-wider">PROMUEVE</span>
-                            <div className="relative shrink-0">
-                              <img
-                                src={DEFAULT_ENERGY_RATING_LOGO}
-                                alt="Certificación Energética A"
-                                className="absolute bottom-full left-[48.4%] -translate-x-1/2 mb-2.5 h-20 w-auto max-w-none object-contain pointer-events-none select-none z-20"
-                              />
-                              <img
-                                src={DEFAULT_PROMUEVE_LOGO}
-                                alt="LUBENS Proyecto S.L."
-                                className="h-10 w-auto object-contain select-none pointer-events-none"
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                }
-
-                // Plantilla Blanca (lubens_arroyo_white)
+                const activeImageSrc = activeImage
+                  ? `data:${activeImage.mimeType};base64,${activeImage.base64}`
+                  : null;
 
                 return (
-                  <div className="w-[860px] bg-white p-8 border border-slate-300 rounded-xl shadow-lg font-poppins text-slate-800 space-y-6 select-none my-4">
-                    {/* Encabezado */}
-                    <div className="flex justify-between items-center pb-4 border-b border-slate-900">
-                      <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 uppercase">
-                        {unitIdentifier || 'PORTAL 9 · LETRA A'}
-                      </h2>
-                      <div className="h-10 flex items-center">
-                        <img
-                          src={DEFAULT_PROMOTION_LOGO}
-                          alt="LUBENS ARROYO"
-                          className="h-9 max-w-[200px] object-contain"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Cuerpo: Columna izquierda plano y Columna derecha datos */}
-                    <div className="grid grid-cols-12 gap-6 items-stretch">
-                      {/* Marco redondeado del plano */}
-                      <div className="col-span-7 bg-white border border-slate-400 rounded-xl flex items-center justify-center relative min-h-[400px] shadow-2xs overflow-hidden">
-                        {activeImage ? (
-                          <BrochureScaledPlan
-                            image={activeImage}
-                            planScale={brochurePlanScale}
-                            roomMarkers={roomMarkers}
-                            padPx={14}
-                            fallbackSize={{ w: 460, h: 400 }}
-                          />
-                        ) : (
-                          <p className="text-xs text-slate-400 font-medium">Sin plano cargado</p>
-                        )}
-                      </div>
-
-                      {/* Columna derecha: Resumen + Tabla */}
-                      <div className="col-span-5 flex flex-col space-y-4">
-                        {/* 3 Contadores Superiores */}
-                        <div className="grid grid-cols-3 divide-x divide-slate-200 pb-3 border-b border-slate-200">
-                          <div className="pr-2">
-                            <span className="block text-2xl font-extrabold text-slate-900 leading-none">
-                              {bedCount || 3}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-normal">Dormitorios</span>
-                          </div>
-                          <div className="px-2">
-                            <span className="block text-2xl font-extrabold text-slate-900 leading-none">
-                              {bathCount || 2}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-normal">Baños</span>
-                          </div>
-                          <div className="pl-2">
-                            <span className="block text-2xl font-extrabold text-slate-900 leading-none">
-                              {terrCount || 1}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-normal">Terraza</span>
-                          </div>
-                        </div>
-
-                        {/* Filas de estancias */}
-                        <div className="space-y-1.5 text-xs">
-                          {effectiveRooms.map((room, idx) => (
-                            <div
-                              key={room.id || idx}
-                              className="flex items-center justify-between py-1 border-b border-slate-100 text-[11px]"
-                            >
-                              <div className="flex items-center gap-2">
-                                <span className="text-slate-400 font-medium w-3 text-right">
-                                  {idx + 1}
-                                </span>
-                                <span className="text-slate-700 font-normal">{room.name}</span>
-                              </div>
-                              <span className="text-slate-600 font-medium">
-                                {room.areaSqMeters
-                                  ? `${room.areaSqMeters.toFixed(2).replace('.', ',')} m²`
-                                  : '— m²'}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Subtotal */}
-                        <div className="pt-2 border-b border-slate-300 pb-2 flex justify-between items-center text-xs text-slate-600">
-                          <span className="font-normal">Superficie útil interior</span>
-                          <span className="font-medium">
-                            {interiorTotal.toFixed(2).replace('.', ',')} m²
-                          </span>
-                        </div>
-
-                        {/* Total Destacado */}
-                        <div className="pt-2 flex justify-between items-baseline">
-                          <span className="text-xs font-bold text-slate-900 tracking-wider">
-                            ÚTIL TOTAL
-                          </span>
-                          <span className="text-2xl font-extrabold text-slate-900">
-                            {grandTotal.toFixed(2).replace('.', ',')} m²
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Footer Comercial */}
-                    <div className="pt-4 border-t border-slate-200 flex justify-between items-end text-[10px]">
-                      {/* Izquierda */}
-                      <div className="space-y-0.5 max-w-[420px]">
-                        <p className="font-bold text-slate-800 uppercase">
-                          {unitIdentifier || 'PLANTA 9ª · LETRA L'} — PLANO ORIENTATIVO, SIN ESCALA
-                        </p>
-                        <p className="text-slate-500 font-normal leading-tight">
-                          Documento comercial no vinculante. Las superficies corresponden a superficie útil interior estimada y pueden variar durante la ejecución de obra.
-                        </p>
-                      </div>
-
-                      {/* Derecha: Comercializa + Promueve */}
-                      <div className="flex items-center gap-6">
-                        <div>
-                          <span className="block text-[9px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">
-                            COMERCIALIZA
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <img
-                              src={DEFAULT_AGENCY_LOGO}
-                              alt="TERRAVALL"
-                              className="h-5 object-contain"
-                            />
-                            <span className="text-red-700 font-bold text-xs">
-                              983 34 21 32
-                            </span>
-                          </div>
-                        </div>
-
-                        <div>
-                          <span className="block text-[9px] font-bold text-slate-500 mb-0.5 uppercase tracking-wider">
-                            PROMUEVE
-                          </span>
-                          <img
-                            src={DEFAULT_PROMUEVE_LOGO}
-                            alt="LUBENS Proyecto S.L."
-                            className="h-5 object-contain"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <BrochurePreviewCanvas
+                    imageSrc={activeImageSrc}
+                    projectTitle={projectTitle}
+                    unitIdentifier={unitIdentifier}
+                    orientation={orientation}
+                    locationPlanSrc={locationPlanSrc}
+                    roomMarkers={roomMarkers || []}
+                    customTotalUsefulArea={customTotalUsefulArea}
+                    planScale={brochurePlanScale}
+                    brochureTemplate={brochureTemplate}
+                    markerBadgeColor={markerBadgeColor}
+                    promotionLogo={promotionLogo}
+                    promotorLogo={promotorLogo}
+                    agencyLogo={commercialAgencyLogo}
+                    agencyPhone={agencyPhone}
+                  />
                 );
               })()
             ) : (
