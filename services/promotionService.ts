@@ -1,6 +1,7 @@
 import { supabase, BUCKET_NAME, isSupabaseConfigured } from './supabaseClient';
 import { Promotion, PromotionPlan, BatchUploadPlanItem, PlanOrientation } from '../types';
 import { convertLocationPlanBlobToDataUrl } from './orientationHelper';
+import { formatPlanUnitIdentifier } from './navyTitleHelper';
 
 /**
  * Obtiene la lista completa de promociones ordenadas por fecha reciente.
@@ -921,11 +922,15 @@ export async function savePlanRoomsAndConfig(params: {
 }
 
 /**
- * Actualiza la orientación y/o el plano de planta con sombra asociado a una vivienda.
+ * Actualiza los datos identificativos (portal, letra/vivienda, tipología),
+ * la orientación y/o el plano de planta con sombra asociado a una vivienda.
  */
 export async function updatePlanLocationAndOrientation(params: {
   planId: string;
   promotionId: string;
+  portal?: string;
+  unit_identifier?: string | null;
+  typology?: string;
   orientation?: PlanOrientation | null;
   locationFile?: File | null;
   reuseLocationPlan?: {
@@ -939,6 +944,17 @@ export async function updatePlanLocationAndOrientation(params: {
   if (!supabase) throw new Error('Supabase no está configurado');
 
   const updates: Record<string, any> = {};
+
+  if (params.portal !== undefined) {
+    updates.portal = params.portal.trim() || 'Portal 1';
+  }
+  if (params.unit_identifier !== undefined) {
+    const trimmedUnit = params.unit_identifier ? params.unit_identifier.trim() : '';
+    updates.unit_identifier = trimmedUnit || null;
+  }
+  if (params.typology !== undefined) {
+    updates.typology = params.typology.trim() || 'Vivienda Tipo';
+  }
 
   if (params.orientation !== undefined) {
     updates.orientation = params.orientation || null;
@@ -983,6 +999,32 @@ export async function updatePlanLocationAndOrientation(params: {
     updates.location_plan_file_path = params.reuseLocationPlan.filePath;
     updates.location_plan_storage_url = params.reuseLocationPlan.storageUrl;
     updates.location_plan_mime_type = params.reuseLocationPlan.mimeType;
+  }
+
+  if (params.portal !== undefined || params.unit_identifier !== undefined || params.typology !== undefined) {
+    try {
+      const { data: currentRow } = await supabase
+        .from('plans')
+        .select('portal, unit_identifier, typology, metadata')
+        .eq('id', params.planId)
+        .maybeSingle();
+
+      if (currentRow?.metadata && typeof currentRow.metadata === 'object' && currentRow.metadata.config) {
+        const nextPortal = updates.portal !== undefined ? updates.portal : currentRow.portal;
+        const nextUnit = 'unit_identifier' in updates ? updates.unit_identifier : currentRow.unit_identifier;
+        const nextTypology = updates.typology !== undefined ? updates.typology : currentRow.typology;
+        const formattedId = formatPlanUnitIdentifier(nextPortal, nextUnit, nextTypology);
+        updates.metadata = {
+          ...currentRow.metadata,
+          config: {
+            ...currentRow.metadata.config,
+            unitIdentifier: formattedId
+          }
+        };
+      }
+    } catch (metaErr) {
+      console.warn('No se pudo sincronizar unitIdentifier en metadata.config:', metaErr);
+    }
   }
 
   const { data: updatedPlan, error: updateError } = await supabase

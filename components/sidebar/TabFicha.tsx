@@ -1,12 +1,21 @@
 import React, { useRef } from 'react';
 import { RoomMarker, BrochureTemplate, PlanOrientation } from '../../types';
 import { PLAN_ORIENTATIONS } from '../../services/orientationHelper';
+import { parseNavyBrochureTitles, formatPlanUnitIdentifier } from '../../services/navyTitleHelper';
 
 interface TabFichaProps {
   projectTitle: string;
   onChangeProjectTitle: (val: string) => void;
   unitIdentifier: string;
   onChangeUnitIdentifier: (val: string) => void;
+  hasCloudPlan?: boolean;
+  cloudPortal?: string;
+  cloudUnitIdentifier?: string;
+  cloudTypology?: string;
+  onChangeCloudPlanFields?: (fields: { portal: string; unitIdentifier: string; typology: string }) => void;
+  onSaveCloudPlanFields?: () => Promise<void>;
+  isSavingCloudPlanFields?: boolean;
+  cloudPlanFieldsDirty?: boolean;
   orientation?: PlanOrientation | '';
   onChangeOrientation?: (val: PlanOrientation | undefined) => void;
   locationPlanSrc?: string | null;
@@ -36,6 +45,14 @@ export function TabFicha({
   onChangeProjectTitle,
   unitIdentifier,
   onChangeUnitIdentifier,
+  hasCloudPlan = false,
+  cloudPortal = '',
+  cloudUnitIdentifier = '',
+  cloudTypology = '',
+  onChangeCloudPlanFields,
+  onSaveCloudPlanFields,
+  isSavingCloudPlanFields = false,
+  cloudPlanFieldsDirty = false,
   orientation = '',
   onChangeOrientation,
   locationPlanSrc,
@@ -186,18 +203,133 @@ export function TabFicha({
           />
         </div>
 
-        <div>
-          <span className="text-[11px] font-semibold text-slate-500 block mb-1">
-            Portal, planta y letra
-          </span>
-          <input
-            type="text"
-            value={unitIdentifier}
-            onChange={(e) => onChangeUnitIdentifier(e.target.value)}
-            className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
-            placeholder="Ej. Portal 9 · Letra A"
-          />
-        </div>
+        {hasCloudPlan && onChangeCloudPlanFields ? (
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  Portal
+                </span>
+                <input
+                  type="text"
+                  value={cloudPortal}
+                  onChange={(e) =>
+                    onChangeCloudPlanFields({
+                      portal: e.target.value,
+                      unitIdentifier: cloudUnitIdentifier,
+                      typology: cloudTypology
+                    })
+                  }
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
+                  placeholder="Ej. Portal 12"
+                />
+              </div>
+              <div>
+                <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                  Vivienda / Letra
+                </span>
+                <input
+                  type="text"
+                  value={cloudUnitIdentifier}
+                  onChange={(e) =>
+                    onChangeCloudPlanFields({
+                      portal: cloudPortal,
+                      unitIdentifier: e.target.value,
+                      typology: cloudTypology
+                    })
+                  }
+                  className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
+                  placeholder="Ej. Letra D"
+                />
+              </div>
+            </div>
+
+            <div>
+              <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                Tipología
+              </span>
+              <input
+                type="text"
+                value={cloudTypology}
+                onChange={(e) =>
+                  onChangeCloudPlanFields({
+                    portal: cloudPortal,
+                    unitIdentifier: cloudUnitIdentifier,
+                    typology: e.target.value
+                  })
+                }
+                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
+                placeholder="Ej. 3 Dormitorios Tipo A"
+              />
+            </div>
+
+            {onSaveCloudPlanFields && (
+              <button
+                type="button"
+                onClick={onSaveCloudPlanFields}
+                disabled={isSavingCloudPlanFields}
+                className={`w-full py-2 px-3 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                  cloudPlanFieldsDirty
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                    : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">
+                  {isSavingCloudPlanFields ? 'progress_activity' : 'save'}
+                </span>
+                <span>
+                  {isSavingCloudPlanFields
+                    ? 'Guardando en Supabase...'
+                    : cloudPlanFieldsDirty
+                    ? 'Guardar cambios de vivienda en Supabase'
+                    : 'Guardar datos en Supabase'}
+                </span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {(() => {
+              const parsed = parseNavyBrochureTitles(unitIdentifier);
+              return (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                      Portal / Línea 1
+                    </span>
+                    <input
+                      type="text"
+                      value={parsed.line1}
+                      onChange={(e) =>
+                        onChangeUnitIdentifier(
+                          formatPlanUnitIdentifier(e.target.value, parsed.line2)
+                        )
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
+                      placeholder="Ej. Portal 12"
+                    />
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-500 block mb-1">
+                      Vivienda / Letra
+                    </span>
+                    <input
+                      type="text"
+                      value={parsed.line2}
+                      onChange={(e) =>
+                        onChangeUnitIdentifier(
+                          formatPlanUnitIdentifier(parsed.line1, e.target.value)
+                        )
+                      }
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-600 shadow-2xs"
+                      placeholder="Ej. Letra D"
+                    />
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
 
         <div>
           <span className="text-[11px] font-semibold text-slate-500 block mb-1">

@@ -6,6 +6,7 @@ import {
   processBatchUpload
 } from '../services/promotionService';
 import { isSupabaseConfigured } from '../services/supabaseClient';
+import { extractPortalAndUnitFromFilename } from '../services/navyTitleHelper';
 
 interface BatchUploadModalProps {
   isOpen: boolean;
@@ -136,22 +137,10 @@ export function BatchUploadModal({
     });
 
     const newItems: BatchUploadPlanItem[] = validFiles.map((file, idx) => {
-      // Intentar deducir portal del nombre del archivo (ej: "PORTAL 12 ...")
-      let autoPortal = batchDefaultPortal;
-      const portalMatch = file.name.match(/PORTAL\s*([0-9]+|[a-zA-Z])/i);
-      if (portalMatch) {
-        autoPortal = `Portal ${portalMatch[1].toUpperCase()}`;
-      }
-
-      // Intentar deducir vivienda / letra del nombre del archivo (ej: "LETRA B OPCIONAL" o "12 A")
-      let autoUnit = '';
-      const letraMatch = file.name.match(/LETRA\s+([A-Z](?:\s+OPCIONAL)?)/i);
-      if (letraMatch) {
-        autoUnit = `Letra ${letraMatch[1].toUpperCase()}`;
-      } else {
-        const match = file.name.match(/([0-9]+[ºª\s]*[a-zA-Z]|[0-9]+-[a-zA-Z]|[0-9]+[a-zA-Z])/i);
-        if (match) autoUnit = match[1].toUpperCase();
-      }
+      const { portal: autoPortal, unit_identifier: autoUnit } = extractPortalAndUnitFromFilename(
+        file.name,
+        batchDefaultPortal
+      );
 
       let previewUrl = '';
       if (file.type.startsWith('image/')) {

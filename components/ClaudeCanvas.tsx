@@ -506,9 +506,7 @@ export function ClaudeCanvas({
 
                 // Si la plantilla es Azul Marino (Dark Sidebar)
                 if (brochureTemplate === 'lubens_navy_sidebar') {
-                  const parts = (unitIdentifier || 'Portal 9 · Letra A').replace('·', '\n').split('\n');
-                  const pLine1 = parts[0]?.trim() || 'Portal 9';
-                  const pLine2 = parts[1]?.trim() || 'Letra A';
+                  const { line1: pLine1, line2: pLine2 } = parseNavyBrochureTitles(unitIdentifier);
 
                   return (
                     <div className="w-[1120px] max-w-[92vw] aspect-[297/210] bg-white rounded-2xl shadow-2xl overflow-hidden font-poppins flex select-none my-4">
@@ -519,9 +517,11 @@ export function ClaudeCanvas({
                           <div className="text-[11.5px] font-semibold uppercase tracking-[0.22em] text-[#93B4D8] leading-tight">
                             {pLine1}
                           </div>
-                          <div className="text-[35px] font-bold text-white leading-none tracking-tight mt-1">
-                            {pLine2}
-                          </div>
+                          {pLine2 && (
+                            <div className="text-[35px] font-bold text-white leading-none tracking-tight mt-1">
+                              {pLine2}
+                            </div>
+                          )}
 
                           <div className="border-b border-white/15 my-4" />
 

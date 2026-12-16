@@ -48,8 +48,11 @@ export function PromotionPlansGalleryModal({
   const [deletingRendersPlanId, setDeletingRendersPlanId] = useState<string | null>(null);
   const [isDeletingBulkRenders, setIsDeletingBulkRenders] = useState<boolean>(false);
 
-  // Estado del editor individual de Ubicación (PDF planta con sombra) + Orientación
+  // Estado del editor individual de Datos de Vivienda, Ubicación (PDF planta con sombra) + Orientación
   const [editingPlan, setEditingPlan] = useState<PromotionPlan | null>(null);
+  const [editPortal, setEditPortal] = useState<string>('');
+  const [editUnitIdentifier, setEditUnitIdentifier] = useState<string>('');
+  const [editTypology, setEditTypology] = useState<string>('');
   const [editOrientation, setEditOrientation] = useState<PlanOrientation | ''>('');
   const [editLocationFile, setEditLocationFile] = useState<File | null>(null);
   const [editReusePlan, setEditReusePlan] = useState<{
@@ -255,6 +258,9 @@ export function PromotionPlansGalleryModal({
   const handleOpenLocationEditor = async (e: React.MouseEvent, plan: PromotionPlan) => {
     e.stopPropagation();
     setEditingPlan(plan);
+    setEditPortal(plan.portal || 'Portal 1');
+    setEditUnitIdentifier(plan.unit_identifier || '');
+    setEditTypology(plan.typology || '');
     setEditOrientation((plan.orientation as PlanOrientation) || '');
     setEditLocationFile(null);
     setEditReusePlan(null);
@@ -328,12 +334,27 @@ export function PromotionPlansGalleryModal({
       const updated = await updatePlanLocationAndOrientation({
         planId: editingPlan.id,
         promotionId: editingPlan.promotion_id,
+        portal: editPortal,
+        unit_identifier: editUnitIdentifier,
+        typology: editTypology,
         orientation: editOrientation || null,
         locationFile: editLocationFile,
         reuseLocationPlan: editReusePlan,
         clearLocationPlan: editClearLocation
       });
-      setPlans(prev => prev.map(p => (p.id === updated.id ? { ...p, ...updated } : p)));
+      setPlans(prev =>
+        prev.map(p =>
+          p.id === updated.id
+            ? {
+                ...p,
+                ...updated,
+                // Conservar URLs firmadas activas de miniaturas si ya estaban resueltas
+                storage_url: p.storage_url || updated.storage_url,
+                metadata: p.metadata || updated.metadata
+              }
+            : p
+        )
+      );
       if (onPlanUpdated) {
         onPlanUpdated(updated);
       }
@@ -811,10 +832,10 @@ export function PromotionPlansGalleryModal({
                                 ? 'bg-sky-50 text-[#0F2338] border-sky-200 hover:bg-sky-100'
                                 : 'bg-stone-50 text-slate-600 border-stone-200 hover:bg-stone-100 hover:text-[#0F2338]'
                             }`}
-                            title="Asociar plano con sombra y orientación"
+                            title="Editar datos de vivienda (portal, letra, tipología), orientación y ubicación"
                           >
-                            <span className="material-symbols-outlined text-[13px]">explore</span>
-                            <span>{plan.location_plan_storage_url || plan.orientation ? 'Editar ubic.' : '+ Ubicación'}</span>
+                            <span className="material-symbols-outlined text-[13px]">edit</span>
+                            <span>{plan.location_plan_storage_url || plan.orientation ? 'Editar datos / ubic.' : 'Editar datos'}</span>
                           </button>
                         ) : (
                           <span>
@@ -861,9 +882,9 @@ export function PromotionPlansGalleryModal({
             >
               <div className="px-6 py-4 bg-[#0F2338] text-white flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold">Ubicación en Planta y Orientación</h3>
+                  <h3 className="text-base font-bold">Editar Datos de Vivienda y Ubicación</h3>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    {editingPlan.portal} {editingPlan.unit_identifier ? `· ${editingPlan.unit_identifier}` : ''} · {editingPlan.original_filename}
+                    {editPortal || editingPlan.portal} {editUnitIdentifier ? `· ${editUnitIdentifier}` : ''} · {editingPlan.original_filename}
                   </p>
                 </div>
                 <button
@@ -883,11 +904,50 @@ export function PromotionPlansGalleryModal({
                   </div>
                 )}
 
+                {/* Datos identificativos de la vivienda */}
+                <div className="space-y-2.5">
+                  <label className="text-xs font-bold text-slate-800 uppercase tracking-wider block">
+                    1. Datos identificativos de la vivienda
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <span className="text-[11px] font-semibold text-slate-500 block mb-1">Portal</span>
+                      <input
+                        type="text"
+                        value={editPortal}
+                        onChange={(e) => setEditPortal(e.target.value)}
+                        placeholder="Ej. Portal 12"
+                        className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#0F2338]/20 focus:border-[#0F2338] outline-none"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold text-slate-500 block mb-1">Vivienda / Letra</span>
+                      <input
+                        type="text"
+                        value={editUnitIdentifier}
+                        onChange={(e) => setEditUnitIdentifier(e.target.value)}
+                        placeholder="Ej. Letra D"
+                        className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#0F2338]/20 focus:border-[#0F2338] outline-none"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-[11px] font-semibold text-slate-500 block mb-1">Tipología</span>
+                      <input
+                        type="text"
+                        value={editTypology}
+                        onChange={(e) => setEditTypology(e.target.value)}
+                        placeholder="Ej. 3 Dormitorios"
+                        className="w-full px-3 py-2 bg-white border border-stone-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-[#0F2338]/20 focus:border-[#0F2338] outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
                 {/* Selector de Orientación */}
-                <div className="space-y-2">
+                <div className="space-y-2 pt-2 border-t border-stone-200">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      1. Orientación de la vivienda
+                      2. Orientación de la vivienda
                     </label>
                     {editOrientation && (
                       <button
@@ -929,7 +989,7 @@ export function PromotionPlansGalleryModal({
                 <div className="space-y-3 pt-2 border-t border-stone-200">
                   <div className="flex items-center justify-between">
                     <label className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                      2. Plano de planta con sombra de la vivienda (PDF o Imagen)
+                      3. Plano de planta con sombra de la vivienda (PDF o Imagen)
                     </label>
                     {(editPreviewDataUrl || editingPlan.location_plan_storage_url) && !editClearLocation && (
                       <button

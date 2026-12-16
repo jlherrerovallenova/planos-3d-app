@@ -149,8 +149,8 @@ function drawCanvasRoundedRect(
 
 function parseUnitFloorAndLetter(unitId?: string): string {
   if (!unitId) return 'PLANTA 1ª · LETRA A';
-  const clean = unitId.trim();
-  const match = clean.match(/(?:(?:portal\s*\d+)?\s*[·\-\s]\s*)?(\d+)[ºª\s]*\s*([a-zA-Z])/i);
+  const clean = unitId.replace(/\s*\([^)]*\)/g, '').trim();
+  const match = clean.match(/(?:(?:portal\s*\d+)?\s*[·\-\s]\s*)?(\d+)[ºª\s]*\s*([a-zA-Z])\b/i);
   if (match) {
     return `PLANTA ${match[1]}ª · LETRA ${match[2].toUpperCase()}`;
   }

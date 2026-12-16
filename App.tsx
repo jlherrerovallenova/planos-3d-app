@@ -60,6 +60,7 @@ import {
   deleteMultipleRendersFromPlan
 } from './services/promotionService';
 import { convertLocationPlanBlobToDataUrl } from './services/orientationHelper';
+import { formatPlanUnitIdentifier } from './services/navyTitleHelper';
 
 import { safeDownloadFile, cleanBase64Data, downloadJsonConfig, exportCommercialBrochureImage, exportCommercialBrochurePDF, exportBatchFurnishedZip, BatchRenderImageItem } from './services/downloadHelper';
 import { analyzeBlueprintRooms } from './services/planAnalyzer';
@@ -304,6 +305,11 @@ function App() {
   const [activePromotionId, setActivePromotionId] = useState<string>('');
   const [activePromotionName, setActivePromotionName] = useState<string>('');
   const [activePlanId, setActivePlanId] = useState<string>('');
+  const [activePlanPortal, setActivePlanPortal] = useState<string>('');
+  const [activePlanUnitIdentifier, setActivePlanUnitIdentifier] = useState<string>('');
+  const [activePlanTypology, setActivePlanTypology] = useState<string>('');
+  const [isSavingCloudPlanFields, setIsSavingCloudPlanFields] = useState<boolean>(false);
+  const [cloudPlanFieldsDirty, setCloudPlanFieldsDirty] = useState<boolean>(false);
   const [isSavingToCloud, setIsSavingToCloud] = useState<boolean>(false);
   const [cloudSaveMessage, setCloudSaveMessage] = useState<string | null>(null);
   const [activePlanRenders, setActivePlanRenders] = useState<Array<{ id: string; url: string; filePath?: string; createdAt: string; style?: string; config?: RenderConfig }>>([]);
@@ -911,6 +917,10 @@ function App() {
   // Limpiar contexto de plano Supabase cuando se carga un archivo local o muestra
   const clearActiveCloudPlanContext = () => {
     setActivePlanId('');
+    setActivePlanPortal('');
+    setActivePlanUnitIdentifier('');
+    setActivePlanTypology('');
+    setCloudPlanFieldsDirty(false);
     setActivePlanRenders([]);
     setSelectedSavedRenderUrl('');
     setActiveCloudRenderConfig(null);
@@ -942,6 +952,10 @@ function App() {
     setActivePromotionId(freshPlan.promotion_id);
     setActivePromotionName(promoName);
     setActivePlanId(freshPlan.id);
+    setActivePlanPortal(freshPlan.portal || '');
+    setActivePlanUnitIdentifier(freshPlan.unit_identifier || '');
+    setActivePlanTypology(freshPlan.typology || '');
+    setCloudPlanFieldsDirty(false);
     if (promoName) {
       setProjectTitle(`${promoName} - ${freshPlan.portal}`);
     }
@@ -983,7 +997,7 @@ function App() {
       const baseStyleCfg = shouldRestoreCloudStyle ? { ...prev, ...rawMetaConfig } : { ...prev };
       const nextCfg: RenderConfig = {
         ...baseStyleCfg,
-        unitIdentifier: `${freshPlan.portal}${freshPlan.unit_identifier ? ` - ${freshPlan.unit_identifier}` : ''} (${freshPlan.typology})`,
+        unitIdentifier: formatPlanUnitIdentifier(freshPlan.portal, freshPlan.unit_identifier, freshPlan.typology),
         orientation: freshPlan.orientation || rawMetaConfig.orientation || undefined,
         roomMarkers: freshMarkers,
         customTotalUsefulArea:
@@ -1351,6 +1365,42 @@ function App() {
     }));
     const zipName = `planos_amueblados_${(projectTitle || 'promocion').replace(/[^\w.-]/g, '_').toLowerCase()}.zip`;
     await exportBatchFurnishedZip(zipPayload, zipName);
+  };
+
+  // Guardar portal, vivienda/letra y tipología del plano activo en Supabase
+  const handleSaveCloudPlanFields = async () => {
+    if (!activePlanId || !activePromotionId || isSavingCloudPlanFields) return;
+    setIsSavingCloudPlanFields(true);
+    try {
+      const updated = await updatePlanLocationAndOrientation({
+        planId: activePlanId,
+        promotionId: activePromotionId,
+        portal: activePlanPortal,
+        unit_identifier: activePlanUnitIdentifier,
+        typology: activePlanTypology
+      });
+      const syncedPortal = updated.portal || activePlanPortal;
+      const syncedUnit = updated.unit_identifier || '';
+      const syncedTypology = updated.typology || activePlanTypology;
+      setActivePlanPortal(syncedPortal);
+      setActivePlanUnitIdentifier(syncedUnit);
+      setActivePlanTypology(syncedTypology);
+      setCloudPlanFieldsDirty(false);
+      if (activePromotionName) {
+        setProjectTitle(`${activePromotionName} - ${syncedPortal}`);
+      }
+      setConfig((prev) => ({
+        ...prev,
+        unitIdentifier: formatPlanUnitIdentifier(syncedPortal, syncedUnit, syncedTypology)
+      }));
+      setCloudRefreshTrigger((t) => t + 1);
+      setCloudSaveMessage('¡Datos de vivienda guardados en Supabase!');
+      setTimeout(() => setCloudSaveMessage(null), 3000);
+    } catch (err: any) {
+      alert(`Error al guardar datos de vivienda en Supabase: ${err?.message || 'Error desconocido'}`);
+    } finally {
+      setIsSavingCloudPlanFields(false);
+    }
   };
 
   // Guardar estancias y configuración del plano en Supabase
@@ -3068,6 +3118,26 @@ function App() {
               onChangeUnitIdentifier={(val) =>
                 setConfig((prev) => ({ ...prev, unitIdentifier: val }))
               }
+              hasCloudPlan={Boolean(activePlanId && activePromotionId)}
+              cloudPortal={activePlanPortal}
+              cloudUnitIdentifier={activePlanUnitIdentifier}
+              cloudTypology={activePlanTypology}
+              onChangeCloudPlanFields={({ portal, unitIdentifier: unitVal, typology }) => {
+                setActivePlanPortal(portal);
+                setActivePlanUnitIdentifier(unitVal);
+                setActivePlanTypology(typology);
+                setCloudPlanFieldsDirty(true);
+                if (activePromotionName && portal.trim()) {
+                  setProjectTitle(`${activePromotionName} - ${portal.trim()}`);
+                }
+                setConfig((prev) => ({
+                  ...prev,
+                  unitIdentifier: formatPlanUnitIdentifier(portal, unitVal, typology)
+                }));
+              }}
+              onSaveCloudPlanFields={handleSaveCloudPlanFields}
+              isSavingCloudPlanFields={isSavingCloudPlanFields}
+              cloudPlanFieldsDirty={cloudPlanFieldsDirty}
               orientation={config.orientation || ''}
               onChangeOrientation={async (val) => {
                 setConfig((prev) => ({ ...prev, orientation: val }));
@@ -3359,9 +3429,21 @@ function App() {
         activePromotionId={activePromotionId}
         onSelectPlan={handleSelectPlanFromSupabase}
         onPlanUpdated={async (updatedPlan) => {
+          setCloudRefreshTrigger((t) => t + 1);
           if (updatedPlan.id === activePlanId) {
+            const nextPortal = updatedPlan.portal || '';
+            const nextUnit = updatedPlan.unit_identifier || '';
+            const nextTypology = updatedPlan.typology || '';
+            setActivePlanPortal(nextPortal);
+            setActivePlanUnitIdentifier(nextUnit);
+            setActivePlanTypology(nextTypology);
+            setCloudPlanFieldsDirty(false);
+            if (activePromotionName && nextPortal) {
+              setProjectTitle(`${activePromotionName} - ${nextPortal}`);
+            }
             setConfig((prev) => ({
               ...prev,
+              unitIdentifier: formatPlanUnitIdentifier(nextPortal, nextUnit, nextTypology),
               orientation: updatedPlan.orientation || undefined
             }));
             if (updatedPlan.location_plan_storage_url || updatedPlan.location_plan_file_path) {
